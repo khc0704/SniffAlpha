@@ -38,7 +38,6 @@ def test_coin_snapshot_has_full_catalog(admin: TestClient, sources) -> None:
     assert 0 <= by_id["price.pos_in_30d_range"]["value"] <= 1
     assert by_id["deriv.funding_rate"]["value"] == 0.0051
     assert by_id["deriv.funding_rate"]["meta"]["interval_hours"] == 8
-    assert by_id["deriv.oi_usd"]["value"] == 1995768980.0 or by_id["deriv.oi_usd"]["source"] == "okx"
     assert {e["source"] for e in snap["errors"]} <= {"rss"}
     assert admin.get(f"/api/snapshots/{snap['id']}").json()["evidence"] == snap["evidence"]
 

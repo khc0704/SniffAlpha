@@ -589,7 +589,7 @@
       "meta": {}
     }
   ],
-  "upstream": [],
+  "upstream": {},
   "expected": {
     "stance": "mixed",
     "stance_acceptable": [

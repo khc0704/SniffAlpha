@@ -19,7 +19,7 @@ llm/
    - 第一階段（各自獨立判讀）：`price-structure`、`derivatives-positioning`、`cross-market-premium`、`options-sentiment`、`news-triage`、`market-context`、`portfolio-impact`
    - 第二階段（讀第一階段的輸出）：`cross-validation`（印證與矛盾矩陣）、`devils-advocate`（最強反方）
    - 綜合：`report-writer` 產出最終報告
-3. 每次呼叫的 prompt 依序是：`base.md` → SKILL 本文 → `## Evidence`（依 `evidence_groups` 過濾）→ `## Upstream Skill Outputs`（依 `inputs_from_skills`）（CONTRACTS §6.3）。另外提議在 Evidence 前加 `## Context`（報告類型、標的、快照時間），見 `docs/RESEARCH_NOTES.md`；skill 已寫成「有 Context 就用、沒有也能運作」。輸出受 JSON Schema 約束（SkillOutput / ReportOutput，見 CONTRACTS §4）。
+3. 每次呼叫的 prompt：系統訊息是 `base.md`；使用者訊息依序是 SKILL 本文 → `## Task Context`（報告類型、範圍、標的、快照時間）→ `## Evidence`（依 `evidence_groups` 過濾，每筆只送 `id`、`label`、`value`、`unit`、`source`、`as_of`）→ `## Upstream Skill Outputs`（依 `inputs_from_skills`，以 skill 名稱為鍵的物件；沒有執行或被略過的 skill 不會出現）。輸出受 JSON Schema 約束（SkillOutput / ReportOutput，見 CONTRACTS §4）。
 4. 自動檢查器追溯報告中每一個數字與證據編號（CONTRACTS §4.3）。
 
 | 報告 | agent | 快照 | 第一階段 |
@@ -113,7 +113,7 @@ inputs_from_skills: []                 # 第二階段以後才需要
   "description": "這個案例在測什麼、正確判讀是什麼",
   "context": {"report_type": "coin_deep_dive", "scope": "coin", "symbol": "SOLUSDT", "base": "SOL", "snapshot_created_at": "..."},
   "evidence": [Evidence, ...],
-  "upstream": [SkillOutput, ...],
+  "upstream": {"<skill 名稱>": SkillOutput},
   "expected": {
     "stance": "mixed",
     "stance_acceptable": ["mixed", "bearish"],

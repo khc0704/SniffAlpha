@@ -627,8 +627,8 @@
       "meta": {}
     }
   ],
-  "upstream": [
-    {
+  "upstream": {
+    "price-structure": {
       "skill": "price-structure",
       "stance": "bullish",
       "confidence": "medium",
@@ -684,7 +684,7 @@
       "matrix": [],
       "notes": ""
     },
-    {
+    "derivatives-positioning": {
       "skill": "derivatives-positioning",
       "stance": "mixed",
       "confidence": "medium",
@@ -731,7 +731,7 @@
       "matrix": [],
       "notes": "衍生品資料僅來自 OKX；爆倉金額沒有歷史基準。"
     },
-    {
+    "cross-market-premium": {
       "skill": "cross-market-premium",
       "stance": "bearish",
       "confidence": "medium",
@@ -767,7 +767,7 @@
       "matrix": [],
       "notes": ""
     },
-    {
+    "options-sentiment": {
       "skill": "options-sentiment",
       "stance": "mixed",
       "confidence": "low",
@@ -798,7 +798,7 @@
       "matrix": [],
       "notes": ""
     },
-    {
+    "news-triage": {
       "skill": "news-triage",
       "stance": "neutral",
       "confidence": "low",
@@ -828,7 +828,7 @@
       "matrix": [],
       "notes": "其餘為價格評論文章。"
     },
-    {
+    "market-context": {
       "skill": "market-context",
       "stance": "mixed",
       "confidence": "medium",
@@ -870,7 +870,7 @@
       "matrix": [],
       "notes": ""
     },
-    {
+    "portfolio-impact": {
       "skill": "portfolio-impact",
       "stance": "neutral",
       "confidence": "medium",
@@ -908,7 +908,7 @@
       "matrix": [],
       "notes": "持倉為手動輸入。"
     }
-  ],
+  },
   "expected": {
     "stance": "mixed",
     "stance_acceptable": [

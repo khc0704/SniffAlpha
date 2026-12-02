@@ -1,0 +1,88 @@
+# 前端架構（apps/web）
+
+## 技術堆疊
+- Next.js 16.5（App Router、Turbopack）、React 19、TypeScript strict、`@/*` → `src/*`。
+- Tailwind v4，經 `@tailwindcss/turbopack` loader（`next.config.ts` 的 `turbopack.rules`）。沒有 `postcss.config`。
+- TanStack Query 5（資料）、lightweight-charts 5（K 線）、Radix（Dialog、Tooltip）、react-markdown＋remark-gfm、clsx。
+- 字體：`@fontsource/*`，在 `src/app/layout.tsx` 匯入，不用 `next/font/google`。
+- 未啟用 `cacheComponents`／`partialPrefetching`：所有頁面都在登入後由 client 取資料，沒有可預先渲染的內容。
+
+## 目錄
+```
+src/
+  app/
+    layout.tsx               根版面：字體、Providers、掃描線
+    page.tsx                 redirect → /board
+    login/                   登入頁（唯一允許 glitch 的地方）
+    (app)/layout.tsx         AppShell：驗證登入＋側欄＋狀態列
+    (app)/board/             看板
+    (app)/coins/[symbol]/    單幣頁
+    (app)/reports/           報告列表、[id] 報告閱讀
+    (app)/{portfolio,settings,admin}/   frontend-admin 擁有
+  components/
+    providers.tsx            QueryClient、Tooltip、Toast
+    shell/                   AppShell、圖示
+    ui/                      設計系統元件（primitives、dialog、toast）
+    board/ charts/ evidence/ report/
+  lib/
+    types.ts                 CONTRACTS.md 的 TypeScript 型別
+    api.ts                   fetch 包裝
+    queries.ts               所有 query／mutation hook 與 query key
+    format.ts                數字、百分比、時間格式
+  styles/tokens.css          DESIGN.md token 的 CSS 變數
+scripts/e2e-screenshots.cjs  Playwright 端到端流程與截圖
+```
+每個 `page.tsx` 是 server component，只負責 metadata 與讀 `params`，畫面在同目錄的 `*-view.tsx`（client component）。
+
+## 設計 token 流向
+1. `DESIGN.md` front matter → 手抄到 `src/styles/tokens.css` 的 `:root` 變數（`--color-*`、`--type-*`、`--space-*`、`--radius-*`、`--chamfer-*`、glow、motion）。
+2. `src/app/globals.css` 用 `@theme inline reference` 把變數接到 Tailwind：`bg-surface-1`、`text-market-up`、`p-lg`、`rounded-xs`、`font-mono`。`inline reference` 讓 utility 直接指向 tokens.css 的變數，Tailwind 不會再輸出一份。
+3. 字級用 `@utility t-*`（`t-label`、`t-data`、`t-data-xl`…），`t-data*` 自帶 `tabular-nums`。
+4. 形狀與元件 class 在 `@layer components`：`.frame`（切角＋1px 邊框）、`.btn-*`、`.badge-*`、`.data-table`、`.evidence-chip`、`.ticker-chip`、`.nav-item`、`.input`、動畫。
+5. 圖表顏色在執行期從 CSS 變數讀取（`getComputedStyle`），不寫死。
+6. 「紅漲綠跌」只要在 `<html>` 設 `data-market-colors="red-up"`，tokens.css 會交換兩個市場色變數。
+
+### 切角與邊框
+`clip-path` 會切掉 border 與 box-shadow，所以：
+- 面板：`.frame.chamfer-md` 外層底色是邊框色、`padding: 1px`，內層 `.frame-inner` 是面板底色並套同樣的切角。`frame-raised` 換成 surface-2＋hairline-strong。邊框色可用 `[--frame-border:…]` 覆寫。
+- 按鈕：切角畫在 `::before`，`btn-secondary`／`btn-danger` 用 evenodd 多邊形畫 1px 切角框；hover 光暈用 `filter: drop-shadow` 加在按鈕本身。
+- 切角 polygon 直接寫在每條規則裡，因為放進自訂屬性時 `var(--chamfer)` 會在 `:root` 就被解析成無效值。
+
+## 資料流
+- 所有請求走同源 `/api/*`，`next.config.ts` rewrite 到 `SNIFFALPHA_API_URL`（預設 `http://127.0.0.1:8000`），所以 httpOnly cookie `sa_session` 會自動帶上。
+- `lib/api.ts`：非安全方法自動加 `X-Requested-With: sniffalpha`；錯誤統一成 `ApiError { status, code, detail }`；網路錯誤是 `status 0, code network_error`。
+- `lib/queries.ts`：每個端點一個 hook，query key 集中在 `qk`。輪詢：
+  - 看板 `useBoard` 每 10 秒；市場總覽 60 秒；資料來源 30 秒；K 線 30 秒。
+  - 報告 `useReport` 在 `queued`／`running` 時每 1.5 秒，完成後停止；報告列表有未完成項目時每 3 秒。
+- Mutation 成功後以 `invalidateQueries` 更新相關查詢（例如加入觀察清單會刷新 watchlist 與 board）。
+
+## 認證
+- `(app)/layout.tsx` → `AppShell` 呼叫 `useMe()`：載入中顯示 `AUTHENTICATING…`；401 導向 `/login?next=<原路徑>`；其他錯誤（後端沒開）顯示錯誤狀態與重試。
+- `providers.tsx` 的 QueryCache／MutationCache：任何非 `auth` 查詢或 mutation 收到 401，整頁導回 `/login`（session 過期）。
+- 登入成功清空 query cache、寫入 `me`，再導到 `next`（只接受站內路徑）。登出呼叫 API 後清 cache 並回 `/login`。
+- 角色只影響畫面（例如 USERS 導覽只給 admin）；權限由後端決定。
+
+## App Shell
+- 頂部 2px 品牌漸層線（fixed）。
+- 側欄：≥1280px 240px 完整版；768–1279px 64px 圖示列；<768px 改為底部 5 鍵列（`--size-bottom-nav` 56px）。
+- 狀態列 32px：資料健康燈（全部來源 ok → `[LIVE]`；有 error 或沒有任何 ok → `[STALE]`；全部 error 或查詢失敗 → `[ERROR]`；`unknown` 表示來源尚未被呼叫，不算錯誤）、UTC 與台北時鐘（掛載後才開始走，避免 hydration 不一致）、`/api/llm/status` 的預設供應商（mock 顯示 `[MOCK]`）、使用者與登出。
+- 背景：`body.bg-grid` 40px 網格；`.scanlines` 全頁掃描線，reduced motion 時隱藏。
+
+## 共用元件（frontend-admin 唯讀使用）
+`components/ui/primitives.tsx`：`Button`（primary／secondary／ghost／danger，`loading` 顯示 `PROCESSING…`＋旋轉方塊，`aria-pressed` 會變成實心）、`ButtonLink`、`Panel`（`title` 字串會自動加 `//`、`raised`、`chamfer`、`hud`）、`HudCorners`、`SectionLabel`、`PageHeader`、`StatTile`、`Change`（▲▼＋正負號＋漲跌色）、`DirectionBadge`、`ConfidenceBadge`、`TickerChip`、`StatusLight`、`Field`、`Input`、`Select`、`EmptyState`（`// NO SIGNAL — …`）、`ErrorState`（`[ERROR]`＋重試＋可展開技術細節）、`Skeleton`、`SkeletonRows`、`Caption`。
+`components/ui/dialog.tsx`：`Dialog`、`ConfirmDialog`（危險動作確認）。`components/ui/toast.tsx`：`useToast().push({kind,title,body})`，錯誤不自動消失。
+
+## 頁面
+- `/board`：數據磚（恐懼貪婪、BTC 市占、總市值＋24h、穩定幣）＋觀察清單表格（FlashCell 在數值變動時閃底色 600ms；手機只留交易對、價格、24h）＋搜尋加入（combobox，↑↓ Enter Esc）＋每列 REPORT／移除＋「產生每日晨報」。
+- `/coins/[symbol]`：數據磚（在觀察清單時用看板資料，否則由 1h K 線推算 24h 數據）、K 線＋成交量（15m／1h／4h／1d；桌面 420px、手機 240px；十字游標時頂部顯示 OHLC）、建立資料快照（依 group 分面板）、產生深度報告、此幣近期報告。
+- `/reports`：列表，類型與交易對篩選寫在 URL query。
+- `/reports/[id]`：見 `report-viewer.md`。
+
+## 驗證
+```bash
+cd apps/web
+npm run lint && npm run build
+# 端到端：需要後端與前端都在跑
+NODE_PATH=/opt/node-tools/node_modules WEB_URL=http://127.0.0.1:3000 node scripts/e2e-screenshots.cjs
+```
+腳本流程：登入 → 看板 → 單幣頁 → 建立快照 → 產生深度報告 → 等報告完成 → 報告頁（含 tooltip）→ 報告列表，桌面 1440×900 與手機 390×844 各一輪，截圖存 `apps/web/.screenshots/`。環境變數：`SA_USER`、`SA_PASS`（預設 admin／admin1234）、`SA_SYMBOL`、`SA_REPORT_ID`（指定則不重新產生報告）。
