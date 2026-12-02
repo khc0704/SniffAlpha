@@ -151,3 +151,13 @@ backend-core、crypto-researcher 提前交付，追加以下工作。契約見 C
 | frontend-core | `/decisions` 頁、報告頁與單幣頁的「記錄決策」入口、導覽項目、相關 hook 與型別 |
 
 驗收：後端測試涵蓋權限（researcher 403）、unknown_symbol / unknown_report、價格抓取失敗仍可建立、PATCH 權限與欄位限制、列表批次價格；migration 在空資料庫與既有資料庫都能 `upgrade head`。前端 lint / build 通過、截圖。
+
+---
+
+## Sprint 01.8（23:06 UTC 起，截止 00:15 UTC）：晨報證據補齊
+
+契約見 CONTRACTS v0.6 §5。對應 `docs/sprints/sprint-02-backlog.md` 第 1–3 項（提前做）。
+
+**backend-core**：market 快照加入 `btc.` / `eth.` 前綴的 cross 與 options 證據；費率百分位與爆倉證據的 `meta` 欄位；測試與 `docs/backend/snapshot-and-evidence.md`。不動 `mock.py`（backend-llm 擁有）、`models.py` 與 `migrations/`（backend-quality 本 sprint 暫管）。完成後重啟 8000 埠 API。
+
+**crypto-researcher**：`daily-brief.yaml` 加入 `cross-market-premium`、`options-sentiment`（升 agent 版本）；兩個 skill 的 market 快照段落（前綴證據、BTC/ETH 分開判讀）；`derivatives-positioning` 用 `meta.ties` / `meta.samples` 判斷百分位可信度、爆倉用 `meta.truncated` 降級；`report-writer` 的 daily_brief 區塊說明對應更新。另請檢查主管在 `cross-market-premium` 1.1.1 對「USDT 折價」的修正是否與 evals 一致。

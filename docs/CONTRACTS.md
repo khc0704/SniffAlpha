@@ -1,5 +1,7 @@
-# SniffAlpha 介面契約（v0.5）
+# SniffAlpha 介面契約（v0.6）
 
+> v0.6（2026-12-02 23:06 UTC）：§5 market 快照加入 BTC/ETH 的 cross 與 options 證據；費率百分位與爆倉證據的 meta 規範。
+>
 > v0.5（2026-12-02 23:00 UTC）：新增 §3.10 決策紀錄 `/api/decisions`。
 >
 > v0.4（2026-12-02 22:58 UTC）：新增 §3.9 訊號記分板 `/api/scoreboard`；§4.3 寫入方向警告的三個降誤報條件。
@@ -319,6 +321,8 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 補充規則：
 - `deriv.funding_rate`：label 依 OKX 實際結算週期顯示（例如「永續資金費率（每 8 小時）」），`meta.interval_hours` 為週期小時數。
 - `deriv.oi_change_24h_pct`：以幣計的未平倉量（OKX `oiCcy`）計算，避免價格變動混入；`meta.basis = "coin"`。
+- `deriv.funding_rate_pctl_30d`：`meta.samples`（使用的期數）、`meta.ties`（與當期費率相同的期數）、`meta.coverage_days`。
+- `deriv.liq_long_usd_24h` / `liq_short_usd_24h`：`meta.records`（筆數）、`meta.coverage_from`（最早一筆的時間）、`meta.truncated`（是否觸及端點筆數上限，代表 24h 內資料可能不完整）。
 - `news.item_N`：label 為「新聞 N（媒體名）」，例如「新聞 1（CoinDesk）」；`meta.source` 為媒體名。
 
 | 編號 | 單位 | 來源 | 說明 |
@@ -370,7 +374,7 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 | `portfolio.{base}.pnl_pct` | % | 計算 | 有進場價時才有 |
 | `portfolio.gross_exposure_pct` | % | 計算 | 權重絕對值總和 |
 
-`coin` 快照包含：price、deriv、cross、options（僅 BTC / ETH）、market、news（以 base 與幣名過濾）、portfolio。`market` 快照包含：market、BTC 與 ETH 的 price / deriv（加前綴）、news（全部）、portfolio。新增證據時必須同步更新本表。
+`coin` 快照包含：price、deriv、cross、options（僅 BTC / ETH）、market、news（以 base 與幣名過濾）、portfolio。`market` 快照包含：market、BTC 與 ETH 的 price / deriv / cross / options（加前綴，例如 `btc.cross.coinbase_premium_adj_pct`、`eth.options.dvol_pctl_30d`）、news（全部）、portfolio。新增證據時必須同步更新本表。
 
 日線指標（`ma*_1d`、`rsi14_1d`、`atr14_1d_pct`、`realized_vol_30d`、`high_30d`、`low_30d`、`trend_1d`）只用**已收盤**的日 K 計算；`price.last` 與報酬率用即時價。
 
