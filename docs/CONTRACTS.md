@@ -1,5 +1,6 @@
-# SniffAlpha 介面契約（v0.10）
+# SniffAlpha 介面契約（v0.11）
 
+> v0.11（2026-12-02 23:58 UTC）：§3.9 記分板 v1 到期定格價格（`maturity_at`、`price_at_maturity`、`frozen`）；§3.11 新增市場層級 `exchange_hack`。
 > v0.10（2026-12-02 23:45 UTC）：§3.8 / §4.3 新增 `wording` 警告（簡體字、確定性語氣禁用詞）；§3.11 `hack_news` 關鍵字加 hacker(s)、drain(s)，排除回顧報導與贓款流向。
 > v0.9（2026-12-02 23:40 UTC）：§3.11 採納研究員雷達 v0 審閱的門檻與文字規則（大小幣分級、絕對值確認、ATR 緩衝、穩定幣依方向分級、hack 關鍵字整字比對）。
 > v0.8（2026-12-02 23:30 UTC）：新增 §3.11 事件雷達 `/api/radar`。
@@ -231,7 +232,8 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 {"report_id":int,"symbol":"BTCUSDT","created_at":"...","provider":"mock","model":"mock-v1","is_mock":true,
  "direction":"bullish"|"bearish"|"neutral","confidence":"high","horizon":"swing","horizon_hours":168,
  "price_at_report":59201.0,"price_now":60123.4,"ret_since_pct":1.56,
- "matured":false,"hit":true|false|null}
+ "matured":false,"hit":true|false|null,
+ "maturity_at":"...","price_at_maturity":60010.5|null,"frozen":false}
 ```
 規則：
 - 報告缺資料時，`direction`、`confidence`、`horizon`、`horizon_hours` 可為 `null`。
@@ -242,6 +244,8 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 - `directional` 只算 bullish / bearish。`hits`、`hit_rate` 只算 `matured` 的；`provisional_*` 算全部能判定 `hit` 的 directional。分母為 0 時 rate 為 `null`。rate 為 0–1 的小數。
 - `include_mock=false` 時排除 `is_mock` 報告。`items` 依 `created_at` 新到舊。
 - 實作細節（v0.5 補記）：`matured` 只計「方向性、已到期且能判定 `hit`」的報告，因此 `hit_rate = hits / matured` 恆成立（缺價格的報告不會被算成未命中）；`provisional_hit_rate` 的分母是能判定 `hit` 的方向性報告；漲跌恰為 0.00% 算未命中；rate 四捨五入到小數 4 位；`by_provider` 只列出現過的供應商。已到期報告仍用現價比較，結果會隨價格變動（v1 改為到期時定格價格）。
+
+- **v1 定格（v0.11）**：`maturity_at` = `created_at` + `horizon_hours`（`horizon_hours` 為 null 時 `maturity_at` 為 null）。到期後取 Binance 現貨「包含 `maturity_at` 的那根 1h K 線」的收盤價作為 `price_at_maturity`，寫入報告（`reports.maturity_price`，nullable，新 migration），之後不再變動，`frozen = true`。`frozen` 時 `ret_since_pct` 與 `hit` 改用 `price_at_maturity` 計算，`price_now` 仍回傳供參考。該 K 線尚未收盤或抓取失敗時 `frozen = false`、`price_at_maturity = null`，暫用 `price_now`（同 v0）。每次請求最多補抓 20 筆待定格報告，其餘下次再補。
 
 ### 3.10 決策紀錄（Decision Log v0）
 
@@ -309,6 +313,7 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 | `coinbase_premium_extreme` | `abs(cross.coinbase_premium_adj_pct)` ≥ 0.1（大幣）／ ≥ 0.3（小幣）；title「Coinbase 溢價明顯偏離」，detail 寫美國現貨買盤偏強／偏弱 | low | 正 → bullish；負 → bearish |
 | `dvol_spike` | `options.dvol_pctl_30d` ≥ 95 且 `options.dvol_change_24h` ≥ 3（BTC）／ ≥ 4（ETH）；detail 提醒可能是排程事件定價 | medium | neutral |
 | `exchange_spread` | `abs(cross.okx_binance_spread_pct)` > 0.5（大幣）／ > 1.0（小幣） | medium | null |
+| `exchange_hack`（v0.11） | 市場層級（`symbol = null`，`id` 為 `exchange_hack:{交易所 slug}`，同一交易所只出一筆）。48h 內新聞標題的受害者是交易所清單中的一家（清單與比對規則見 `docs/backend/radar.md`，研究員維護），含 `hack_news` 關鍵字，並套用 `hack_news` 的回顧／後續排除（步驟 1、2）。兩家以上媒體且 `meta.published_at` 都在 24h 內 → high；其餘 medium，title 加「（待確認）」。title「交易所疑似遭駭：{交易所}」；觀察清單沒有任何幣種時也掃描 | high / medium | bearish |
 
 - detail 只放證據原值，不放推導數字；`evidence` 放觸發條件用到的全部證據。
 - 前端把 `direction_hint` 顯示為「風險方向：偏空／偏多／中性」，不單獨顯示 bullish / bearish。

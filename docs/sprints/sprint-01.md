@@ -190,3 +190,18 @@ backend-core、crypto-researcher 提前交付，追加以下工作。契約見 C
 | crypto-researcher | #22「新事件 vs 回顧報導」判斷規則，直接傳給 backend-core；news-triage SKILL 若需同步一併更新 | `docs/RESEARCH_NOTES.md`、`llm/skills/news-triage/` |
 
 驗收：後端 `uv run pytest`、`uv run ruff check`；前端 lint / build 與相關截圖。
+
+## Sprint 01.11（00:00 UTC 起，截止 00:30 UTC）：記分板定格、交易所駭客訊號、eval runner
+
+契約見 CONTRACTS v0.11。00:30 後主管做最終驗收，不再收改動。
+
+| 擁有者 | 項目（backlog 編號） | 擁有的檔案 |
+|---|---|---|
+| backend-core | #25 `exchange_hack` 市場層級訊號 | `services/radar.py`、`tests/test_radar.py`、`docs/backend/radar.md`（交易所清單一節由研究員審） |
+| backend-llm | #11 記分板 v1 到期定格 | `services/scoreboard.py`、`routers/scoreboard.py`、`models.py` 的 `Report.maturity_price` 一欄、新 Alembic migration、`tests/test_scoreboard.py`、`docs/backend/scoreboard.md` |
+| backend-quality | #9 eval runner：`python -m sniffalpha.llm.eval_runner`，讀 `llm/skills/*/evals/*.json` 與 `llm/agents/*/evals/*.json`，預設用 mock，比對 `expected`，輸出摘要與非零結束碼 | `llm/eval_runner.py`（新）、`tests/test_eval_runner.py`（新）、`docs/backend/eval-runner.md`（新） |
+| frontend-core | #26 圖表時區說明、#27 `−0.00%`、#28 TABLE 鈕移進 Panel actions；確認 `exchange_hack`（MARKET 列）顯示 | `components/charts/*`、`coins/[symbol]/coin-view.tsx`、共用 `trendOf`／`Change`、`docs/frontend/*` 相關段落 |
+| frontend-admin | 記分板顯示定格：到期且 `frozen` 顯示「定格價」與 `[FROZEN]`；未定格的已到期項顯示 `[PENDING]` | `app/(app)/scoreboard/**`、`components/scoreboard/**`、`src/lib/types.ts` 的 ScoreItem 欄位、`docs/frontend/scoreboard.md` |
+| crypto-researcher | `exchange_hack` 交易所清單、別名與受害者判定規則，直接傳給 backend-core；檢查 eval 案例的 `expected` 格式是否足夠讓 runner 比對 | `docs/RESEARCH_NOTES.md`、`llm/**/evals/` |
+
+驗收：後端 pytest / ruff；前端 lint / build 與截圖；`python -m sniffalpha.llm.eval_runner` 對 mock 全部通過或列出合理的失敗原因。
