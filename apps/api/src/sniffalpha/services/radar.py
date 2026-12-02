@@ -32,9 +32,6 @@ THRESHOLDS: dict[str, Any] = {
     "usdt_discount_below": 0.995,
     "usdt_premium_above": 1.005,
     "hack_keywords": r"\b(?:hack|hacked|exploit|exploited|drained|security breach|data breach)\b|駭|漏洞",
-    "hack_retrospective": r"\b(?:after|since|how)\b.*\b(?:reopened|recovered|returns?|one year|anniversary)\b"
-                          r"|事件後|回顧|一週年",
-    "hack_clause_split": r"[,;:!?|，。；：！？｜]|\s[-–—]\s",
     "hack_high_sources": 2,
     "hack_high_within_hours": 24,
     "funding_pctl_high": 98,
@@ -147,20 +144,81 @@ def stablecoin_depeg(ev: _Ev) -> dict[str, Any] | None:
                   f"USDT 兌美元 {ev.f('cross.usdt_usd')}，明顯{side}，留意穩定幣系統性風險", ev, "cross.usdt_usd")
 
 
-def is_hack_headline(title: str, base: str) -> bool:
-    if re.search(THRESHOLDS["hack_retrospective"], title, re.IGNORECASE):
+HACK_RETROSPECTIVE = (
+    r"\b(?:anniversary|(?:a|one|two|\d+)?\s?(?:years?|months?|weeks?) after|look(?:s|ing)? back|lessons?|recap"
+    r"|retrospective|post-?mortem"
+    r"|sentenced|convicted|pleads? guilty|extradit\w*|arrest\w*|indict\w*|charged|charges|lawsuit|sues|sued|trial"
+    r"|court|seiz\w*"
+    r"|return(?:s|ed)?|recover\w*|refund\w*|reimburs\w*|compensat\w*|bount(?:y|ies)|white ?hat|negotiat\w*"
+    r"|launder\w*|mixer|tornado cash|traced|tracing"
+    r"|ethical hack\w*|patch(?:es|ed)?|fixed|disclos\w*|audit\w*"
+    r"|reopen\w*|restor\w*|resum\w*|relaunch\w*|back online)\b"
+    r"|\b(?:linked|tied|connected|related) to\b[^.;:|]{0,40}\b(?:hack|exploit)"
+    r"|\b(?:hacks|exploits)\b[^.;:|]{0,60}\b(?:in (?:19|20)\d\d|Q[1-4]|H[12]|first half|this year|report|data"
+    r"|totaled|totalled|fell|rose|declined|surged)\b"
+    r"|週年|周年|回顧|事件後|追回|歸還|返還|退還|賠償|補償|判刑|起訴|逮捕|洗錢|白帽|賞金|已修復|已修補"
+)
+HACK_AFTER = r"\b(?:after|following|since|amid|in the wake of)\b|\bpost-"
+HACK_AFTER_MAX_WORDS = 8
+HACK_LIVE_REACTION = (r"\b(?:halt\w*|paus\w*|suspend\w*|freez\w* (?:withdrawals|deposits|trading)|disabl\w*"
+                      r"|under attack|ongoing|confirm\w*|investigat\w*|warn\w*|urg\w* users|lost|loses|losses)\b")
+HACK_CHAIN_WORDS = r"(?:network|chain|mainnet|consensus|client|validators?|nodes?|core|layer[- ]?2|l2|bridge|foundation)"
+HACK_ECOSYSTEM_WORDS = (r"(?:network|chain|mainnet|consensus|client|validators?|nodes?|core|layer[- ]?2|l2|bridge"
+                        r"|foundation|based|protocol|defi|dex|wallet|ecosystem|token|treasury|multisig|staking|contract)")
+HACK_DUMP = r"\b(?:dump\w*|sell\w*|sold|offload\w*)\b"
+HACK_CLAUSE_SPLIT = r"[,;:!?|，。；：！？｜]|\s[-–—]\s"
+_WORD = r"[\w$€.,%'’]+"
+_GAP = r"[\s\-–/\"“”()]+"
+
+
+def classify_hack_headline(title: str, base: str) -> str | None:
+    i = re.IGNORECASE
+    kw = THRESHOLDS["hack_keywords"]
+    hits = list(re.finditer(kw, title, i))
+    if not hits or not rss.matches_coin({"title": title}, base) or re.search(HACK_RETROSPECTIVE, title, i):
+        return None
+
+    def in_after_clause(m: re.Match[str]) -> bool:
+        for a in re.finditer(HACK_AFTER, title[:m.start()], i):
+            gap = title[a.end():m.start()]
+            if not re.search(r"[.;:|—]", gap) and len(gap.split()) <= HACK_AFTER_MAX_WORDS:
+                return True
         return False
-    keyword = re.compile(THRESHOLDS["hack_keywords"], re.IGNORECASE)
-    return any(keyword.search(clause) and rss.matches_coin({"title": clause}, base)
-               for clause in re.split(THRESHOLDS["hack_clause_split"], title))
+
+    if all(in_after_clause(m) for m in hits) and not re.search(HACK_LIVE_REACTION, title, i):
+        return None
+    major = base.upper() in MAJORS
+    names = "|".join(re.escape(n) for n in rss.COIN_NAMES.get(base.upper(), []))
+    coin = rf"(?:(?-i:{re.escape(base.upper())})" + (f"|{names})" if names else ")")
+    words = HACK_CHAIN_WORDS if major else HACK_ECOSYSTEM_WORDS
+    chain_after = rf"(?:'s|’s)?(?:{_GAP}{_WORD}){{0,2}}?{_GAP}{HACK_CHAIN_WORDS}\b"
+    asset = [rf"\b(?:in|of|worth(?: of)?|stolen|into|to|for){_GAP}(?:[$€]?[\d.,]+\s?(?:[KMB]|million|billion)?{_GAP})?"
+             rf"(?P<c>{coin})\b(?!{chain_after})",
+             rf"\b(?P<c>{coin}){_GAP}(?:stolen|taken)\b"]
+    victim = [rf"\b(?P<c>{coin})(?:'s|’s)?(?:{_GAP}{_WORD}){{0,2}}?{_GAP}{words}\b",
+              rf"(?:{kw})(?:{_GAP}{_WORD}){{0,3}}?{_GAP}(?:on|of|from|hits?|targets?|against|at){_GAP}(?:{_WORD}{_GAP})?"
+              rf"(?P<c>{coin})" + (chain_after if major else r"\b")]
+    if not major:
+        victim += [rf"\b(?P<c>{coin})(?:'s|’s)?(?:{_GAP}{_WORD}){{0,3}}?{_GAP}(?:{kw})",
+                   rf"(?P<c>{coin})[^，。；：！？|,;:]{{0,12}}?(?:駭|漏洞)"]
+    asset_at = {m.start("c") for p in asset for m in re.finditer(p, title, i)}
+    if any(m.start("c") not in asset_at for p in victim for m in re.finditer(p, title, i)):
+        return "victim"
+    if asset_at:
+        return "stolen_dump" if not major and re.search(HACK_DUMP, title, i) else None
+    if major:
+        return None
+    same_clause = any(re.search(kw, c, i) and rss.matches_coin({"title": c}, base)
+                      for c in re.split(HACK_CLAUSE_SPLIT, title))
+    return "incidental" if same_clause else None
 
 
 def hack_news(symbol: str, base: str, ev: _Ev) -> dict[str, Any] | None:
-    hits = [eid for eid, e in ev.by_id.items()
-            if eid.startswith("news.item_") and isinstance(e.get("value"), str) and is_hack_headline(e["value"], base)]
+    kinds = {eid: classify_hack_headline(e["value"], base) for eid, e in ev.by_id.items()
+             if eid.startswith("news.item_") and isinstance(e.get("value"), str)}
+    hits = sorted((eid for eid, kind in kinds.items() if kind), key=lambda eid: int(eid.rsplit("_", 1)[1]))
     if not hits:
         return None
-    hits.sort(key=lambda eid: int(eid.rsplit("_", 1)[1]))
     sources = list(dict.fromkeys(ev.meta(eid).get("source") or "?" for eid in hits))
     cutoff = datetime.now(UTC) - timedelta(hours=THRESHOLDS["hack_high_within_hours"])
 
@@ -168,8 +226,10 @@ def hack_news(symbol: str, base: str, ev: _Ev) -> dict[str, Any] | None:
         t = _parse_time(ev.meta(eid).get("published_at"))
         return t is not None and t >= cutoff
 
-    fresh_sources = [src for src in sources
-                     if all(fresh(eid) for eid in hits if (ev.meta(eid).get("source") or "?") == src)]
+    victim_hits = [eid for eid in hits if kinds[eid] == "victim"]
+    fresh_sources = {ev.meta(eid).get("source") or "?" for eid in victim_hits}
+    fresh_sources = [src for src in fresh_sources
+                     if all(fresh(eid) for eid in victim_hits if (ev.meta(eid).get("source") or "?") == src)]
     quote = f"「{ev.v(hits[0])}」（{ev.meta(hits[0]).get('source') or '?'}）"
     high = len(fresh_sources) >= THRESHOLDS["hack_high_sources"] and base.upper() not in MAJORS
     if high:
