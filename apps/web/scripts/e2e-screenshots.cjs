@@ -187,13 +187,11 @@ async function decisionFlow(page, vp, reportId) {
       const me = await res.json();
       await route.fulfill({ response: res, json: { ...me, role: "researcher" } });
     });
-    await page.goto(`${BASE}/decisions`);
+    const res = await page.request.get(`${BASE}/api/decisions?limit=1`);
+    const firstId = res.ok() ? (await res.json())[0]?.id : undefined;
+    await page.goto(`${BASE}/decisions${firstId ? `?id=${firstId}` : ""}`);
     await page.getByText("READ ONLY").first().waitFor({ timeout: 30000 });
-    const first = page.locator("table.data-table tbody tr button").first();
-    if (await first.count()) {
-      await first.click();
-      await page.getByRole("dialog").getByText("研究員為唯讀").waitFor({ timeout: 15000 });
-    }
+    if (firstId) await page.getByRole("dialog").getByText("研究員為唯讀").waitFor({ timeout: 15000 });
     await shot(page, vp, "12-decisions-researcher-stub", false);
     log("researcher read-only view OK");
     await page.unroute(mePattern);
