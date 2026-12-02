@@ -1,6 +1,6 @@
-# 交接檔：frontend-core（Sprint 01 → 01.9）
+# 交接檔：frontend-core（Sprint 01 → 01.10）
 
-最後更新：2026-12-02 23:40 UTC（Sprint 01.9 事件雷達 v0 完成，已回報主管）
+最後更新：2026-12-02 23:47 UTC（Sprint 01.10 完成，已回報主管；00:25 後主管做最終驗收，不再收變更）
 
 ## 範圍
 `apps/web/` 全部，除了 frontend-admin 擁有的 `src/app/(app)/{portfolio,settings,admin}/**`、`src/components/{portfolio,settings,admin}/**`、`docs/frontend/admin-pages.md`。
@@ -32,6 +32,14 @@
 - 新聞證據連結只接受 http(s)。
 - 主管回饋（22:52）全部處理：側欄改為撐滿文件高度＋sticky nav；`TrendGlyph`（▲▼◆ 縮小對齊）用在 `Change`、`DirectionBadge`、K 線讀數；StatusBar 改 `providers?.find`；四個帶機密的 mutation 加 `gcTime: 0`；側欄加入 `記分板 SCOREBOARD`（`/scoreboard`，頁面由 frontend-admin 做）＋ `IconScoreboard`。
 - e2e 全流程再次跑通（22:53）：登入錯誤、看板、搜尋加入／移除、單幣、快照、深度報告、證據點擊、回饋、每日晨報、stub 狀態。
+
+## Sprint 01.10（截止 00:25 UTC）
+### 已完成（23:47）
+- #23 雷達證據標籤觸控：標籤改成 `<button>`，點按在列內展開數值框（再按收合），`stopPropagation` 不觸發整列跳轉；桌面 hover tooltip 不變。e2e 手機 context 開 `hasTouch` 用 `tap()` 驗證，截圖 `13-board-radar-chip-tap-stub-*`。
+- 檢查橫幅支援 `wording`（CONTRACTS v0.10）：標籤「用詞」；未知 kind 顯示「其他（kind）」；kind／token／message 轉字串純文字渲染；只有用詞警告時底部說明改為用詞提示。`SA_ONLY=warnings` 截圖 `07-report-warnings-stub-*`、`07-report-wording-stub-*`。
+- `radar.md`、`report-viewer.md` 已更新；lint、build 綠燈。
+### 下一步
+- 無。等主管最終驗收。
 
 ## Sprint 01.9：事件雷達 v0（截止 00:20 UTC）
 契約 CONTRACTS v0.8 §3.11；視覺 DESIGN.md「Radar」；任務單 `docs/sprints/sprint-01.md` 末段。設計與狀態表見 `docs/frontend/radar.md`。

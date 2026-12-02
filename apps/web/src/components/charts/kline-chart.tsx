@@ -12,9 +12,11 @@ import {
   type MouseEventParams,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { useEffect, useRef, useState } from "react";
+import clsx from "clsx";
+import { useEffect, useId, useRef, useState } from "react";
 import { fmtCompactUsd, fmtDateTime, fmtPrice, fmtSignedPct, trendOf } from "@/lib/format";
-import { TrendGlyph } from "@/components/ui/primitives";
+import { Button, TrendGlyph } from "@/components/ui/primitives";
+import { KLINE_TABLE_ROWS, KlineTable } from "@/components/charts/kline-table";
 import type { Kline } from "@/lib/types";
 
 function token(name: string): string {
@@ -44,6 +46,9 @@ export function KlineChart({ data, height }: { data: Kline[]; height: number }) 
   const volRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const byTime = useRef(new Map<number, Kline>());
   const [hover, setHover] = useState<Readout | null>(null);
+  const [view, setView] = useState<"chart" | "table">("chart");
+  const tableId = useId();
+  const tableView = view === "table";
 
   useEffect(() => {
     const el = boxRef.current;
@@ -130,33 +135,58 @@ export function KlineChart({ data, height }: { data: Kline[]; height: number }) 
 
   return (
     <div className="relative">
-      {shown && (
-        <div className="t-data-sm mb-sm flex min-h-4 flex-wrap gap-x-md gap-y-xxs text-ink-muted" aria-live="off">
-          <span>{fmtDateTime(new Date(shown.t).toISOString())}</span>
-          <span>
-            O <span className="text-ink">{fmtPrice(shown.o)}</span>
-          </span>
-          <span>
-            H <span className="text-ink">{fmtPrice(shown.h)}</span>
-          </span>
-          <span>
-            L <span className="text-ink">{fmtPrice(shown.l)}</span>
-          </span>
-          <span>
-            C <span className="text-ink">{fmtPrice(shown.c)}</span>
-          </span>
-          {chg !== null && (
-            <span className={chg > 0 ? "text-market-up" : chg < 0 ? "text-market-down" : ""}>
-              <TrendGlyph trend={trendOf(chg)} /> {fmtSignedPct(chg)}
-            </span>
-          )}
-          <span>
-            VOL <span className="text-ink">{fmtCompactUsd(shown.v).replace("$", "")}</span>
-            <span className="sr-only"> 成交量（幣）</span>
-          </span>
-        </div>
-      )}
-      <div ref={boxRef} style={{ height }} className="w-full" role="img" aria-label="K 線與成交量圖" />
+      <div className="mb-sm flex flex-wrap items-center justify-between gap-sm">
+        {tableView ? (
+          <p className="t-caption text-ink-muted">
+            最近 {Math.min(KLINE_TABLE_ROWS, data.length)} 根 · 台北時間 · 新到舊 · 漲跌＝收盤相對開盤
+          </p>
+        ) : (
+          shown && (
+            <div className="t-data-sm flex min-h-4 min-w-0 flex-1 flex-wrap gap-x-md gap-y-xxs text-ink-muted" aria-live="off">
+              <span>{fmtDateTime(new Date(shown.t).toISOString())}</span>
+              <span>
+                O <span className="text-ink">{fmtPrice(shown.o)}</span>
+              </span>
+              <span>
+                H <span className="text-ink">{fmtPrice(shown.h)}</span>
+              </span>
+              <span>
+                L <span className="text-ink">{fmtPrice(shown.l)}</span>
+              </span>
+              <span>
+                C <span className="text-ink">{fmtPrice(shown.c)}</span>
+              </span>
+              {chg !== null && (
+                <span className={chg > 0 ? "text-market-up" : chg < 0 ? "text-market-down" : ""}>
+                  <TrendGlyph trend={trendOf(chg)} /> {fmtSignedPct(chg)}
+                </span>
+              )}
+              <span>
+                VOL <span className="text-ink">{fmtCompactUsd(shown.v).replace("$", "")}</span>
+                <span className="sr-only"> 成交量（幣）</span>
+              </span>
+            </div>
+          )
+        )}
+        <Button
+          size="sm"
+          variant="secondary"
+          className="ml-auto"
+          aria-pressed={tableView}
+          aria-controls={tableView ? tableId : undefined}
+          onClick={() => setView(tableView ? "chart" : "table")}
+        >
+          TABLE <span className="zh">表格</span>
+        </Button>
+      </div>
+      <div
+        ref={boxRef}
+        style={{ height }}
+        className={clsx("w-full", tableView && "hidden")}
+        role="img"
+        aria-label="K 線與成交量圖"
+      />
+      {tableView && <KlineTable id={tableId} data={data} />}
     </div>
   );
 }

@@ -99,13 +99,25 @@ function Generating({ report }: { report: Report }) {
   );
 }
 
-const WARNING_KIND: Record<string, string> = { direction: "方向疑慮", news_number: "數字僅見於新聞標題" };
+const WARNING_KIND = new Map<string, string>([
+  ["direction", "方向疑慮"],
+  ["news_number", "數字僅見於新聞標題"],
+  ["wording", "用詞"],
+]);
+
+const asText = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
+
+function warningLabel(kind: unknown) {
+  const k = asText(kind);
+  return WARNING_KIND.get(k) ?? (k ? `其他（${k}）` : "其他");
+}
 
 function ValidationBanner({ report }: { report: Report }) {
   const v = report.validation;
   if (!v) return null;
   const ok = v.passed;
   const warnings = v.warnings ?? [];
+  const evidenceIssues = !ok || warnings.some((w) => w.kind !== "wording");
   return (
     <div
       className={clsx(
@@ -153,14 +165,18 @@ function ValidationBanner({ report }: { report: Report }) {
               {warnings.map((w, i) => (
                 <li key={i}>
                   <span className="t-data-sm mr-xs text-semantic-warning">[WARN]</span>
-                  <span className="mr-sm text-semantic-warning">{WARNING_KIND[w.kind] ?? w.kind}</span>
-                  <code className="t-data-sm mr-sm rounded-xs bg-surface-3 px-xs text-ink">{w.token}</code>
-                  {w.message}
+                  <span className="mr-sm text-semantic-warning">{warningLabel(w.kind)}</span>
+                  {asText(w.token) && <code className="t-data-sm mr-sm rounded-xs bg-surface-3 px-xs text-ink">{asText(w.token)}</code>}
+                  {asText(w.message)}
                 </li>
               ))}
             </ul>
           )}
-          <p className="t-caption mt-xxs">這些項目無法完全對應到快照證據，閱讀時請自行查核。</p>
+          <p className="t-caption mt-xxs">
+            {evidenceIssues
+              ? "這些項目無法完全對應到快照證據，閱讀時請自行查核。"
+              : "自動檢查發現用詞問題（簡體字或確定性語氣），閱讀時請留意。"}
+          </p>
         </div>
       )}
     </div>

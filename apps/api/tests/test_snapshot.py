@@ -83,31 +83,63 @@ def test_v03_evidence_calculations(admin: TestClient, sources) -> None:
         assert by_id[eid]["as_of"] < today, eid
 
 
-def test_liquidation_meta(admin: TestClient, sources) -> None:
-    details = load("okx_liq.json")["data"][0]["details"]
-    ts = [int(d["ts"]) for d in details]
-    span_ms = ts[0] - min(ts)
+def liq_page(newest_ms: int, count: int, step_ms: int = 60_000) -> dict:
+    data = load("okx_liq.json")
+    template = data["data"][0]["details"][0]
+    data["data"][0]["details"] = [{**template, "ts": str(newest_ms - i * step_ms)} for i in range(count)]
+    return data
+
+
+def liq_meta(admin: TestClient) -> dict:
     by_id = {e["id"]: e for e in admin.post("/api/snapshots", json={"scope": "coin", "symbol": "BTCUSDT"},
                                             headers=CSRF).json()["evidence"]}
-    for eid in ("deriv.liq_long_usd_24h", "deriv.liq_short_usd_24h"):
-        m = by_id[eid]["meta"]
-        assert {"records", "coverage_from", "truncated"} <= set(m)
-        assert m["records"] == len(details) if span_ms < 86_400_000 else m["records"] <= len(details)
-        assert m["truncated"] is (len(details) >= 100 and span_ms < 86_400_000)
+    assert by_id["deriv.liq_long_usd_24h"]["meta"] == by_id["deriv.liq_short_usd_24h"]["meta"]
+    return by_id["deriv.liq_long_usd_24h"]["meta"]
+
+
+def test_liquidation_meta(admin: TestClient, sources) -> None:
+    details = load("okx_liq.json")["data"][0]["details"]
+    span_ms = int(details[0]["ts"]) - int(details[-1]["ts"])
+    m = liq_meta(admin)
+    assert {"records", "coverage_from", "truncated", "note"} <= set(m)
+    assert span_ms * 3 < 86_400_000
+    assert m["records"] == 300 and m["truncated"] is True
+    calls = [c.request.url.params.get("after") for c in sources.calls
+             if c.request.url.path.endswith("/liquidation-orders")]
+    assert len(calls) == 3 and calls[0] is None and int(calls[1]) > int(calls[2])
 
 
 def test_liquidation_not_truncated_below_limit(admin: TestClient, sources) -> None:
-    data = load("okx_liq.json")
-    details = data["data"][0]["details"][:10]
-    now_ms = int(time.time() * 1000)
-    for i, d in enumerate(details):
-        d["ts"] = str(now_ms - i * 60_000)
-    data["data"][0]["details"] = details
-    sources.get("https://www.okx.com/api/v5/public/liquidation-orders").respond(json=data)
-    by_id = {e["id"]: e for e in admin.post("/api/snapshots", json={"scope": "coin", "symbol": "BTCUSDT"},
-                                            headers=CSRF).json()["evidence"]}
-    m = by_id["deriv.liq_long_usd_24h"]["meta"]
+    sources.get("https://www.okx.com/api/v5/public/liquidation-orders").respond(
+        json=liq_page(int(time.time() * 1000), 10))
+    m = liq_meta(admin)
     assert m["records"] == 10 and m["truncated"] is False and m["coverage_from"].endswith("Z")
+
+
+def test_liquidation_pages_stop_outside_window(admin: TestClient, sources) -> None:
+    now_ms = int(time.time() * 1000)
+    hour = 3_600_000
+    pages = [liq_page(now_ms, 100), liq_page(now_ms - 7 * hour // 4, 100, step_ms=hour // 2)]
+    seen: list[str | None] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.params.get("after"))
+        return httpx.Response(200, json=pages[len(seen) - 1])
+
+    sources.get("https://www.okx.com/api/v5/public/liquidation-orders").mock(side_effect=respond)
+    m = liq_meta(admin)
+    assert seen == [None, str(now_ms - 99 * 60_000)]
+    assert m["truncated"] is False and m["records"] == 100 + 45
+    assert m["coverage_from"] == datetime.fromtimestamp((now_ms - 7 * hour // 4 - 99 * hour // 2) / 1000, UTC).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_liquidation_later_page_failure_keeps_first_page(admin: TestClient, sources) -> None:
+    now_ms = int(time.time() * 1000)
+    responses = [httpx.Response(200, json=liq_page(now_ms, 100)), httpx.Response(500)]
+    sources.get("https://www.okx.com/api/v5/public/liquidation-orders").mock(side_effect=responses)
+    m = liq_meta(admin)
+    assert m["records"] == 100 and m["truncated"] is True
 
 
 def test_rs_btc_for_altcoin(admin: TestClient, sources) -> None:

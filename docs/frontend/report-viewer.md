@@ -25,7 +25,10 @@
 
 正文順序（依 DESIGN.md）：
 1. 頁首：`REPORT #id`、類型、交易對、狀態、`[MOCK]`（`is_mock`）、標題、時間／供應商／模型／建立者。
-2. 檢查結果橫幅 `ValidationBanner`（CONTRACTS v0.2 §4.3）：`passed` → `[VALIDATED] n/n numbers traced`；未通過 → `[CHECK FAILED]`，列出 `untraced` 數字與 `unknown_evidence_ids`。`warnings`（選填，舊報告沒有）不影響通過與否，以 semantic-warning 色逐條列出：`direction` 標為「方向疑慮」、`news_number` 標為「數字僅見於新聞標題」，後面接 `token` 與 `message`。有未通過項目或警告時橫幅邊框改為警告色。
+2. 檢查結果橫幅 `ValidationBanner`（CONTRACTS v0.2 §4.3）：`passed` → `[VALIDATED] n/n numbers traced`；未通過 → `[CHECK FAILED]`，列出 `untraced` 數字與 `unknown_evidence_ids`。`warnings`（選填，舊報告沒有）不影響通過與否，以 semantic-warning 色逐條列出：`direction` 標為「方向疑慮」、`news_number` 標為「數字僅見於新聞標題」、`wording`（v0.10，簡體字或確定性語氣禁用詞）標為「用詞」，後面接 `token` 與 `message`。有未通過項目或警告時橫幅邊框改為警告色。
+   - 未知的 `kind` 顯示為「其他（kind）」；kind、token、message 一律轉成字串當純文字渲染（查表用 `Map`，不會撞到 `constructor` 之類的原型屬性），後端新增種類時前端不會壞。
+   - 底部說明依內容切換：有未通過項目或任何非 `wording` 警告時顯示「這些項目無法完全對應到快照證據…」；只有 `wording` 警告時改為「自動檢查發現用詞問題（簡體字或確定性語氣），閱讀時請留意。」
+   - 截圖：`SA_ONLY=warnings` 以 `page.route` 改寫報告回應，`07-report-warnings-stub`（未通過＋各種警告＋未知種類）與 `07-report-wording-stub`（通過＋只有用詞警告）。
 3. 結論卡：`frame-raised chamfer-lg`＋HUD 角框（切角那兩角不畫）、方向徽章、信心度徽章、時間尺度、`summary`（headline 字級）、信心度理由。
 4. 關鍵證據 `key_evidence`。
 5. 交叉驗證矩陣 `cross_validation`：語意化 `<table>`，欄位「訊號／方向／印證／證據」，`✓ 印證`（market-up）、`✕ 矛盾`（market-down）、`— 中性`。手機上證據欄隱藏，證據標籤移到訊號說明下方。

@@ -22,7 +22,11 @@
   - 標題（body）＋ detail（body-sm、ink-muted）。
   - `direction_hint`：小型徽章「▲ 風險方向：偏多／▼ 風險方向：偏空／◆ 風險方向：中性」，market 色＋三角形；null 不顯示。一律帶「風險方向：」前綴，不單獨顯示看多／看空字樣（CONTRACTS v0.9），滑過提示「這類異常通常意味的風險方向，不是交易建議」。
   - 標題與 detail 一律當純文字渲染（React 文字節點，不用 `dangerouslySetInnerHTML`）；`hack_news` 標題可能以「（待確認）」結尾、`range_break` 標題含「盤中」，照原樣顯示。
-  - 證據標籤（`evidence-chip`），滑過或鍵盤聚焦顯示 label 與值。雷達證據只有 id／label／value／unit，所以不沿用報告頁的 `EvidenceChip`（那個需要完整 `Evidence`）。
+  - 證據標籤（`evidence-chip`，`<button>`）：
+    - 桌面滑過或鍵盤聚焦顯示 Radix Tooltip（label 與值），行為不變。
+    - 點按（含觸控）在該列證據下方展開一個內嵌框顯示 id、label、值，再按一次收合；同一列一次只展開一個（`aria-expanded`／`aria-controls`）。Radix Tooltip 在觸控時不會開，所以手機靠這個看數值。選內嵌展開而不是 Popover，是因為專案沒有 `@radix-ui/react-popover`，不必為此加依賴。
+    - 點按標籤與展開框都會 `stopPropagation`，不會觸發整列的跳轉。
+    - 雷達證據只有 id／label／value／unit，所以不沿用報告頁的 `EvidenceChip`（那個需要完整 `Evidence`）。
 - 桌面一列四欄（severity、交易對、標題＋說明、方向＋證據）；手機改成堆疊：severity＋交易對＋方向一行，下面是標題、說明、證據。
 - 看板上整列可點進單幣頁（`router.push`）；標題本身是 `<Link>`，鍵盤可用。市場層級事件不可點。單幣頁上的列不可點（已在該頁）。
 - 只要有 `HIGH` 事件，面板外框改為 danger 1px（`[--frame-border:var(--color-semantic-danger)]`），不閃爍。
@@ -41,4 +45,4 @@
 | 有事件 | 事件列表（＋`[ERROR]` 行） | 同左（含市場層級事件） |
 
 ## 測試
-`SA_ONLY=radar node scripts/e2e-screenshots.cjs`：真實狀態截圖 → 以 `page.route` 改寫 `/api/radar` 取得 ALL CLEAR 與 HIGH 兩種狀態（`13-board-radar-*-stub`）→ 桌面滑過證據標籤看 tooltip → 點 ETHUSDT 列確認進入單幣頁 → 單幣頁 stub（`14-coin-radar-stub`）。stub 只用於視覺審查。
+`SA_ONLY=radar node scripts/e2e-screenshots.cjs`：真實狀態截圖 → 以 `page.route` 改寫 `/api/radar` 取得 ALL CLEAR 與 HIGH 兩種狀態（`13-board-radar-*-stub`）→ 桌面滑過證據標籤看 tooltip → 點按（手機用 `tap()`，context 開 `hasTouch`）資金費率標籤，確認內嵌值出現且網址仍是 `/board`（`13-board-radar-chip-tap-stub`）→ 點 ETHUSDT 列確認進入單幣頁 → 單幣頁 stub（`14-coin-radar-stub`）。stub 只用於視覺審查。

@@ -146,7 +146,8 @@ def sources() -> Iterator[respx.MockRouter]:
         def liqs(request: httpx.Request) -> httpx.Response:
             data = load("okx_liq.json")
             details = data["data"][0]["details"]
-            shift = now_ms - int(details[0]["ts"])
+            after = request.url.params.get("after")
+            shift = (int(after) - 1 if after else now_ms) - int(details[0]["ts"])
             for d in details:
                 d["ts"] = str(int(d["ts"]) + shift)
             return httpx.Response(200, json=data)

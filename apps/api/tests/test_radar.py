@@ -65,6 +65,19 @@ def test_hack_news_severity_and_keywords() -> None:
     assert "hack_news" in signals([news(1, "Solana wallet provider reports data breach", "CoinDesk")])
 
 
+def test_hack_news_skips_retrospectives_and_other_clauses() -> None:
+    thorchain = "EXCLUSIVE: How THORChain reopened Ether trading after the $1.5B Bybit hack"
+    assert "hack_news" not in signals([news(1, thorchain, "Cointelegraph")], "ETHUSDT", "ETH")
+    for title in ("Bitcoin exchange: how users recovered funds after hack", "Solana DeFi protocol since exploit: one year on",
+                  "Solana 跨鏈橋遭駭事件後首度重啟", "回顧：Solana 跨鏈橋遭駭", "Solana 漏洞事件一週年",
+                  "Solana rallies 8%; Bybit hacked wallet moves funds", "Solana ETF approved - exchange drained overnight"):
+        base, symbol = ("BTC", "BTCUSDT") if title.startswith("Bitcoin") else ("SOL", "SOLUSDT")
+        assert "hack_news" not in signals([news(1, title, "CoinDesk")], symbol, base), title
+    for title in ("Solana bridge hacked, $20M drained", "Bybit says Ether cold wallet hacked", "Solana 跨鏈橋遭駭"):
+        base, symbol = ("ETH", "ETHUSDT") if "Ether" in title else ("SOL", "SOLUSDT")
+        assert "hack_news" in signals([news(1, title, "CoinDesk")], symbol, base), title
+
+
 def test_funding_extreme_pctl_branch() -> None:
     hot = [item("deriv.funding_rate", 0.02), item("deriv.funding_annualized", 21.9)]
     hit = signals(hot + [item("deriv.funding_rate_pctl_30d", 99.0, "index", PCTL_META)])["funding_extreme"]

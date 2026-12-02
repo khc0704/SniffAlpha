@@ -1,4 +1,4 @@
-"""報告自動檢查（CONTRACTS §4.3）：數字可追溯、證據編號存在，以及方向與新聞數字警告。"""
+"""報告自動檢查（CONTRACTS §4.3）：數字可追溯、證據編號存在，以及方向、新聞數字與用字警告。"""
 
 from __future__ import annotations
 
@@ -35,6 +35,20 @@ _CLAUSE_BREAK = re.compile(r"[。，,；;\n\r]")
 _LEVEL_MARK = re.compile(r"[至到破穿於在回向往站守\d]")
 _DIRECTION_WINDOW = 12
 _SIGNED_UNITS = frozenset({"%", "z"})
+
+_SIMPLIFIED_ONLY = frozenset(
+    "这们对产价币汇发经过进还时实点涨资费仓场买卖链区块险风势头长线现货权损亏额构监规报动态断结论证应该会将说让认为"
+    "从两东国关当样题问间门开闭见观视觉车转轮软较输边达运远连选递迁处备夺宝审导层岁师带归录总战执扩护拟择换数敌旧显"
+    "书来杂条标检欢毕汉测济润满灵热爱状独环电疗盘确积称稳简类纪约级组细终给统继续维综网职联脑节获药营虽补装计订讨议"
+    "记讲许设访评识诉词试话询详误请读调谈谁质购贸贵赚赔赛轻载辆释钱银错键闻队际阶难预领频飞马验龙丝严临举义乐习乱争"
+    "亚亲亿仅优传侧债储兴养军农击刚创剧办务劳华单卫压参双变吗员响团围图圆坚声学属帮库废弃拥敛暂杀树档楼欧沟涩渐湾灭"
+    "炼牵画码础竞笔签紧红纯纳纸练织绍绝绩缓编缩罚艺虑讯训译语负财责败账贷趋跃轨辅逻销锁锋钟钢铁闪阅阳阴阵陆随隐韩页"
+    "项顺须顾飘饭馆驱骤鸡"
+)
+_CERTAINTY_WORD = re.compile(r"保證|必漲|必跌|穩賺|穩賠|一定會漲|一定會跌|無風險")
+_CERTAINTY_EXEMPT = re.compile(
+    r"保證金|無風險利率|(?:不|未|非|無法|不能|沒有)(?:保證|必漲|必跌|穩賺|穩賠|一定會漲|一定會跌|無風險)"
+)
 
 
 @dataclass(frozen=True)
@@ -194,6 +208,14 @@ def _news_warning(num: NumberToken, sources: list[Candidate]) -> str:
     return f"「{num.token}」只能在{where}找到，沒有數值證據可對應"
 
 
+def _wording_hits(text: str) -> list[tuple[str, str]]:
+    hits = [(i, ch, f"「{ch}」是簡體字，請改用繁體") for i, ch in enumerate(text) if ch in _SIMPLIFIED_ONLY]
+    masked = _CERTAINTY_EXEMPT.sub(_blank, text)
+    hits += [(m.start(), m.group(0), f"「{m.group(0)}」是確定性語氣，報告不應使用")
+             for m in _CERTAINTY_WORD.finditer(masked)]
+    return [(token, message) for _, token, message in sorted(hits)]
+
+
 def _text_fields(output: dict[str, Any]) -> Iterable[str]:
     for k in ("title", "summary", "confidence_reason"):
         if output.get(k):
@@ -248,6 +270,8 @@ def validate_report(output: dict[str, Any], evidence: list[dict[str, Any]]) -> d
             warnings.append(entry)
 
     for text in _text_fields(output):
+        for token, message in _wording_hits(text):
+            warn("wording", token, message)
         for num in find_numbers(text):
             total += 1
             matches = [c for c in numeric if _number_matches(num, c.value)]

@@ -32,6 +32,9 @@ THRESHOLDS: dict[str, Any] = {
     "usdt_discount_below": 0.995,
     "usdt_premium_above": 1.005,
     "hack_keywords": r"\b(?:hack|hacked|exploit|exploited|drained|security breach|data breach)\b|駭|漏洞",
+    "hack_retrospective": r"\b(?:after|since|how)\b.*\b(?:reopened|recovered|returns?|one year|anniversary)\b"
+                          r"|事件後|回顧|一週年",
+    "hack_clause_split": r"[,;:!?|，。；：！？｜]|\s[-–—]\s",
     "hack_high_sources": 2,
     "hack_high_within_hours": 24,
     "funding_pctl_high": 98,
@@ -144,11 +147,17 @@ def stablecoin_depeg(ev: _Ev) -> dict[str, Any] | None:
                   f"USDT 兌美元 {ev.f('cross.usdt_usd')}，明顯{side}，留意穩定幣系統性風險", ev, "cross.usdt_usd")
 
 
+def is_hack_headline(title: str, base: str) -> bool:
+    if re.search(THRESHOLDS["hack_retrospective"], title, re.IGNORECASE):
+        return False
+    keyword = re.compile(THRESHOLDS["hack_keywords"], re.IGNORECASE)
+    return any(keyword.search(clause) and rss.matches_coin({"title": clause}, base)
+               for clause in re.split(THRESHOLDS["hack_clause_split"], title))
+
+
 def hack_news(symbol: str, base: str, ev: _Ev) -> dict[str, Any] | None:
-    pattern = re.compile(THRESHOLDS["hack_keywords"], re.IGNORECASE)
     hits = [eid for eid, e in ev.by_id.items()
-            if eid.startswith("news.item_") and isinstance(e.get("value"), str) and pattern.search(e["value"])
-            and rss.matches_coin({"title": e["value"]}, base)]
+            if eid.startswith("news.item_") and isinstance(e.get("value"), str) and is_hack_headline(e["value"], base)]
     if not hits:
         return None
     hits.sort(key=lambda eid: int(eid.rsplit("_", 1)[1]))

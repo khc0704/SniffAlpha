@@ -202,7 +202,8 @@ async def deriv_evidence(base: str, prefix: str = "", light: bool = False) -> tu
             return _empty_value()
         return _safe(ev, src, aw, what)
 
-    fr, frh, oi, oih, oih4, lsr, taker, liq, inst, mark, idx = await asyncio.gather(
+    liq_cutoff = time.time() * 1000 - 86_400_000
+    fr, frh, oi, oih, oih4, lsr, taker, liq_pages, inst, mark, idx = await asyncio.gather(
         _safe(ev, src, okx.funding_rate(base), "funding-rate"),
         _safe(ev, src, okx.funding_history(base), "funding-rate-history"),
         full(okx.open_interest(base), "open-interest"),
@@ -210,7 +211,7 @@ async def deriv_evidence(base: str, prefix: str = "", light: bool = False) -> tu
         full(okx.open_interest_history(base, period="4H", limit=43), "open-interest-history 4H"),
         full(okx.long_short_account_ratio(base), "long-short-ratio"),
         full(okx.taker_volume(base), "taker-volume"),
-        full(okx.liquidations(base), "liquidation-orders"),
+        full(okx.liquidations(base, liq_cutoff), "liquidation-orders"),
         full(okx.instrument(base), "instruments"),
         full(okx.mark_price(base), "mark-price"),
         full(okx.index_ticker(base), "index-tickers"),
@@ -264,11 +265,11 @@ async def deriv_evidence(base: str, prefix: str = "", light: bool = False) -> tu
         iso_ms(taker[0][0]) if taker else None)
     liq_long = liq_short = None
     liq_meta: dict[str, Any] = {}
-    if liq is not None and inst is not None:
+    if liq_pages is not None and inst is not None:
+        liq, liq_incomplete = liq_pages
         ct_val = to_float(inst.get("ctVal")) or 0.0
-        cutoff = time.time() * 1000 - 86_400_000
         liq_long = liq_short = 0.0
-        recent = [d for d in liq if (to_float(d.get("ts")) or 0) >= cutoff]
+        recent = [d for d in liq if (to_float(d.get("ts")) or 0) >= liq_cutoff]
         for d in recent:
             usd = (to_float(d.get("sz")) or 0) * ct_val * (to_float(d.get("bkPx")) or 0)
             if d.get("posSide") == "long" or (d.get("posSide") in (None, "", "net") and d.get("side") == "sell"):
@@ -279,8 +280,8 @@ async def deriv_evidence(base: str, prefix: str = "", light: bool = False) -> tu
         liq_meta = {
             "records": len(recent),
             "coverage_from": iso_ms(oldest) if oldest else None,
-            "truncated": len(liq) >= okx.LIQUIDATION_LIMIT and (oldest or 0) > cutoff,
-            "note": "OKX 公開爆倉單 API 一次最多回傳 100 筆；truncated 為 true 時 24 小時內資料不完整，金額為下限",
+            "truncated": liq_incomplete and (oldest or 0) >= liq_cutoff,
+            "note": "OKX 公開爆倉單 API 每頁最多 100 筆，最多往回翻 3 頁；truncated 為 true 時 24 小時內資料不完整，金額為下限",
         }
     add("liq_long_usd_24h", "24 小時多單爆倉金額（OKX 可取得範圍）", rnd(liq_long, 0), "USD", None, **liq_meta)
     add("liq_short_usd_24h", "24 小時空單爆倉金額（OKX 可取得範圍）", rnd(liq_short, 0), "USD", None, **liq_meta)

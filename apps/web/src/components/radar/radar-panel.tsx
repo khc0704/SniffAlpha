@@ -4,6 +4,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useId, useState } from "react";
 import { errorMessage } from "@/lib/api";
 import { fmtClock, fmtEvidenceValue, unitSuffix } from "@/lib/format";
 import { useRadar } from "@/lib/queries";
@@ -47,14 +48,48 @@ function HintBadge({ hint }: { hint: Direction | null }) {
   );
 }
 
-function RadarEvidenceChip({ e }: { e: RadarEvidence }) {
-  const value = `${fmtEvidenceValue(e.value, e.unit)}${unitSuffix(e.unit) ? ` ${unitSuffix(e.unit)}` : ""}`;
+function evidenceValueText(e: RadarEvidence) {
+  const suffix = unitSuffix(e.unit);
+  return `${fmtEvidenceValue(e.value, e.unit)}${suffix ? ` ${suffix}` : ""}`;
+}
+
+function EvidenceDetail({ e }: { e: RadarEvidence }) {
+  return (
+    <div className="flex flex-col gap-xxs">
+      <span className="t-data-sm text-primary">{e.id}</span>
+      <span className="t-body-sm text-ink">{e.label}</span>
+      <span className={clsx(typeof e.value === "string" ? "t-body-sm" : "t-data", "break-words text-ink")}>{evidenceValueText(e)}</span>
+    </div>
+  );
+}
+
+function RadarEvidenceChip({
+  e,
+  expanded,
+  controls,
+  onToggle,
+}: {
+  e: RadarEvidence;
+  expanded: boolean;
+  controls: string;
+  onToggle: () => void;
+}) {
   return (
     <Tooltip.Root delayDuration={120}>
       <Tooltip.Trigger asChild>
-        <span className="evidence-chip cursor-help" tabIndex={0} aria-label={`證據 ${e.id}：${e.label} ${value}`}>
+        <button
+          type="button"
+          className={clsx("evidence-chip cursor-pointer", expanded && "shadow-[inset_0_0_0_1px_var(--color-primary)]")}
+          aria-expanded={expanded}
+          aria-controls={controls}
+          aria-label={`證據 ${e.id}：${e.label} ${evidenceValueText(e)}`}
+          onClick={(ev) => {
+            ev.stopPropagation();
+            onToggle();
+          }}
+        >
           {e.id}
-        </span>
+        </button>
       </Tooltip.Trigger>
       <Tooltip.Portal>
         <Tooltip.Content
@@ -63,11 +98,7 @@ function RadarEvidenceChip({ e }: { e: RadarEvidence }) {
           collisionPadding={12}
           className="z-50 max-w-[300px] rounded-sm border border-hairline-strong bg-surface-3 px-md py-sm shadow-[var(--shadow-level-3)]"
         >
-          <div className="flex flex-col gap-xxs">
-            <span className="t-data-sm text-primary">{e.id}</span>
-            <span className="t-body-sm text-ink">{e.label}</span>
-            <span className={clsx(typeof e.value === "string" ? "t-body-sm" : "t-data", "break-words text-ink")}>{value}</span>
-          </div>
+          <EvidenceDetail e={e} />
           <Tooltip.Arrow className="fill-[var(--color-hairline-strong)]" />
         </Tooltip.Content>
       </Tooltip.Portal>
@@ -78,6 +109,9 @@ function RadarEvidenceChip({ e }: { e: RadarEvidence }) {
 function EventRow({ event, linkable }: { event: RadarEvent; linkable: boolean }) {
   const router = useRouter();
   const href = linkable && event.symbol ? `/coins/${event.symbol}` : null;
+  const [openId, setOpenId] = useState<string | null>(null);
+  const detailId = useId();
+  const shown = event.evidence.find((e) => e.id === openId);
   return (
     <li
       className={clsx(
@@ -114,8 +148,25 @@ function EventRow({ event, linkable }: { event: RadarEvent; linkable: boolean })
           <HintBadge hint={event.direction_hint} />
         </span>
         {event.evidence.map((e) => (
-          <RadarEvidenceChip key={e.id} e={e} />
+          <RadarEvidenceChip
+            key={e.id}
+            e={e}
+            expanded={openId === e.id}
+            controls={detailId}
+            onToggle={() => setOpenId((cur) => (cur === e.id ? null : e.id))}
+          />
         ))}
+        {shown && (
+          <div
+            id={detailId}
+            role="region"
+            aria-label={`證據 ${shown.id}`}
+            className="basis-full cursor-auto rounded-xs border border-hairline-strong bg-surface-2 px-sm py-xs text-left"
+            onClick={(ev) => ev.stopPropagation()}
+          >
+            <EvidenceDetail e={shown} />
+          </div>
+        )}
       </div>
     </li>
   );

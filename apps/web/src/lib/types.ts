@@ -186,7 +186,7 @@ export interface ReportValidation {
   numbers_traced: number;
   untraced: string[];
   unknown_evidence_ids: string[];
-  warnings?: { kind: "direction" | "news_number" | string; token: string; message: string }[];
+  warnings?: { kind: "direction" | "news_number" | "wording" | (string & {}); token: string; message: string }[];
 }
 
 export interface Report {

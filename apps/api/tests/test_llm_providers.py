@@ -64,6 +64,11 @@ def request() -> LlmRequest:
     )
 
 
+def request_for(step: str) -> LlmRequest:
+    return LlmRequest(step=step, system=SYSTEM, user=USER, schema_name="ReportOutput", schema=SKILL_SCHEMA,
+                      context={})
+
+
 def make(cls: type, api: FakeApi, **kw: Any) -> Any:
     return cls(api_key=API_KEY, model=kw.pop("model", None), http_client=api.client(), max_retries=0, **kw)
 
@@ -294,6 +299,33 @@ class TestAnthropic:
         assert result.data == SKILL_JSON
         assert result.model == "claude-opus-5-5"
         assert (result.input_tokens, result.output_tokens) == (1550, 400)
+
+    async def test_effort_defaults_high_for_report_writer_only(self):
+        api = FakeApi(anthropic_ok())
+        provider = make(AnthropicProvider, api)
+        await provider.generate(request())
+        assert "effort" not in api.body["output_config"]
+        await provider.generate(request_for("report-writer"))
+        assert api.body["output_config"]["effort"] == "high"
+        assert api.body["output_config"]["format"]["type"] == "json_schema"
+
+    async def test_effort_is_configurable(self):
+        api = FakeApi(anthropic_ok())
+        provider = make(AnthropicProvider, api, effort="low", step_effort={"report-writer": "xhigh"})
+        await provider.generate(request())
+        assert api.body["output_config"]["effort"] == "low"
+        await provider.generate(request_for("report-writer"))
+        assert api.body["output_config"]["effort"] == "xhigh"
+
+    async def test_empty_step_effort_keeps_api_default(self):
+        api = FakeApi(anthropic_ok())
+        await make(AnthropicProvider, api, step_effort={}).generate(request_for("report-writer"))
+        assert "effort" not in api.body["output_config"]
+
+    @pytest.mark.parametrize("kw", [{"effort": "extreme"}, {"step_effort": {"report-writer": "HIGH"}}])
+    def test_invalid_effort_rejected(self, kw):
+        with pytest.raises(ValueError, match="effort"):
+            make(AnthropicProvider, FakeApi(anthropic_ok()), **kw)
 
     async def test_custom_model(self):
         api = FakeApi(anthropic_ok())

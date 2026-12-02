@@ -12,7 +12,7 @@ const OUT = path.join(__dirname, "..", ".screenshots");
 
 const VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900 },
-  { name: "mobile", width: 390, height: 844 },
+  { name: "mobile", width: 390, height: 844, hasTouch: true },
 ];
 
 function log(...a) {
@@ -73,13 +73,39 @@ async function warningShot(page, vp, id) {
       warnings: [
         { kind: "direction", token: "1.57%", message: "「下降」後接的數字對應到正值證據 deriv.oi_change_24h_pct" },
         { kind: "news_number", token: "$50,000", message: "只在新聞標題中出現，沒有對應的數值證據" },
+        { kind: "wording", token: "这", message: "出現簡體字「这」" },
+        { kind: "wording", token: "保證", message: "確定性語氣用詞「保證」" },
+        { kind: "future_kind", token: "<b>x</b>", message: "未知種類也以純文字顯示" },
       ],
     };
     await route.fulfill({ response: res, json });
   });
   await page.goto(`${BASE}/reports/${id}`);
   await page.getByText("[CHECK FAILED]").first().waitFor({ timeout: 30000 });
+  await page.getByText("其他（future_kind）").first().waitFor();
   await shot(page, vp, "07-report-warnings-stub", false);
+  await page.unroute(pattern);
+
+  await page.route(pattern, async (route) => {
+    const res = await route.fetch();
+    const json = await res.json();
+    const total = json.validation?.numbers_total ?? 10;
+    json.validation = {
+      passed: true,
+      numbers_total: total,
+      numbers_traced: total,
+      untraced: [],
+      unknown_evidence_ids: [],
+      warnings: [
+        { kind: "wording", token: "们", message: "出現簡體字「们」" },
+        { kind: "wording", token: "必漲", message: "確定性語氣用詞「必漲」" },
+      ],
+    };
+    await route.fulfill({ response: res, json });
+  });
+  await page.goto(`${BASE}/reports/${id}`);
+  await page.getByText("用詞").first().waitFor({ timeout: 30000 });
+  await shot(page, vp, "07-report-wording-stub", false);
   await page.unroute(pattern);
 }
 
@@ -297,6 +323,15 @@ async function radarFlow(page, vp) {
     await page.waitForTimeout(400);
     await shot(page, vp, "13-board-radar-tooltip-stub", false);
   }
+  const chip = panel.locator(".evidence-chip", { hasText: "deriv.funding_rate_pctl_30d" });
+  if (vp.hasTouch) await chip.tap();
+  else await chip.click();
+  await panel.getByRole("region", { name: "證據 deriv.funding_rate_pctl_30d" }).waitFor({ timeout: 5000 });
+  await page.waitForTimeout(500);
+  if (!page.url().endsWith("/board")) throw new Error(`chip tap navigated to ${page.url()}`);
+  await chip.evaluate((n) => window.scrollTo(0, n.getBoundingClientRect().top + window.scrollY - 200));
+  await shot(page, vp, "13-board-radar-chip-tap-stub", false);
+  log("radar chip", vp.hasTouch ? "tap" : "click", "→ inline value, no navigation OK");
   await panel.locator("li", { hasText: "ETHUSDT" }).first().click({ position: { x: 8, y: 8 } });
   await page.waitForURL(/\/coins\/ETHUSDT/, { timeout: 30000 });
   log("radar row → coin page OK");
@@ -314,10 +349,18 @@ async function run() {
   let reportId = REPORT_ID;
   const errors = [];
   for (const vp of VIEWPORTS) {
-    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1 });
+    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: Boolean(vp.hasTouch) });
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(`[${vp.name}] pageerror: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && errors.push(`[${vp.name}] console: ${m.text()}`));
+
+    if (ONLY === "warnings") {
+      await login(page);
+      const id = reportId ?? (await latestDeepDive(page));
+      if (id) await warningShot(page, vp, id);
+      await ctx.close();
+      continue;
+    }
 
     if (ONLY === "radar") {
       await login(page);

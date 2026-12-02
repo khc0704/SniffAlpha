@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import json
+import os
 import re
 from typing import Any
 
@@ -8,6 +10,18 @@ from ..schemas import ReportOutput, SkillOutput
 from .base import LlmRequest, LlmResult
 
 MOCK_MODEL = "mock-v1"
+DELAY_ENV = "SNIFFALPHA_MOCK_DELAY_SECONDS"
+MAX_DELAY_S = 30.0
+
+
+def delay_from_env() -> float:
+    try:
+        value = float(os.environ.get(DELAY_ENV, "0") or 0)
+    except ValueError:
+        return 0.0
+    if value != value or value <= 0:
+        return 0.0
+    return min(value, MAX_DELAY_S)
 
 STANCE_ZH = {
     "bullish": "偏多",
@@ -325,7 +339,8 @@ def deriv_facts(ev: Ev) -> dict[str, Any]:
     flat = atr if atr else (6.0 if alt else 3.0)
     r24, r7 = ev.n("price.ret_24h"), ev.n("price.ret_7d")
     oi24, oi7 = ev.n("deriv.oi_change_24h_pct"), ev.n("deriv.oi_change_7d_pct")
-    thr24, thr7 = (5, 20) if alt else (3, 10)
+    limits = OI_THRESHOLDS["alt" if alt else "major"]
+    thr24, thr7 = limits["24h"][0], limits["7d"][0]
     fr, raw_pctl = ev.n("deriv.funding_rate"), ev.n("deriv.funding_rate_pctl_30d")
     trust = funding_trust(ev)
     pctl = None if trust == "low" else raw_pctl
@@ -365,20 +380,45 @@ def deriv_facts(ev: Ev) -> dict[str, Any]:
         "new_shorts": p24 < 0 and o24 > 0 and not crowded_short,
         "trend_up": trend == "up",
         "trend_down": trend_down,
+        "alt": alt,
     }
 
 
+OI_THRESHOLDS = {
+    "major": {"24h": (3.0, 8.0), "7d": (10.0, 20.0)},
+    "alt": {"24h": (5.0, 15.0), "7d": (20.0, 40.0)},
+}
 QUAD = {(1, 1): "新多單進場", (1, -1): "空單回補推動", (-1, 1): "新空單進場", (-1, -1): "多單平倉或被清算（去槓桿）"}
 
 
-def _quad(p: int, o: int) -> str:
+def oi_level(change: float | None, horizon: str, alt: bool) -> str:
+    if change is None or change == 0:
+        return "持平"
+    obvious, violent = OI_THRESHOLDS["alt" if alt else "major"][horizon]
+    if abs(change) > violent:
+        return "劇烈"
+    return "明顯" if abs(change) > obvious else "未達明顯"
+
+
+def oi_phrase(change: float | None, horizon: str, alt: bool) -> str:
+    level = oi_level(change, horizon, alt)
+    if level == "持平":
+        return "OI 持平"
+    move = "增加" if change > 0 else "減少"
+    return f"OI {move}但未達明顯變動" if level == "未達明顯" else f"OI {level}{move}"
+
+
+def _quad(x: dict[str, Any], horizon: str = "24h") -> str:
+    p, o = (x["p24"], x["o24"]) if horizon == "24h" else (x["p7"], x["o7"])
+    change = x["oi24"] if horizon == "24h" else x["oi7"]
+    flat = "價格在一倍日波動內持平" if horizon == "24h" else "價格在兩倍日波動內持平"
+    price = "價格上漲" if p > 0 else "價格下跌" if p < 0 else flat
+    oi = oi_phrase(change, horizon, x["alt"])
     if p and o:
-        return QUAD[(p, o)]
+        return f"{QUAD[(p, o)]}（{price}、{oi}）"
     if o:
-        return f"價格持平、部位{'增加' if o > 0 else '減少'}"
-    if p:
-        return f"價格{'上漲' if p > 0 else '下跌'}但部位變化不明顯"
-    return "價格與部位都沒有明顯變化"
+        return f"{price}、{oi}，部位在累積但方向未明" if o > 0 else f"{price}、{oi}，部位在減少"
+    return f"{price}、{oi}，沒有明確的部位訊號"
 
 
 def _liq_scope(x: dict[str, Any]) -> str:
@@ -398,13 +438,13 @@ def derivatives(ev: Ev) -> tuple[float, list, list, int, dict[str, Any]]:
     score, n, downgrade, cap_low = 0.0, 0, False, False
     if x["oi24"] is not None:
         n += 1
-        q24 = _quad(x["p24"], x["o24"])
+        q24 = _quad(x)
         text = f"{L}價格與 OI：24h 報酬 {ev.f('price.ret_24h')}、OI 24h 變化 {ev.f('deriv.oi_change_24h_pct')}，{q24}"
         ids = ev.ids("price.ret_24h", "deriv.oi_change_24h_pct")
         if x["oi7"] is not None:
-            q7 = _quad(x["p7"], x["o7"])
+            q7 = _quad(x, "7d")
             text += f"；7d 報酬 {ev.f('price.ret_7d')}、以幣計 OI 7d 變化 {ev.f('deriv.oi_change_7d_pct')}，"
-            text += "7d 同樣如此" if q7 == q24 else q7
+            text += q7
             ids += ev.ids("price.ret_7d", "deriv.oi_change_7d_pct")
         findings.append(_finding(text, ids))
     scope = _liq_scope(x)
@@ -905,7 +945,7 @@ def _deriv_rows(ev: Ev, who: str) -> list[dict[str, Any]]:
         rows.append(_row(f"{who}槓桿：資金費率", d, note, ids, f"{who}資金費率 {ev.f('deriv.funding_rate')}"))
     if x["oi24"] is not None:
         d = "bullish" if x["new_longs"] else "bearish" if x["new_shorts"] else "neutral"
-        rows.append(_row(f"{who}OI 與價格：{_quad(x['p24'], x['o24'])}", d,
+        rows.append(_row(f"{who}OI 與價格：{_quad(x).split('（')[0].split('，')[0]}", d,
                          f"24h 報酬 {ev.f('price.ret_24h')}、OI 24h 變化 {ev.f('deriv.oi_change_24h_pct')}"
                          + (f"；以幣計 OI 7d 變化 {ev.f('deriv.oi_change_7d_pct')}" if x["oi7"] is not None else ""),
                          ev.ids("price.ret_24h", "deriv.oi_change_24h_pct", "deriv.oi_change_7d_pct"), ""))
@@ -1525,7 +1565,12 @@ class MockProvider:
     model = MOCK_MODEL
     is_mock = True
 
+    def __init__(self, delay_s: float | None = None) -> None:
+        self.delay_s = delay_from_env() if delay_s is None else max(0.0, min(delay_s, MAX_DELAY_S))
+
     async def generate(self, req: LlmRequest) -> LlmResult:
+        if self.delay_s > 0:
+            await asyncio.sleep(self.delay_s)
         ctx = req.context
         skill = ctx.get("skill", req.step)
         evidence = ctx.get("evidence") or []

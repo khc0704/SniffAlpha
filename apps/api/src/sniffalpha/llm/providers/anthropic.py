@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
 from typing import Any
 
 import anthropic
@@ -20,6 +21,14 @@ DEFAULT_MODEL = "claude-opus-5-5"
 BASE_URL = "https://api.anthropic.com"
 MAX_TOKENS = 16000
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+DEFAULT_STEP_EFFORT: dict[str, str] = {"report-writer": "high"}
+
+
+def _check_effort(value: str | None) -> str | None:
+    if value is not None and value not in EFFORT_LEVELS:
+        raise ValueError(f"effort 必須是 {', '.join(EFFORT_LEVELS)} 之一")
+    return value
 
 
 class AnthropicProvider:
@@ -34,8 +43,15 @@ class AnthropicProvider:
         http_client: httpx2.AsyncClient | None = None,
         timeout_s: float = GENERATION_TIMEOUT_S,
         max_retries: int = MAX_RETRIES,
+        effort: str | None = None,
+        step_effort: Mapping[str, str] | None = None,
     ) -> None:
         self.model = model or DEFAULT_MODEL
+        self.effort = _check_effort(effort)
+        self.step_effort = {
+            step: _check_effort(level)
+            for step, level in (DEFAULT_STEP_EFFORT if step_effort is None else step_effort).items()
+        }
         self._secret = api_key
         self._timeout_s = timeout_s
         options: dict[str, Any] = {
@@ -48,7 +64,14 @@ class AnthropicProvider:
             options["http_client"] = http_client
         self._client = anthropic.AsyncAnthropic(**options)
 
+    def effort_for(self, step: str) -> str | None:
+        return self.step_effort.get(step, self.effort)
+
     def request_params(self, req: LlmRequest) -> dict[str, Any]:
+        output_config: dict[str, Any] = {"format": {"type": "json_schema", "schema": req.schema}}
+        effort = self.effort_for(req.step)
+        if effort is not None:
+            output_config["effort"] = effort
         return {
             "model": self.model,
             "max_tokens": MAX_TOKENS,
@@ -57,7 +80,7 @@ class AnthropicProvider:
             "thinking": {"type": "adaptive"},
             "system": [{"type": "text", "text": req.system, "cache_control": {"type": "ephemeral"}}],
             "messages": [{"role": "user", "content": req.user}],
-            "output_config": {"format": {"type": "json_schema", "schema": req.schema}},
+            "output_config": output_config,
         }
 
     async def generate(self, req: LlmRequest) -> LlmResult:

@@ -9,6 +9,7 @@ from .http import RateLimiter, fetch, to_float
 SOURCE = "okx"
 BASE = "https://www.okx.com"
 LIQUIDATION_LIMIT = 100
+LIQUIDATION_MAX_PAGES = 3
 RUBIK_LIMITER = RateLimiter(5, 2.0)
 FUNDING_HISTORY_LIMITER = RateLimiter(10, 2.0)
 PUBLIC_LIMITER = RateLimiter(20, 2.0)
@@ -85,16 +86,24 @@ async def taker_volume(base: str, limit: int = 24) -> list[list[str]]:
     )
 
 
-async def liquidations(base: str) -> list[dict[str, Any]]:
-    rows = await _get(
-        "/api/v5/public/liquidation-orders",
-        {"instType": "SWAP", "uly": f"{base.upper()}-USDT", "state": "filled", "limit": LIQUIDATION_LIMIT},
-        120,
-    )
+async def liquidations(base: str, since_ms: float) -> tuple[list[dict[str, Any]], bool]:
+    params: dict[str, Any] = {"instType": "SWAP", "uly": f"{base.upper()}-USDT", "state": "filled",
+                              "limit": LIQUIDATION_LIMIT}
     details: list[dict[str, Any]] = []
-    for r in rows:
-        details.extend(r.get("details") or [])
-    return details
+    for _ in range(LIQUIDATION_MAX_PAGES):
+        try:
+            rows = await _get("/api/v5/public/liquidation-orders", params, 120)
+        except Exception:
+            if not details:
+                raise
+            return details, True
+        page = [d for r in rows for d in (r.get("details") or [])]
+        details.extend(page)
+        stamps = [ts for d in page if (ts := to_float(d.get("ts"))) is not None]
+        if len(page) < LIQUIDATION_LIMIT or not stamps or min(stamps) < since_ms:
+            return details, False
+        params = {**params, "after": str(int(min(stamps)))}
+    return details, True
 
 
 async def instrument(base: str) -> dict[str, Any] | None:
