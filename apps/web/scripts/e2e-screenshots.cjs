@@ -7,6 +7,7 @@ const USER = process.env.SA_USER ?? "admin";
 const PASS = process.env.SA_PASS ?? "admin1234";
 const SYMBOL = process.env.SA_SYMBOL ?? "BTCUSDT";
 const REPORT_ID = process.env.SA_REPORT_ID;
+const ONLY = process.env.SA_ONLY;
 const OUT = path.join(__dirname, "..", ".screenshots");
 
 const VIEWPORTS = [
@@ -92,6 +93,93 @@ async function stateShots(page, vp) {
   }
 }
 
+function todayTpe() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+async function latestDeepDive(page) {
+  const res = await page.request.get(`${BASE}/api/reports?type=coin_deep_dive&symbol=${SYMBOL}&limit=10`);
+  const rows = res.ok() ? await res.json() : [];
+  return rows.find((r) => r.status === "completed")?.id;
+}
+
+async function logDecision(page, vp, { action, thesis, invalidation, reviewAt, tags, shotName }) {
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor();
+  if (shotName) await shot(page, vp, `${shotName}-empty`, false);
+  await dialog.locator("select").first().selectOption(action);
+  await dialog.getByPlaceholder("為什麼做這個決定？依據哪些證據？").fill(thesis);
+  if (invalidation) await dialog.getByPlaceholder("什麼情況代表我錯了？").fill(invalidation);
+  if (reviewAt) await dialog.locator('input[type="date"]').fill(reviewAt);
+  if (tags) await dialog.getByPlaceholder("swing, macro").fill(tags);
+  if (shotName) await shot(page, vp, `${shotName}-filled`, false);
+  await dialog.getByRole("button", { name: /^LOG DECISION/ }).click();
+  await dialog.waitFor({ state: "detached", timeout: 30000 });
+}
+
+async function decisionFlow(page, vp, reportId) {
+  if (vp.name === "desktop") {
+    if (reportId) {
+      await waitReport(page, reportId);
+      await page.getByRole("button", { name: /記錄決策/ }).click();
+      await logDecision(page, vp, {
+        action: "open_short",
+        thesis: "報告指出資金費率偏高且 OI 創高，多方槓桿擁擠；價格在前高下方量縮，先以小部位試空。",
+        invalidation: "4h 收盤站上前高且資金費率轉負。",
+        reviewAt: todayTpe(),
+        tags: "swing, e2e",
+        shotName: "09-decision-dialog",
+      });
+      log("decision from report OK");
+    }
+    await page.goto(`${BASE}/coins/${SYMBOL}`);
+    await page.getByRole("button", { name: /記錄決策/ }).click();
+    await logDecision(page, vp, { action: "hold", thesis: "現貨部位續抱，等待下一份深度報告再評估。", tags: "spot" });
+    log("decision from coin OK");
+
+    await page.goto(`${BASE}/decisions`);
+    await page.getByRole("button", { name: /記錄決策/ }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByPlaceholder("BTCUSDT").fill("ZZZZUSDT");
+    await dialog.locator("select").first().selectOption("stand_aside");
+    await dialog.getByPlaceholder("為什麼做這個決定？依據哪些證據？").fill("e2e：不存在的交易對應回 unknown_symbol。");
+    await dialog.getByRole("button", { name: /^LOG DECISION/ }).click();
+    await dialog.getByText(/找不到此交易對/).waitFor({ timeout: 20000 });
+    await shot(page, vp, "09-decision-unknown-symbol", false);
+    await page.keyboard.press("Escape");
+    log("unknown_symbol mapped OK");
+  }
+
+  await page.goto(`${BASE}/decisions`);
+  await page.getByText("ENTRIES").first().or(page.getByText(/NO SIGNAL/).first()).waitFor({ timeout: 30000 });
+  await shot(page, vp, "10-decisions");
+
+  const open = vp.name === "desktop" ? page.locator("table.data-table tbody tr button").first() : page.locator('ol[aria-label="決策列表"] button').first();
+  if (await open.count()) {
+    await open.click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(500);
+    await shot(page, vp, "10-decision-drawer", false);
+    if (vp.name === "desktop") {
+      const drawer = page.getByRole("dialog");
+      await drawer.locator("select").selectOption("closed");
+      await drawer.getByPlaceholder("結果如何？當初的判斷哪裡對、哪裡錯？").fill("續抱期間未觸發失效條件，依計畫結束。");
+      await drawer.getByRole("button", { name: /SAVE/ }).click();
+      await drawer.locator(".badge", { hasText: "CLOSED" }).first().waitFor({ timeout: 15000 });
+      log("decision PATCH closed OK");
+      await shot(page, vp, "10-decision-drawer-closed", false);
+    }
+    await page.keyboard.press("Escape");
+  }
+
+  if (vp.name === "mobile") {
+    await page.getByRole("button", { name: "更多頁面" }).click();
+    await page.getByRole("dialog").waitFor();
+    await shot(page, vp, "11-nav-more-sheet", false);
+    await page.keyboard.press("Escape");
+  }
+}
+
 async function run() {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
@@ -102,6 +190,14 @@ async function run() {
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(`[${vp.name}] pageerror: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && errors.push(`[${vp.name}] console: ${m.text()}`));
+
+    if (ONLY === "decisions") {
+      await login(page);
+      reportId = reportId ?? (await latestDeepDive(page));
+      await decisionFlow(page, vp, reportId);
+      await ctx.close();
+      continue;
+    }
 
     await page.goto(`${BASE}/login`);
     await page.waitForSelector("#login-username");
@@ -190,6 +286,8 @@ async function run() {
     await page.goto(`${BASE}/reports`);
     await page.locator("table.data-table tbody tr").or(page.getByText(/NO SIGNAL/)).first().waitFor({ timeout: 30000 });
     await shot(page, vp, "06-reports", false);
+
+    await decisionFlow(page, vp, reportId);
     await ctx.close();
   }
   await browser.close();

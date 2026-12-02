@@ -266,7 +266,7 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 - `symbol` 必須存在於商品表，否則 422 `unknown_symbol`；`report_id` 必須存在，否則 422 `unknown_report`。
 - `price_at_decision` 在建立時由 Binance 現貨最新價寫入（失敗為 `null`，不阻擋建立）。`price_now` 與 `ret_since_pct` 在讀取時計算（列表用一次批次 ticker），定義同 §3.9。
 - `tags` 最多 8 個、每個 ≤ 24 字。`review_at` 為日期（台北時區語意，存 `YYYY-MM-DD`）。
-- researcher 唯讀；PATCH 只能改上表四個欄位。不提供刪除（日誌不可抹除），admin 可把 `status` 改為 `invalidated`。
+- researcher 唯讀；PATCH 只能改上表四個欄位（`extra` 欄位回 422），限建立者（仍須為 admin / trader）或 admin。建立者與 admin 都可把 `status` 設為任一值；不提供刪除（日誌不可抹除），admin 以 `invalidated` 取代刪除。`invalidation`、`outcome_note` 上限 2000 字。
 
 ## 4. LLM 輸出結構
 
