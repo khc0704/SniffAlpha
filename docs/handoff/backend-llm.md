@@ -1,12 +1,50 @@
 # 交接：backend-llm（後端 B）
 
-最後更新：2026-12-02 22:57 UTC（Sprint 01.6 後端完成，已回報主管）
+最後更新：2026-12-02 23:20 UTC（mock 改寫完成，已回報主管）
 
-## 目前任務：mock 報告改寫（接手 backend-core 的 `llm/providers/mock.py`，截止 00:15 UTC）
-- 依 `docs/handoff/crypto-researcher.md`「mock 審閱」20 項與 report-writer 1.1.0 等 SKILL 規則改寫 mock。
-- 硬性條件：每份 mock 報告 validation.passed 且 0 warning（`scratchpad/mock_compat.py --live` 檢查 BTC、ETH、SOL、晨報），全套 pytest＋ruff 通過；建構子不可有必填參數。
-- 23:05 UTC 開工，基準：mock_compat 全部 OK（改寫前）。
-- 設計：矩陣改為「訊號維度」列（由證據直接建立，`_signal_rows`），key_evidence／反方／confidence_reason 都從同一組列推導，保證「支持方向的證據不會出現在反方」。
+## 目前任務：mock 報告改寫（接手 backend-core 的 `llm/providers/mock.py`，截止 00:15 UTC）——已完成，待主管審查
+- 依 `docs/handoff/crypto-researcher.md`「mock 審閱」20 項、report-writer 1.1.0、derivatives-positioning／cross-market-premium／options-sentiment 1.2.0、daily-brief 1.1.0 改寫 mock。
+- 硬性條件結果（23:18 UTC）：`scratchpad/mock_compat.py --live` 的 3 個 eval case、BTC／ETH／SOL 深度報告、晨報全部 passed 且 0 warning；`uv run pytest` 208 passed；`uv run ruff check` 通過。另用隨機刪減／改動證據跑 120 次（`scratchpad/fuzz.py`）沒有例外、沒有 warning。
+- 建構子仍無必填參數；`name="mock"`、`model="mock-v1"`、`is_mock=True`、`DISCLAIMER` 不變。
+- 概念文件：`docs/backend/report-pipeline.md` 的 Mock 段落已改寫。
+
+### 審閱 20 項狀態
+| # | 狀態 | 做法 |
+|---|---|---|
+| 1 均線排列 | 已修 | `ma_sentence` 依 MA 實際順序選詞；MA50>MA200 時寫「均線尚未形成空頭排列」 |
+| 2 支持證據跑到反方 | 已修 | key_evidence／反方都從 `signal_rows` 推導，反方只放反向列 |
+| 3 無關新聞與資料限制在反方 | 已修 | 反方不再收新聞與資料限制；資料限制寫進 confidence_reason |
+| 4 失敗情境沒證據 | 已修 | 「失敗情境：收盤站回最近上方均線且 OI 24h 轉負」，引用 `price.ma20_1d`、`deriv.oi_change_24h_pct` |
+| 5 ATR 停損建議 | 已修 | 波動率改為中性描述 |
+| 6 情境含操作建議 | 已修 | implication 只寫結構含意 |
+| 7 換算「億」 | 已修 | 不再輸出 OI、總市值、穩定幣金額，只寫變化率 |
+| 8 新聞標題數字 | 已修 | 含數字的標題不引用，寫「原文請看證據標籤」 |
+| 9 多頭尚未投降 | 已修 | 實作組合；另加「多單爆倉為主＋負基差 → 偏空」；矩陣拆爆倉／基差／多空比三列 |
+| 10 key_evidence 放中性項、「低於」言過其實 | 已修 | 只放同向列；資金費率與 7d 平均差距小時寫「相近」 |
+| 11 極度恐懼當偏空 | 已修 | 拆「市場風險偏好」與「市場情緒（反向偏多）」兩列 |
+| 12 P/C 0.787 寫成平衡 | 已修 | 0.75–0.9 寫「略高於常態，避險需求偏高」 |
+| 13 矩陣有持倉列 | 已修 | 持倉不入矩陣 |
+| 14 持倉沒說關係 | 已修 | 逐項寫相反／一致／可能對沖（註明假設） |
+| 15 情境用 30 日高低點 | 已修 | 用 24h 高低點與最近均線；名稱依方向 |
+| 16 「方向反轉」 | 已修 | 失效條件改為明確方向（轉為明顯正值、OI 為正且百分位回升） |
+| 17 confidence_reason 沒寫矛盾 | 已修 | 寫支持的 skill、主要矛盾與指向、資料缺口 |
+| 18 無關駭客新聞 | 已修 | 排除 cryptography／post-quantum；駭客類只保留提到本幣或主流幣／交易所／DeFi 的標題 |
+| 19 持倉檢視有判讀標籤 | 已修 | 持倉檢視逐項列關係，無判讀標籤 |
+| 20 「日線趨勢為 down：」 | 已修 | 「日線趨勢向下（down）；…」 |
+
+### 額外（主管 Sprint 01.8 追加）
+- 晨報 cross-market-premium、options-sentiment 改為 BTC、ETH 分開判讀（USDT/USD 只寫一次、兩幣溢價只比方向；兩幣方向相反時 mixed）；晨報 BTC、ETH 兩節納入跨市場與選擇權（finding 依第一個證據編號的前綴分節）。
+- derivatives 讀 `meta.samples`／`meta.ties`／`meta.coverage_days`（百分位可信度高／中／低）與 `meta.truncated`／`meta.records`（爆倉只寫「最近一段時間」、截斷時依賴爆倉的結論信心度最多 low、「多頭尚未投降」不以爆倉為必要條件並降一級）。meta 的數字不寫進輸出。
+- 選擇權加上 DVOL 對 30 日實現波動率（只比高低）與「P/C 為全到期日存量」風險；options 缺資料訊息改為「此幣沒有 Deribit 選擇權資料（僅 BTC / ETH 提供）」。
+
+### 踩過的坑
+- validator 的方向詞視窗是數字前 12 字（漲／上升／增加／跌／下降…），改文字後一定要重跑 `mock_compat.py --live`。
+- `_section` 的晨報分節依 finding 第一個證據編號的前綴；比較 BTC 與 ETH 的 finding 只會出現在 BTC 節。
+- `scratchpad/show.py <dump.json> --sec` 可快速看 `--dump` 產出的報告文字。
+
+### 未做／已知缺口
+- 「今日關注」仍是固定模板（價位、資金費率百分位與 OI、消息後續），沒有依當天組合挑選。
+- 反方強度只看反向列數量，沒有依證據權重分級。
 
 ## 前一任務：Sprint 01.6 訊號記分板 v0（已完成並提交）
 - 契約：`docs/CONTRACTS.md` v0.4 §3.9；任務單：`docs/sprints/sprint-01.md` 最後一節。
