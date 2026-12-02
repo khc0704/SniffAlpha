@@ -111,6 +111,7 @@
 - 實測 23:51：BTC 300 筆只涵蓋到 21:45，`truncated=true`。
 - `docs/backend/snapshot-and-evidence.md` 爆倉段落、`docs/backend/radar.md` hack 判定章節與門檻表已更新。
 - `uv run pytest` 266 passed、`ruff check` 全過；23:51 重啟 API，`/api/radar` 200（觀察清單 5 檔目前無事件）、snapshots／scoreboard／decisions／system/sources 200。
+- 23:52 依研究員更正收窄步驟 1 的三個詞：`audit*` → `audit* finds|found|reveals|flags`；`disclos*` → `responsibly disclosed|disclosure program|bug disclosure`；`fixed` → `bug/vulnerability/flaw/issue (was|has been) fixed`、`fixed the/a bug…`。補 3 句應保留、2 句應排除的測試；radar.md 記錄 8 則真實新聞都不是被掃描幣種的新事件。266 passed、ruff 全過、23:52 重啟 API，`/api/radar` 200。
 - 未做：市場層級 `exchange_hack`（backlog #25）。
 
 ## 給其他成員的請求

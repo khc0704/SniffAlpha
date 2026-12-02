@@ -229,6 +229,8 @@ news-triage 升 1.1.0，新增同樣的判斷段落，讓報告與雷達的口�
   - A 類位置的幣名後面接鏈詞時，仍算受害者（例如「hack of Solana bridge」）。
   - 判為「順帶提到」時，關鍵字與幣名必須在同一子句。
 - 我更正了原型：步驟 1 的 `audit*`、`disclos*`、`fixed` 太寬，會漏掉新事件首發標題（例如「Audited protocol X exploited」「X discloses $5M exploit」「fixed-rate protocol」）。已請 backend-core 收窄成「audit finds」「responsibly disclosed」「bug fixed」這類寫法，並補上對應的測試例句。
+- 23:52 UTC：收窄已完成，全套測試 266 passed。backend-core 逐則檢查了 23:51 那 8 則含關鍵字的真實新聞，沒有一則是被掃描幣種本身剛發生的安全事件，所以沒有漏報。這 8 則主要是 Binance 被駭事件的後續（資金歸還、法院命令、執行長道歉、駭客錢包資金移動），另有 1 則與加密貨幣無關。
+- 這批真實新聞也顯示，交易所被駭會產生好幾天的後續報導，而首發新聞在個別幣種層級完全不會觸發，可作為 §0「尚未採納」第 4 項 `exchange_hack`（backlog #25）的佐證。
 
 **給主管決定的契約事項：**交易所被駭（例如 Bybit）在這套規則下不算任何幣的事件，但它對全市場有系統性影響。建議新增市場層級訊號 `exchange_hack`（`symbol = null`），條件是標題主詞為交易所，加上駭客字眼與即時反應動詞。需要一份交易所名稱清單。
 

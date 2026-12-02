@@ -44,7 +44,7 @@
 - RESEARCH_NOTES：新增上述段落；§0「尚未採納」加第 4 項市場層級 `exchange_hack`。
 - 23:51：backend-core 已實作 `radar.classify_hack_headline`，見 `docs/backend/radar.md`。它比原型多兩處（A 類幣名接鏈詞仍算受害者；順帶提到須同一子句），我都同意。
 - 我已請它把步驟 1 的 `audit*`、`disclos*`、`fixed` 收窄，並補 3 句保留例句、1 句排除例句。
-- 待回覆：真實新聞中被排除的 8 則裡，有沒有真正的新事件。下一位接手時，先看 radar.md 有沒有寫上這個結果。
+- 23:52 已結案：三個詞已收窄，測試 266 passed。8 則被排除的真實新聞都不是被掃描幣種本身的新事件，沒有漏報；清單在 `docs/backend/radar.md`。
 
 ## 進行中
 - 無。
