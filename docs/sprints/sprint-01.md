@@ -135,3 +135,17 @@ backend-core、crypto-researcher 提前交付，追加以下工作。契約見 C
 | frontend-core | 側邊導覽加入 `記分板 SCOREBOARD`（`/scoreboard`，位於報告與持倉之間，含圖示） |
 
 驗收：後端測試涵蓋命中、到期、neutral、缺價格、分母為 0、include_mock；前端 lint / build 通過，桌面與手機截圖。
+
+---
+
+## Sprint 01.7（23:00 UTC 起，截止 00:15 UTC）：決策紀錄 v0
+
+契約見 CONTRACTS v0.5 §3.10；視覺見 DESIGN.md「Decision Log」。
+
+| slot | 擁有（可寫） |
+|---|---|
+| backend-quality | `models.py`（**只可在檔尾新增 `Decision` 類別**，不改既有類別）、新 Alembic migration（`down_revision` 接目前 head）、`services/decisions.py`、`routers/decisions.py`、`tests/test_decisions.py`、`docs/backend/decisions.md` |
+| backend-core | 在 `main.py` 註冊 `routers/decisions.py`；本 sprint 期間不改 `models.py` 與 `migrations/` |
+| frontend-core | `/decisions` 頁、報告頁與單幣頁的「記錄決策」入口、導覽項目、相關 hook 與型別 |
+
+驗收：後端測試涵蓋權限（researcher 403）、unknown_symbol / unknown_report、價格抓取失敗仍可建立、PATCH 權限與欄位限制、列表批次價格；migration 在空資料庫與既有資料庫都能 `upgrade head`。前端 lint / build 通過、截圖。

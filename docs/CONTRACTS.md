@@ -1,5 +1,7 @@
-# SniffAlpha 介面契約（v0.4）
+# SniffAlpha 介面契約（v0.5）
 
+> v0.5（2026-12-02 23:00 UTC）：新增 §3.10 決策紀錄 `/api/decisions`。
+>
 > v0.4（2026-12-02 22:58 UTC）：新增 §3.9 訊號記分板 `/api/scoreboard`；§4.3 寫入方向警告的三個降誤報條件。
 >
 > v0.3（2026-12-02 22:55 UTC）：§5 新增相對位置與相對強弱證據、扣除 USDT 匯差的 Coinbase 溢價、日線指標只用已收盤 K 線；§4.3 釐清 `news_number` 計為已追溯。
@@ -230,6 +232,37 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 - `hit`：`bullish` 且 `ret_since_pct > 0`，或 `bearish` 且 `ret_since_pct < 0` 為 `true`；方向相反為 `false`；`neutral` 或缺價格為 `null`。未到期的報告也計算 `hit`（即「暫時」結果）。
 - `directional` 只算 bullish / bearish。`hits`、`hit_rate` 只算 `matured` 的；`provisional_*` 算全部 directional。分母為 0 時 rate 為 `null`。rate 為 0–1 的小數。
 - `include_mock=false` 時排除 `is_mock` 報告。`items` 依 `created_at` 新到舊。
+
+### 3.10 決策紀錄（Decision Log v0）
+
+交易員記錄「做了什麼決定、為什麼、什麼情況下認錯」，可連結到報告，系統自動帶入決策當下價格並追蹤事後漲跌。這是團隊的決策日誌，不是下單系統。
+
+| Method | Path | 權限 | 說明 |
+|---|---|---|---|
+| GET | `/api/decisions?symbol=&status=&mine=false&limit=100` | 登入 | `[Decision]`，新到舊 |
+| POST | `/api/decisions` | admin / trader | `DecisionInput` → 201 `Decision` |
+| GET | `/api/decisions/{id}` | 登入 | `Decision` |
+| PATCH | `/api/decisions/{id}` | 建立者或 admin | `{"status"?,"outcome_note"?,"review_at"?,"invalidation"?}` → `Decision` |
+
+`DecisionInput`：
+```json
+{"symbol":"BTCUSDT","action":"open_long"|"open_short"|"add"|"reduce"|"close"|"hold"|"stand_aside",
+ "report_id":int|null,"thesis":"必填，1–2000 字","invalidation":str|null,
+ "review_at":"2026-12-10"|null,"tags":[str]}
+```
+`Decision`：
+```json
+{"id":int,"symbol":"BTCUSDT","action":"open_long","report_id":12|null,"report_title":str|null,
+ "report_direction":"bearish"|null,"thesis":"...","invalidation":"...","review_at":"2026-12-10"|null,"tags":["swing"],
+ "price_at_decision":59201.0|null,"price_now":60123.4|null,"ret_since_pct":1.56|null,
+ "status":"open"|"closed"|"invalidated","outcome_note":str|null,
+ "created_by":{"id":1,"username":"admin"},"created_at":"...","updated_at":"..."}
+```
+規則：
+- `symbol` 必須存在於商品表，否則 422 `unknown_symbol`；`report_id` 必須存在，否則 422 `unknown_report`。
+- `price_at_decision` 在建立時由 Binance 現貨最新價寫入（失敗為 `null`，不阻擋建立）。`price_now` 與 `ret_since_pct` 在讀取時計算（列表用一次批次 ticker），定義同 §3.9。
+- `tags` 最多 8 個、每個 ≤ 24 字。`review_at` 為日期（台北時區語意，存 `YYYY-MM-DD`）。
+- researcher 唯讀；PATCH 只能改上表四個欄位。不提供刪除（日誌不可抹除），admin 可把 `status` 改為 `invalidated`。
 
 ## 4. LLM 輸出結構
 

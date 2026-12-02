@@ -504,9 +504,15 @@ SniffAlpha 是公司內部給 quant trader 與研究員使用的加密貨幣投�
 - 篩選：天數（7 / 30 / 90）、交易對、供應商、是否包含 mock（預設包含，因為目前只有 mock）。
 - 頁面說明文字固定：「命中只看方向與事後漲跌，不代表報酬或策略績效；樣本少時不具統計意義。」
 
+### Decision Log
+- **列表**：時間軸式表格，欄位：時間、交易對、動作徽章（`open_long` ▲ LONG / `open_short` ▼ SHORT 用 market 色；`add` `reduce` `close` `hold` `stand_aside` 用 `badge-tag`）、論點摘要（單行截斷）、決策時價格、報告後漲跌（▲▼）、狀態（`OPEN` `{colors.primary}`、`CLOSED` `{colors.ink-muted}`、`INVALIDATED` `{colors.semantic-danger}`）、建立者。點開為右側抽屜（`panel-raised`）顯示完整論點、失效條件、連結報告、檢討日與事後備註。
+- **新增決策**：對話框表單；從報告頁進入時預先帶入 symbol 與 report，並在表單上方顯示報告的方向徽章與標題。論點欄必填，提示文字「為什麼做這個決定？依據哪些證據？」；失效條件提示「什麼情況代表我錯了？」。
+- **入口**：報告頁回饋列旁的 `button-primary`「記錄決策 LOG DECISION」；單幣頁按鈕列；決策頁右上角。
+- 檢討日已過且仍為 `OPEN` 的決策，在列表顯示 `REVIEW DUE`（`{colors.accent-yellow}`）。
+
 ### Navigation
 - **側邊導覽列**：`{colors.surface-1}`，頂部 Logo 字標（Orbitron，brand gradient）。項目 `nav-item`；選中 `nav-item-active`，左側 2px `{colors.primary}` 指示條。
-- 項目順序：`看板 BOARD`、`報告 REPORTS`、`記分板 SCOREBOARD`、`持倉 PORTFOLIO`、`設定 SETTINGS`、（admin）`使用者 USERS`。
+- 項目順序：`看板 BOARD`、`報告 REPORTS`、`記分板 SCOREBOARD`、`決策 DECISIONS`、`持倉 PORTFOLIO`、`設定 SETTINGS`、（admin）`使用者 USERS`。
 - **頂部狀態列** `status-bar`：32px，`{typography.data-sm}`，見 Grid & Container。
 
 ### Menus

@@ -1,33 +1,42 @@
 # 研究筆記（crypto-researcher）
 
-最後更新：2026-12-02（Sprint 01）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。
+最後更新：2026-12-02 22:58 UTC（Sprint 01.5）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。標示「已採納」的項目已進入 CONTRACTS v0.2 / v0.3。
 
 ---
 
-## 0. 對契約的建議（需主管決定）
+## 0. 對契約的建議與採納狀態
 
-22:38 UTC 讀過後端目前的 `llm/loader.py`、`llm/prompt.py`、`llm/validator.py`、`services/snapshot.py`、`services/reports.py`，下表標註後端是否已處理。已處理的項目建議補寫進 CONTRACTS，讓契約與實作一致。
+最後核對：2026-12-02 22:57 UTC，對照 CONTRACTS v0.3 與後端程式。
 
-| # | 建議 | 理由 | 狀態 |
-|---|---|---|---|
-| 1 | §6.3 明訂 prompt 含 `## Task Context`（report_type、scope、symbol、base、snapshot_created_at），位置在 SKILL 本文之後、`## Evidence` 之前 | 證據的 `id` 不含幣種，沒有它 LLM 不知道在分析哪個幣，也無法判斷資料是否過時 | 後端已實作，**契約未寫**；skill 已改用 `## Task Context` 這個名稱 |
-| 2 | §5 明訂 market 快照中 `btc.price.*` 的 `group` 為 `price`（不加前綴） | skill 依 `evidence_groups` 過濾，group 加前綴會讓晨報的 skill 收到空證據 | 後端已如此實作，**契約未寫** |
-| 3 | 新聞證據要讓 LLM 看得到媒體名稱：最簡單是 label 改成「新聞 1（CoinDesk）」；或 §6.3 對 news 群組多送 `meta.source`、`meta.summary` | 目前 label 是「新聞 1」、`source` 是 `rss`，news-triage 無法判斷媒體可信度與單一來源規則，只能把所有新聞當 C 級，消息面幾乎無法成為有效證據 | **未處理**（本 sprint 最值得做的一項，改動很小） |
-| 4 | §4.3 補寫檢查器的實際規則：緊貼英文字母的數字是識別字（`MA200`）；`\d+` 後接 h/d/日/天/週/月/倍/則等是時間或計數標記；千分位逗號移除；比對絕對值；支援 億/萬/K/M/B 換算；ratio 值另接受乘以 100；字串證據（新聞標題）中的數字也算可追溯 | 讓研究員寫規則、交易員改 skill 時知道邊界 | 後端已實作，**契約未寫** |
-| 5 | 對「字串證據中的數字也算可追溯」持保留意見：新聞標題裡的金額是未經查證的說法，被當成可追溯數字，會讓「標題說駭客損失 X」看起來像經過驗證的數據 | 建議檢查器對來自 `news.*` 的數字另外標記（例如 `traced_from_text`），前端以不同顏色顯示 | 待主管決定；skill 端已要求不抄標題數字 |
-| 6 | `inputs_from_skills` 指到本 agent 未執行或 `skipped` 的 skill 時直接略過 | 晨報不跑 cross-market-premium、options-sentiment | 後端已實作（只放存在的輸出） |
-| 7 | mock 的 report-writer 與 `llm/skills/report-writer/SKILL.md` 對齊：區塊名稱用「選擇權」（mock 目前是「選擇權（僅 BTC/ETH）」，括號是任務單的說明文字，放進 BTC 報告的標題很突兀）；`disclaimer` 用 SKILL 定義的原文（mock 與 `schemas.py` 預設目前是契約範例的短版）；並同步更新契約 §4.2 範例 | 換成真實模型時，前端不會出現兩套區塊名稱與兩種免責聲明 | 請 backend-core 處理（各一行） |
-| 8 | 選配（v0.2）：ReportOutput 加 `data_gaps: [str]` | 讓「缺什麼資料」成為結構化欄位 | 待決定 |
-| 9 | 選配：檢查器加簡體字偵測（例如 OpenCC 轉換前後差異）與禁用字詞（保證、必漲、必跌）掃描 | 部分模型會混入簡體字或確定性語氣 | 待決定 |
-| 10 | 檢查器的寬鬆之處（22:40 UTC 用 `validator.py` 實測）：(a)「小數截斷」比對讓低精度數字很容易誤中，例如門檻值「0.05%」會因為基差證據 0.058 而被判為可追溯；(b) 比對絕對值，所以把上漲 3.12% 寫成「下跌 3.12%」也會通過；(c) 新聞標題裡的「100K」可追溯 | 檢查通過不等於數字用對。建議：截斷比對只在報告數字至少保留證據值的兩位有效數字時才接受；數字前後出現「跌、下跌、減少、流出」而證據值為正（或反之）時標記為方向疑慮 | 待主管決定；skill 端已用寫作規則防範（不寫門檻、不抄標題數字） |
+### 已採納
+| 建議 | 採納於 | skill 端的對應 |
+|---|---|---|
+| prompt 加 `## Task Context`（report_type、scope、symbol、snapshot_created_at） | 契約 v0.2 §6.3 | 全部 skill 以 `## Task Context` 為準 |
+| market 快照前綴證據的 `group` 不加前綴 | 契約 v0.2 §5 | 晨報 skill 直接用 `evidence_groups` 過濾 |
+| 新聞 label 帶媒體名（「新聞 1（CoinDesk）」） | 契約 v0.2 §5 | news-triage 依媒體分級 |
+| 資金費率依實際週期標示、`meta.interval_hours`；年化依實際週期計算 | 契約 v0.2 §5 | derivatives-positioning 週期不同時改看年化 |
+| OI 24h 變化以幣計 | 契約 v0.2 §5 | derivatives-positioning 1.1.0 明定不用 `oi_usd` 判斷部位增減 |
+| 檢查器：取消小數截斷比對、比對絕對值並加方向警告、新聞標題數字另列 `news_number` 警告 | 契約 v0.2 / v0.3 §4.3 | base.md 仍要求不抄標題數字、不寫門檻 |
+| mock 區塊名稱「選擇權」與免責聲明原文與 report-writer 一致 | 後端 mock | — |
+| 證據目錄前三大建議第 1 項：`deriv.funding_rate_pctl_30d`、`deriv.oi_change_7d_pct`、`options.dvol_change_24h`、`options.dvol_pctl_30d` | 契約 v0.3 §5 | derivatives-positioning 1.1.0、options-sentiment 1.1.0 |
+| 第 2 項：`cross.usdt_usd`、`cross.coinbase_premium_adj_pct`、OKX 端定義為現貨、`price.rs_btc_7d_pct` | 契約 v0.3 §5 | cross-market-premium 1.1.0、price-structure 1.1.0 |
+| 日線指標只用已收盤日 K | 契約 v0.3 §5 | price-structure 1.1.0 新增「資料時間」段落 |
 
-另外，任務單原本寫 `news-triage [news]`、`options-sentiment [options]`，我改為 `[news, price]`、`[options, price]`：前者需要價格判斷消息是否已反映，後者需要 `price.realized_vol_30d` 才能比較隱含與實現波動率。
+### 尚未採納（待主管決定）
+| # | 建議 | 理由 |
+|---|---|---|
+| 1 | 爆倉證據加 `meta.coverage_from`、`meta.truncated` | OKX 爆倉端點回傳筆數有限（未確認上限），劇烈行情時 24h 總和可能被截斷而低估；目前 skill 只能比較多空兩邊。 |
+| 2 | 晨報 market 快照加入 `btc.cross.coinbase_premium_adj_pct`、`btc.options.dvol` / `dvol_change_24h` / `dvol_pctl_30d` | 美國現貨需求與 BTC 的隱含波動是晨報最常被問到的兩件事；加入後 daily-brief 可加跑 cross-market-premium、options-sentiment。 |
+| 3 | ReportOutput 加 `data_gaps: [str]`（v0.4） | 讓「缺什麼資料」成為結構化欄位。 |
+| 4 | 檢查器加簡體字偵測與禁用字詞（保證、必漲、必跌）掃描 | 部分模型會混入簡體字或確定性語氣。 |
+| 5 | `deriv.funding_rate_pctl_30d` 的 `meta` 附上 30 日內的期數與「與當期同值的期數」 | 平靜期資金費率常停在基準利率，同值很多時百分位會大幅跳動；skill 目前用「當期與 7 日平均都在常態時不解讀中段百分位」來防範。 |
+| 6 | 證據目錄其餘建議（交割合約年化基差、25-delta skew、期限結構、韓國溢價、一手公告來源等），見下方 (a) | 價值高但需要新的端點或收集器。 |
 
 ---
 
 ## (a) 證據目錄評論（Evidence Catalog v0.1）
 
-整體評價：價格與衍生品的覆蓋足夠產出可用的第一版報告。最大的弱點是**幾乎所有指標都只有「當下水準」、沒有相對自身歷史的位置**，所以 skill 只能用固定門檻判讀，而固定門檻在不同 regime 下會失準（牛市的「偏熱」資金費率在熊市就是極端）。第二大弱點是**現貨溢價沒有扣除 USDT/USD 匯差**，以及**爆倉資料只有 OKX 且可能被截斷**。
+整體評價：價格與衍生品的覆蓋足夠產出可用的第一版報告。最大的弱點是**幾乎所有指標都只有「當下水準」、沒有相對自身歷史的位置**，所以 skill 只能用固定門檻判讀，而固定門檻在不同 regime 下會失準（牛市的「偏熱」資金費率在熊市就是極端）。第二大弱點是**現貨溢價沒有扣除 USDT/USD 匯差**，以及**爆倉資料只有 OKX 且可能被截斷**。（v0.3 已補上資金費率百分位、OI 7 日、DVOL 變化與百分位、扣匯差溢價，見 §0。）
 
 ### price（Binance 現貨）
 
@@ -40,7 +49,7 @@
 | `pos_in_30d_range` | 中 | 30 日區間很窄時（盤整後）會放大雜訊，建議 `meta` 附上區間寬度。 |
 
 缺少的（依價值排序）：
-1. **相對 BTC 強弱** `price.rs_btc_7d_pct` / `price.rs_btc_30d_pct`（本幣報酬減 BTC 報酬，或用 `{BASE}BTC` 交易對）：山寨幣報告最常問的問題是「它是自己強，還是只是跟著 BTC」。資料來自 Binance 現有 klines，零成本。
+1. **相對 BTC 強弱** `price.rs_btc_7d_pct` / `price.rs_btc_30d_pct`（本幣報酬減 BTC 報酬，或用 `{BASE}BTC` 交易對）：山寨幣報告最常問的問題是「它是自己強，還是只是跟著 BTC」。資料來自 Binance 現有 klines，零成本。 **已採納 7 日版本（v0.3 `price.rs_btc_7d_pct`）**；30 日版本未採納。
 2. **週線結構** `price.trend_1w`、`price.ma20_1w`：position 時間尺度需要。
 3. **距歷史高點** `price.dist_ath_pct`：Binance 日線 klines 一次可取 1000 根，涵蓋近三年，非完整 ATH，需在 label 標明「近 1000 日高點」。
 
@@ -56,17 +65,17 @@
 | `basis_pct` | 中 | 永續標記價對指數價的基差很小、主要由資金費率機制錨定，資訊量有限。 |
 
 缺少的：
-1. **資金費率相對位置** `deriv.funding_rate_pctl_30d`（當期費率在過去 30 日的百分位）或 z 分數：解決固定門檻的 regime 問題。資料來自 `/api/v5/public/funding-rate-history`（已在 adapter 範圍內）。
+1. **資金費率相對位置** `deriv.funding_rate_pctl_30d`（當期費率在過去 30 日的百分位）或 z 分數：解決固定門檻的 regime 問題。資料來自 `/api/v5/public/funding-rate-history`（已在 adapter 範圍內）。 **已採納（v0.3）**。
 2. **交割合約年化基差** `deriv.quarterly_basis_annualized_pct`：OKX `BTC-USDT-YYMMDD` 交割合約對指數的年化溢價，是機構 carry 交易的標準指標，比永續基差乾淨得多（BTC、ETH 才有流動性）。
-3. **OI 7 日變化** `deriv.oi_change_7d_pct`：24h 變化雜訊大，7 日才看得出槓桿累積的趨勢。
+3. **OI 7 日變化** `deriv.oi_change_7d_pct`：24h 變化雜訊大，7 日才看得出槓桿累積的趨勢。 **已採納（v0.3）**。
 4. 正式環境（非沙盒）加 Binance USDⓈ-M 的資金費率與 OI（`fapi.binance.com/fapi/v1/premiumIndex`、`/fapi/v1/openInterest`、`/futures/data/openInterestHist`）：Binance 是最大的永續市場，只看 OKX 有代表性偏差。
 
 ### cross
 
 | 證據 | 強度 | 雜訊與注意事項 |
 |---|---|---|
-| `coinbase_premium_pct` | 中（BTC、ETH）／弱（山寨） | **未扣除 USDT/USD 匯差**。USDT 平時在 ±0.1% 內波動，與訊號本身同一量級。建議新增 `cross.usdt_usd`（Coinbase Exchange `USDT-USD` ticker，未確認沙盒可用；備援 Kraken `USDTZUSD`）並提供扣除後的 `cross.coinbase_premium_adj_pct`。兩邊都應使用最佳買賣中價、而不是最後成交價（山寨幣最後成交可能是幾分鐘前）。 |
-| `okx_binance_spread_pct` | 弱 | 需明確定義 OKX 端是現貨還是永續；若是永續就混入了基差。建議用 OKX 現貨 `{BASE}-USDT` 對 Binance 現貨，作為純交易所價差（主要用途是資料品質與充提異常偵測）。 |
+| `coinbase_premium_pct` | 中（BTC、ETH）／弱（山寨） | **未扣除 USDT/USD 匯差**。USDT 平時在 ±0.1% 內波動，與訊號本身同一量級。建議新增 `cross.usdt_usd`（Coinbase Exchange `USDT-USD` ticker，未確認沙盒可用；備援 Kraken `USDTZUSD`）並提供扣除後的 `cross.coinbase_premium_adj_pct`。兩邊都應使用最佳買賣中價、而不是最後成交價（山寨幣最後成交可能是幾分鐘前）。 | **已採納：v0.3 新增 `cross.usdt_usd` 與 `cross.coinbase_premium_adj_pct`（是否用中價未確認）。**
+| `okx_binance_spread_pct` | 弱 | 需明確定義 OKX 端是現貨還是永續；若是永續就混入了基差。建議用 OKX 現貨 `{BASE}-USDT` 對 Binance 現貨，作為純交易所價差（主要用途是資料品質與充提異常偵測）。 | **已採納：v0.3 定義為 OKX 現貨對 Binance 現貨。**
 
 缺少的：韓國溢價（Upbit `api.upbit.com/v1/ticker?markets=KRW-BTC` 對 USD/KRW 匯率），是散戶過熱的經典指標；匯率需要免費來源（未確認），沙盒可用性未確認。
 
@@ -74,7 +83,7 @@
 
 | 證據 | 強度 | 雜訊與注意事項 |
 |---|---|---|
-| `dvol` | 中 | 只有水準。`public/get_volatility_index_data` 本身就回傳歷史，可零成本加 `options.dvol_change_24h` 與 `options.dvol_pctl_30d`。 |
+| `dvol` | 中 | 只有水準。`public/get_volatility_index_data` 本身就回傳歷史，可零成本加 `options.dvol_change_24h` 與 `options.dvol_pctl_30d`。 | **已採納：v0.3 新增 `options.dvol_change_24h`、`options.dvol_pctl_30d`。**
 | `put_call_oi_ratio` | 弱 | 全到期日存量，被季度大額到期主導，變化慢。 |
 
 缺少的：
@@ -107,9 +116,9 @@
 - 維持脫敏：不送數量、不送進場價。
 
 ### 對證據目錄的前三大建議（摘要）
-1. **加入相對自身歷史的位置**：`deriv.funding_rate_pctl_30d`、`deriv.oi_change_7d_pct`（以幣計）、`options.dvol_change_24h` / `options.dvol_pctl_30d`。資料都在現有端點裡，成本低，能把固定門檻換成 regime 自適應門檻。
-2. **修正跨市場溢價**：新增 `cross.usdt_usd` 與扣除匯差的溢價、改用中價、明確定義 OKX 端為現貨；並為山寨幣加相對 BTC 強弱 `price.rs_btc_7d_pct`。
-3. **標示資料覆蓋範圍**：爆倉的 `coverage_from` / `truncated`、資金費率週期、新聞的媒體與聚類。讓 LLM 與讀者知道一個數字代表多大範圍，避免把 OKX 的局部數據當成全市場。
+1. **加入相對自身歷史的位置**：`deriv.funding_rate_pctl_30d`、`deriv.oi_change_7d_pct`（以幣計）、`options.dvol_change_24h` / `options.dvol_pctl_30d`。資料都在現有端點裡，成本低，能把固定門檻換成 regime 自適應門檻。 **已採納（v0.3）。**
+2. **修正跨市場溢價**：新增 `cross.usdt_usd` 與扣除匯差的溢價、改用中價、明確定義 OKX 端為現貨；並為山寨幣加相對 BTC 強弱 `price.rs_btc_7d_pct`。 **已採納（v0.3）。**
+3. **標示資料覆蓋範圍**：爆倉的 `coverage_from` / `truncated`、資金費率週期、新聞的媒體與聚類。讓 LLM 與讀者知道一個數字代表多大範圍，避免把 OKX 的局部數據當成全市場。 **部分採納**：新聞媒體名、資金費率週期已採納；爆倉覆蓋範圍未採納。
 
 ---
 
@@ -164,16 +173,17 @@
 
 | 指標 | skill 使用的起始門檻 | 備註 |
 |---|---|---|
-| 資金費率（每 8h） | 常態 -0.005%～0.015%；偏熱 0.03%；過熱 0.05%；極端 0.1%；空方付費 -0.01%；空方擁擠 -0.03% | 0.01% 是多數交易所的基準利率 |
-| OI 24h 變化 | BTC/ETH 明顯 3%、劇烈 8%；山寨 5% / 15% | USD 計價會受價格影響 |
+| 資金費率（每 8h） | 絕對：常態 -0.005%～0.015%；偏熱 0.03%；過熱 0.05%；極端 0.1%；空方付費 -0.01%；空方擁擠 -0.03%。相對（1.1.0 起）：30 日百分位 ≥ 90 升溫、≥ 95 最高區段；≤ 10 降溫、≤ 5 最低區段 | 擁擠＝相對與絕對都高；中段百分位在平靜期不解讀 |
+| OI 24h / 7d 變化（以幣計） | 24h：BTC/ETH 明顯 3%、劇烈 8%；山寨 5% / 15%。7d：BTC/ETH 10% / 20%；山寨 20% / 40% | |
 | 多空帳戶比 | > 2.5 散戶偏多；< 0.8 偏空 | 弱訊號 |
 | 主動買賣比 | > 1.1 / < 0.9 | |
 | 永續基差 | 常態 < 0.03%；溢價 > 0.05% | 未經校準，信心低 |
-| Coinbase 溢價 | 雜訊 < 0.05%；明顯 > 0.15% | 未扣除 USDT 匯差 |
-| DVOL | BTC 40–60 常態；ETH 50–75 常態 | |
+| Coinbase 溢價（扣匯差） | 雜訊 < 0.05%；明顯 > 0.15%；USDT/USD 常態 0.999–1.001，< 0.995 為穩定幣壓力 | 1.1.0 起以扣匯差溢價為主 |
+| DVOL | 1.1.0 起以 30 日百分位為主：≥ 80 偏高、≥ 95 最高區段、≤ 20 偏低、≤ 5 壓縮；24h 變化 BTC ≥ 3 / 6 點、ETH ≥ 4 / 8 點；絕對水準 BTC 40–60、ETH 50–75 常態作為長週期參考 | |
 | Put/Call OI | 常態 0.45–0.75；> 0.9 避險 | |
 | RSI(14) 日線 | 70 / 30，趨勢中改用 40–50 / 50–60 區間 | |
 | 與 MA200 距離 | BTC > +40% 延伸；< -20% 深度空頭；山寨約加倍 | |
+| 相對 BTC 強弱（7d） | ETH：< 3 跟隨、3–8 明顯、> 8 強烈（百分點）；山寨：< 5、5–15、> 15 | 大盤下跌時山寨相對弱勢是預設情況 |
 | ATR(14) 日線 | BTC 2%–4% 常態；山寨 4%–8% | |
 | 30 日實現波動率 | BTC < 30% 壓縮；> 80% 壓力 | |
 | 成交額 z 分數 | ≥ 2 異常；≥ 3 極端 | |
