@@ -1,5 +1,6 @@
-# SniffAlpha 介面契約（v0.9）
+# SniffAlpha 介面契約（v0.10）
 
+> v0.10（2026-12-02 23:45 UTC）：§3.8 / §4.3 新增 `wording` 警告（簡體字、確定性語氣禁用詞）。
 > v0.9（2026-12-02 23:40 UTC）：§3.11 採納研究員雷達 v0 審閱的門檻與文字規則（大小幣分級、絕對值確認、ATR 緩衝、穩定幣依方向分級、hack 關鍵字整字比對）。
 > v0.8（2026-12-02 23:30 UTC）：新增 §3.11 事件雷達 `/api/radar`。
 >
@@ -200,7 +201,7 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
  "steps":[{"name":"snapshot","kind":"snapshot"|"skill"|"synthesis"|"validation","status":"pending"|"running"|"ok"|"error"|"skipped","started_at":str|null,"finished_at":str|null,"error":str|null}],
  "output":ReportOutput|null,
  "validation":{"passed":bool,"numbers_total":int,"numbers_traced":int,"untraced":[str],"unknown_evidence_ids":[str],
-               "warnings":[{"kind":"direction"|"news_number","token":str,"message":str}]}|null,
+               "warnings":[{"kind":"direction"|"news_number"|"wording","token":str,"message":str}]}|null,
  "evidence":[Evidence],
  "feedback":{"useful":int,"not_useful":int,"adopted":int,"mine":"useful"|"not_useful"|"adopted"|null}}
 ```
@@ -360,6 +361,7 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 - **警告**（不影響 `passed`，前端在檢查結果橫幅列出）：
   - `direction`：數字前方同一子句（往前最多 12 個字元，不跨過句號、逗號、分號）出現上漲類詞（漲、上升、增加、走高、反彈、▲）而對應的證據值為負，或下跌類詞（跌、下降、減少、走低、回落、▼）而證據值為正；或數字自帶 `+` / `-` 號但與證據值正負相反。若同時有正負號一致的候選值則不警告。為降低誤報，另有三個條件（理由見 `docs/backend/validator.md`）：只看最靠近數字的方向詞；方向詞與數字之間有價位標記（至、到、破、穿、於、在、回、向、往、站、守）或其他數字時不判方向；方向詞只與單位為 `%`、`z` 的證據比對。「漲跌、增減、看漲、看跌」等中性詞不算方向詞。
   - `news_number`：數字只能在 `unit = text` 的證據（新聞標題）裡找到，數值證據都對不上。這類數字計入 `numbers_traced`（不算 untraced），但一定附帶此警告。
+  - `wording`（v0.10）：文字欄位出現簡體字（以常見簡繁對照表中「只屬於簡體」的字判斷，例如 这、们、对、产、价、币、汇、发、经、过、进、还、时、实、点），或確定性語氣禁用詞（保證、必漲、必跌、穩賺、穩賠、一定會漲、一定會跌、無風險）。`token` 為命中的字或詞，同一 token 只警告一次。
 - 檢查結果寫入 `Report.validation`；未通過不會讓報告失敗，但前端要標示警告。
 
 ## 5. 證據目錄（Evidence Catalog v0.1）

@@ -175,3 +175,18 @@ backend-core、crypto-researcher 提前交付，追加以下工作。契約見 C
 | crypto-researcher | 審閱 §3.11 訊號門檻與文案，意見寫進 `docs/RESEARCH_NOTES.md` 新增一節「雷達 v0 審閱」，需要改門檻就直接列出建議值給 backend-core |
 
 驗收：每個訊號至少一個觸發與一個不觸發的測試；單一幣種失敗不影響整體；前端 lint / build、桌面與手機截圖（含 ALL CLEAR 與有 HIGH 事件兩種狀態，後者可用 stub）。
+
+## Sprint 01.10（23:45 UTC 起，截止 00:25 UTC）：清 backlog 小項
+
+從 `docs/sprints/sprint-02-backlog.md` 挑出互不影響、40 分鐘內可完成的項目。00:25 後主管做最後驗收，不再收新改動。
+
+| 擁有者 | 項目（backlog 編號） | 擁有的檔案 |
+|---|---|---|
+| backend-core | #16 OKX 爆倉分頁（最多 3 頁、`meta.truncated` 依實際結果）；#22 `hack_news` 回顧報導過濾（規則由研究員提供） | `adapters/okx.py`、`services/snapshot.py`、`services/radar.py`、對應測試、`docs/backend/snapshot-and-evidence.md`、`docs/backend/radar.md` |
+| backend-llm | #15 mock 的 OI 判讀與 derivatives-positioning SKILL 門檻對齊；#14 MockProvider 可選延遲（環境變數，預設 0）；#7 Anthropic `effort` 可設定，report-writer 預設 high | `llm/providers/*`、對應測試、`docs/backend/llm-providers.md` |
+| backend-quality | #10 檢查器 `wording` 警告（契約 v0.10 §4.3） | `llm/validator.py`、`tests/test_validator*.py`、`docs/backend/validator.md` |
+| frontend-core | #23 雷達證據 chip 觸控可看數值（點擊 chip 不觸發整列跳轉）；檢查結果橫幅顯示 `wording` 警告 | `components/radar/*`、報告頁檢查結果元件、`docs/frontend/radar.md`、`docs/frontend/report-viewer.md` |
+| frontend-admin | #13 價格圖表的表格檢視（切換按鈕、最近 20 根 K 線、鍵盤可達） | 圖表元件與其表格檢視、`docs/frontend/architecture.md` 的圖表段落 |
+| crypto-researcher | #22「新事件 vs 回顧報導」判斷規則，直接傳給 backend-core；news-triage SKILL 若需同步一併更新 | `docs/RESEARCH_NOTES.md`、`llm/skills/news-triage/` |
+
+驗收：後端 `uv run pytest`、`uv run ruff check`；前端 lint / build 與相關截圖。
