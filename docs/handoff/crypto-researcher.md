@@ -1,40 +1,77 @@
-# 交接檔：crypto-researcher（Sprint 01）
+# 交接檔：crypto-researcher
 
-最後更新：2026-12-02 22:40 UTC
+最後更新：2026-12-02 23:00 UTC（Sprint 01.5）
 
-## 已完成（全部任務單項目）
-- `llm/prompts/system/base.md`
-- 十個 skill：`llm/skills/{price-structure,derivatives-positioning,cross-market-premium,options-sentiment,news-triage,market-context,portfolio-impact,cross-validation,devils-advocate,report-writer}/SKILL.md`
-- `llm/agents/coin-deep-dive.yaml`、`llm/agents/daily-brief.yaml`
-- `llm/README.md`（交易員修改指南）
-- evals：`llm/skills/derivatives-positioning/evals/case-1.json`（SOL 槓桿擁擠）、`llm/skills/cross-validation/evals/case-1.json`（BTC 槓桿驅動 vs 現貨驅動，含 7 個上游輸出與一則注入測試新聞）。evals 由腳本產生、label 與後端 `services/snapshot.py` 一致；`upstream` 是以 skill 名稱為鍵的物件（與 `services/reports.py` 相同）。
-- `docs/RESEARCH_NOTES.md`：§0 契約建議（含後端現況）、(a) 證據目錄評論、(b) 事件雷達首批訊號、(c) LLM 報告陷阱與對策、附錄門檻表。
-- 驗證：python yaml 解析所有 front matter 與 agent YAML、name 與資料夾一致；兩份 eval JSON 可解析、`must_cite` 與上游引用的編號都存在；用後端 `llm/validator.py` 測過 SKILL 要求的數字寫法可通過檢查。
+## 已完成
+### Sprint 01（已由主管驗收、已提交）
+- `llm/prompts/system/base.md`、十個 skill、兩個 agent、`llm/README.md`、兩份 evals、`docs/RESEARCH_NOTES.md`。
+
+### Sprint 01.5（CONTRACTS v0.3）
+- 升到 1.1.0：
+  - `derivatives-positioning`：資金費率改為「絕對水準 × 30 日百分位」；新增 7d 的價格 × OI 四象限；新增「多頭尚未投降」「去槓桿接近完成」等組合。
+  - `options-sentiment`：DVOL 以 30 日百分位為主；新增 24h 變化與 spot-vol 關係。
+  - `cross-market-premium`：以 `cross.coinbase_premium_adj_pct` 為主；新增 `cross.usdt_usd` 判讀。
+  - `price-structure`：新增 `price.rs_btc_7d_pct`（選 price-structure 而非 market-context，因為它本來就收 price 群組）；已收盤日 K 的影響；「多頭／空頭排列」用詞必須符合均線實際順序。
+  - `cross-validation`：矩陣列改用新證據、禁止持倉列、新增兩個必查組合。
+  - `report-writer`：依下方 mock 審閱的教訓收緊 key_evidence、counter_arguments、scenarios、invalidation、portfolio_impact 規則。
+- devils-advocate 1.0.1（措辭改指扣匯差溢價與資金費率百分位）。未改版：news-triage、market-context、portfolio-impact 1.0.0；兩個 agent 1.0.0（stage 組成沒變）。
+- 每個用百分位取代固定門檻的地方，SKILL 內都有「1.1.0 的改變」段落。新證據缺失時退回 1.0.0 的規則（SKILL 內已寫明）。
+- evals 兩份都加入 v0.3 證據並更新 expected（`skill_version` 1.1.0）。產生腳本的邏輯：label 與後端一致，`upstream` 是以 skill 名稱為鍵的物件。
+- `llm/README.md`：新增設計原則（百分位與絕對水準、扣匯差溢價）與「版本紀錄」。
+- `docs/RESEARCH_NOTES.md` §0 改為「已採納／尚未採納」兩表，(a) 與附錄門檻表標註已採納項目。
+- 驗證：後端 `llm/loader.py` 載入兩個 agent 成功、版本正確；eval JSON 可解析。
 
 ## 進行中
-- 無。待回報主管。
+- 無。
 
 ## 下一步（若有人接手）
-1. 等主管決定 RESEARCH_NOTES §0 的建議，若契約改動（例如新聞 label 帶媒體名稱、新增證據），同步改 skill 並升版號。
-2. 真實模型（Gemini / Claude）可用後，用兩份 eval 跑一次，依結果調整措辭。
-3. 增加 eval：price-structure 上升趨勢中的超買、news-triage 單一來源傳聞、report-writer 晨報。
+1. 後端實作 v0.3 證據後，重跑 BTC、SOL 深度報告與晨報，確認 mock 有引用新證據，再對照下方審閱清單逐項檢查。
+2. 真實模型可用時，用兩份 eval 跑 1.1.0 版 skill。
+3. 新增 eval：price-structure（盤中跌破但尚未收盤）、report-writer（偏空報告的反方論點）。
 
 ## 重要判斷與理由
-- news-triage 的 evidence_groups 加 `price`（判斷是否已反映在價格）；options-sentiment 加 `price`（比較 DVOL 與實現波動率）。與任務單的 [news]、[options] 不同。
-- 數字規則比檢查器嚴格：檢查器能辨識 億/B、千分位、比對絕對值、標題數字也算可追溯，但 skill 仍要求照抄、不換算、不寫門檻、不抄標題數字。理由：檢查通過不等於數字用對（見 RESEARCH_NOTES §0 第 10 項）。
-- 指標寫法固定 MA20/MA50/MA200、RSI(14)、ATR(14)；時間標記 1h/4h/24h/7d/30d；不在文字中寫證據編號（介面用 evidence_ids 顯示證據標籤）。
-- 後端的 prompt 區塊名稱是 `## Task Context`，skill 已全部改用這個名稱。
-- cross-validation 的 notes 第一句固定「主要假說：bullish|bearish」，matrix 的 agrees 以它為基準；report-writer 依最終方向必要時對調。
-- devils-advocate 的 notes 第一句固定「主流觀點：X；反方強度：Y」；stance＝反方方向、confidence＝反方強度。
-- portfolio-impact 不投票：有持倉資料時 stance 固定 neutral；沒有任何部位（gross 為 0）或沒有 portfolio 證據時，report-writer 的 portfolio_impact 為 null。
-- report-writer 的 sections heading 固定名稱與順序；「選擇權」一節只有 BTC/ETH 才放。
-- daily-brief 不跑 cross-market-premium、options-sentiment（market 快照沒有 cross、options 證據）。
-- 新聞目前看不到媒體名稱（label 只有「新聞 N」），news-triage 會把所有新聞當 C 級；這是刻意保守。
+- 資金費率擁擠要求「相對與絕對都高」：百分位反映 regime，但費率是實際持倉成本，絕對值有經濟意義；平靜期大量同值會讓百分位亂跳，所以中段百分位在常態區不解讀。
+- DVOL 以百分位為主、絕對水準為長週期參考：DVOL 的常態水準隨年份移動很大。
+- 大盤下跌時山寨幣相對 BTC 弱勢是預設，不是新利空；相對強勢才是訊號。
+- 其餘 Sprint 01 的判斷（數字規則、固定格式、news-triage 與 options-sentiment 加 price 群組等）見 `llm/README.md` 與 `docs/RESEARCH_NOTES.md`。
 
 ## 給其他成員的請求
-- backend-core：
-  1. 新聞 label 帶媒體名稱，例如「新聞 1（CoinDesk）」（或 prompt 對 news 群組多送 meta.source / meta.summary）。
-  2. mock 的區塊名稱「選擇權（僅 BTC/ETH）」改為「選擇權」；mock 與 schemas.py 的 disclaimer 改用 report-writer SKILL.md 的原文。
+
+### backend-core：mock 報告審閱（報告 #18 BTC 深度、#13 每日晨報，皆 22:4x UTC 產生）
+`validation.passed` 都是 true，但下列地方交易員讀起來不對勁。依嚴重度排序；P1 是事實錯誤或違反 SKILL 規則。建議寫法中的數字都取自該報告的快照。
+
+**P1：事實錯誤或違反規則**
+
+| # | 欄位 | 原文 | 問題 | 建議寫法 |
+|---|---|---|---|---|
+| 1 | #18 `key_evidence[0]`、`cross_validation[0].note`、「價格結構」；#13「BTC」 | 「最新價 59,282.2 USDT 低於 20 日均線 61,657.7 USDT，均線呈空頭排列（50 日均線 72,015.5 USDT）」 | MA50 72,015.5 高於 MA200 71,369.9，**不是空頭排列**。只有 MA20 < MA50 < MA200 才能這樣寫（#13 的 ETH 1,723.79 < 2,069.97 < 2,093.26 才是）。 | 「最新價 59,282.2 跌破 MA20（61,657.7）、MA50（72,015.5）與 MA200（71,369.9）；MA50 仍在 MA200 之上，均線尚未形成空頭排列」。mock 依均線實際順序選用詞。 |
+| 2 | #18、#13 `counter_arguments` | 「多空帳戶比 2.95，散戶帳戶明顯偏多，逆向來看不利多方」 | 這是**支持**偏空的證據，不是反方。 | 移到 `key_evidence` 或衍生品區塊。 |
+| 3 | #18 `counter_arguments` | 「駭客與安全類新聞 2 則，例如〈FBI Warns Fake European Investors…〉」、「新聞僅取自 RSS 標題與摘要…」 | 前者不是反方（也和 BTC 無關），後者是資料限制。 | 刪除；資料限制寫進 `confidence_reason`。 |
+| 4 | #18、#13 `counter_arguments[-1]` | 「空方最可能的失敗方式：情緒已極度悲觀，空方擁擠時一旦出現正面消息容易軋空」，`evidence_ids: []` | 沒有證據；而且與證據矛盾：資金費率為正（0.0042%）、散戶偏多（2.95），**空方並不擁擠**。 | 「若價格收盤站回 MA20 61,657.7 且未平倉量 24 小時變化轉負，代表空單回補推動反彈，偏空判讀失效」，引用 `price.ma20_1d`、`deriv.oi_change_24h_pct`。 |
+| 5 | #13 `counter_arguments` | 「ETH：日線 ATR(14) 佔價格 5.62%，波動偏大，停損距離需放寬」 | 是操作建議（停損），也不是反方。 | 刪除。 |
+| 6 | #18、#13 `scenarios[*].implication` | 「突破確認，趨勢單可順勢加碼…」「以區間操作為主，降低方向性部位」「新增空方部位推動下跌，多單應嚴守停損」 | 違反「不給操作建議」。 | 只寫結構含意，例如「空單回補推動的反彈，能否延續取決於扣匯差 Coinbase 溢價是否轉正」。 |
+| 7 | #18、#13 「衍生品與槓桿」「市場情緒與總經」「市場總覽」 | 「未平倉量 19.96 億 USD」「加密貨幣總市值 20,632.01 億 USD」「穩定幣總市值 2,823.51 億 USD」 | 換算成「億」，違反 SKILL（任務單 01.5 第 3 項）。 | 只寫變化率：「未平倉量 24 小時變化 1.79%」「總市值 24 小時變化 -4.24%」；需要金額時照抄原值。 |
+| 8 | #13「消息面」 | 「例如〈Bitcoin may stay in $60K–$90K range until inflation eases: CoinShares〉（Cointelegraph）」 | 把標題數字抄進內文，產生兩個 `news_number` 警告（任務單要求沒有警告）。 | 標題含數字時不引用原標題，改寫「總經類 1 則（Cointelegraph 轉述 CoinShares 對 BTC 價格區間與通膨的看法）」，讀者點證據標籤看原文。 |
+
+**P2：判讀讀起來不對**
+
+| # | 欄位 | 原文 | 問題 | 建議 |
+|---|---|---|---|---|
+| 9 | #18、#13 衍生品判讀 | 「判讀：中性（信心度 low）」 | 多單爆倉 841,681 USD 對空單 35,836 USD、基差 -0.0479%（永續折價）、散戶逆勢偏多 2.95、價跌 OI 漲：這是 derivatives-positioning 1.1.0 的「多頭尚未投降」，應**偏空**。ETH 更明顯（多單爆倉 3,619,161 對 6,861、多空比 3.57）。 | mock 實作「多頭尚未投降」組合；矩陣拆列：「爆倉：以多單被清算為主（偏空）」「基差：永續折價（偏空）」「多空帳戶比：散戶逆勢偏多（偏空，反向參考）」。 |
+| 10 | #18 `key_evidence` | 「當期資金費率 0.0042%（年化 4.57%），低於 7 日平均 0.0047%」「DVOL…水準中等」「48 小時內與 BTC 相關的新聞共 38 則」；#13 另有持倉一項 | key_evidence 應只放支持方向的證據。0.0042 與 0.0047 幾乎相同，「低於」言過其實。 | 刪除中性項；資金費率改寫「資金費率 0.0042% 與 7 日平均 0.0047% 相近，都低於常態基準，多方沒有付費追價」並放在衍生品區塊。 |
+| 11 | #18、#13 矩陣「市場情緒與總經」 | 「偏空：恐懼貪婪指數 12（Extreme Fear）」 | 極度恐懼在 market-context 規則中是**反向偏多**參考，不能當偏空的支持。 | 拆兩列：「風險偏好：總市值 24 小時變化 -4.24%（偏空）」與「情緒：極度恐懼（反向偏多，agrees=false）」；並列入反方論點。 |
+| 12 | #18「選擇權」 | 「Put/Call 未平倉比 0.787，買賣權部位相對平衡」 | BTC 的常態是偏 call（約 0.45–0.75），0.787 是**略高於常態、避險需求偏高**，不是「平衡」。 | 「Put/Call 未平倉比 0.787，略高於常態，避險需求偏高」。v0.3 後加上 DVOL 百分位與 24h 變化。 |
+| 13 | #18、#13 `cross_validation` | 「持倉影響」列 | 持倉不是訊號，矩陣不應有這一列（cross-validation 1.1.0 已禁止）。 | 刪除。 |
+| 14 | #18、#13 `portfolio_impact.items` | 「BTC 持倉方向 long，權重 20%，未實現損益 -8.8%；本報告判讀偏空」「SOL 持倉方向 short，權重 5%；本報告判讀偏空」 | 沒說關係。BTC 多單與報告方向**相反**；SOL 空單與偏空方向**一致**，可能部分對沖。 | BTC：「BTC 多單（權重 20%、未實現損益 -8.8%）與本報告偏空方向相反，需要重新檢視」。SOL：「SOL 空單與 BTC 偏空方向一致，可能部分抵銷 BTC 多單的下行曝險（假設兩者同向波動）」。 |
+| 15 | #18、#13 `scenarios`／`invalidation`／「今日關注」 | 「多方延續：價格站上 30 日高點 81,196…」「基準：在 30 日低點 55,130 與高點 81,196 之間來回」「重新站上 20 日均線 61,657.7 並挑戰 30 日高點 81,196」 | 偏空報告沒有多方趨勢可以「延續」；81,196 在現價上方約四成，55,130–81,196 的區間太寬，都不是有意義的觸發條件。 | 「空方延續：跌破 30 日低點 55,130 且 OI 24 小時變化為正（新空進場）」「基準：低檔整理，價格在 30 日低點 55,130 與 MA20 61,657.7 之間」「反彈：收盤站回 MA20 61,657.7」。今日關注改列近價位：24h 低點 58,973.4、24h 高點 60,751.1、MA20 61,657.6。 |
+| 16 | #18、#13 `invalidation[1]` | 「資金費率（目前 0.0042%）方向反轉，代表槓桿結構改變」 | 「方向反轉」不明確：費率已經是正值，轉負反而是空方加碼。 | 「扣匯差 Coinbase 溢價轉為明顯正值（美國現貨轉為淨買）」或「價格上漲同時未平倉量增加、資金費率百分位回升（新多進場）」。 |
+| 17 | #18、#13 `confidence_reason` | 「價格結構、跨市場溢價、市場情緒與總經支持偏空判讀；交叉驗證為「偏空」。」 | 沒寫主要矛盾，看不出為什麼是 medium。 | 「價格結構與美國現貨溢價支持偏空；主要矛盾是日線 RSI(14) 27.5 超賣與恐懼貪婪 12 的反向意義，反彈風險高，因此信心度為 medium。」 |
+| 18 | #13「消息面」 | 「駭客與安全類新聞 2 則，例如〈FBI Warns Fake European Investors…〉」 | 兩則（news.item_4、news.item_10 Perplexity AI hacker）都與 BTC 或加密市場無關。news.item_2、item_5（NSA 後量子密碼）可能是 RSS 用 crypto 比對到 cryptography 的誤判。 | 歸為「無關」，不列出。RSS 過濾建議排除只命中 cryptography 的標題。 |
+| 19 | #13「持倉檢視」 | 「判讀：中性（信心度 medium）」 | 持倉不是判讀對象。 | 刪除判讀標籤，逐項寫與報告方向的關係（同第 14 項）。 |
+| 20 | 全部區塊 | 「日線趨勢為 down：最新價…」「BTC：日線趨勢為 down：…」 | 中英混用、雙冒號，讀起來像程式輸出。 | 「日線趨勢向下（down）；最新價…」。 |
+
+### backend-core：其他
+- v0.3 證據上線後，mock 跨市場判讀用 `cross.coinbase_premium_adj_pct`，並在 USDT/USD 偏離時說明原始溢價與扣匯差溢價的差異（見 cross-market-premium 1.1.0）。
 
 ## 尚未解決的問題
-- 契約 §4.3、§5、§6.3 與後端實作有落差（Task Context、group 不加前綴、檢查器規則、OI 以幣計），已列在 RESEARCH_NOTES §0，待主管更新契約。
+- RESEARCH_NOTES §0「尚未採納」表中的六項待主管決定。

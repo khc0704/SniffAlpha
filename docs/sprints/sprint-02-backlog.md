@@ -1,0 +1,25 @@
+# Sprint 02 待辦（Backlog）
+
+Sprint 01 期間各成員提出、主管決定延後的項目。排序為主管初步建議的優先序。
+
+## 資料與證據
+1. 晨報 market 快照補上 `btc.cross.coinbase_premium_adj_pct`、`btc.options.dvol*`，讓 daily-brief 能跑 cross-market-premium 與 options-sentiment。（研究員）
+2. `deriv.funding_rate_pctl_30d` 的 `meta` 加上樣本期數與「與當期同值的期數」，避免平靜期百分位失真。（研究員）
+3. 爆倉證據加 `meta.coverage_from` / `meta.truncated`，標示 OKX 資料覆蓋範圍。（研究員）
+4. 交割合約年化基差、25-delta skew。（研究員）
+5. `data_gaps`、`meta.stale` 標示；同源指標標註。（backend-core）
+6. RSS 幣名過濾誤判（例如 cryptography 被當成加密貨幣新聞）。（研究員 mock 審閱）
+
+## 報告引擎
+7. Anthropic `output_config.effort` 可設定，report-writer 預設 `high`。（backend-llm）
+8. 用真實 Gemini key 跑一輪完整報告，確認各家結構化輸出接受 `ReportOutput` schema；必要時調整 120 秒逾時或改串流。（backend-llm）
+9. eval runner：讀取 `llm/skills/*/evals/*.json`，對真實供應商跑並比對 `expected`。（研究員＋後端）
+10. 簡體字與禁用字詞掃描加入檢查器。（backend-core 建議）
+
+## 記分板與決策
+11. 記分板 v1：到期時定格價格，結果不再隨現價變動。
+12. 決策紀錄與記分板整合：已採用（adopted）的報告與決策對照。
+
+## 前端
+13. 圖表的表格檢視與無障礙替代（DESIGN Known Gaps）。
+14. MockProvider 可選延遲，讓「生成中」畫面在展示時看得到。

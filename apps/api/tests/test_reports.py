@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import time
 
 from fastapi.testclient import TestClient
@@ -37,6 +38,7 @@ def test_coin_deep_dive_mock_end_to_end(admin: TestClient, sources) -> None:
     assert report["status"] == "completed", report["error"]
     assert all(s["status"] == "ok" for s in report["steps"]), report["steps"]
     assert report["validation"]["passed"] is True, report["validation"]
+    assert report["validation"]["warnings"] == []
     assert report["validation"]["numbers_total"] > 10
     out = ReportOutput.model_validate(report["output"])
     assert out.title.startswith("BTC 深度報告")
@@ -74,6 +76,7 @@ def test_daily_brief_missing_skill_is_skipped(admin: TestClient, sources) -> Non
     assert steps["event-radar"] == "skipped"
     assert steps["report-writer"] == "ok"
     assert report["validation"]["passed"] is True, report["validation"]
+    assert report["validation"]["warnings"] == []
     headings = [s["heading"] for s in report["output"]["sections"]]
     assert headings[:3] == ["市場總覽", "BTC", "ETH"]
 
@@ -148,7 +151,10 @@ def test_mock_follows_report_writer_rules(admin: TestClient, sources) -> None:
         assert out["portfolio_impact"] is None
         assert not any(ch.isdigit() for ch in out["title"])
         assert report["validation"]["passed"] is True, report["validation"]
-        assert not [w for w in report["validation"].get("warnings", []) if w["kind"] == "direction"]
+        assert report["validation"]["warnings"] == []
+        assert "億" not in json.dumps(out, ensure_ascii=False)
+    cross = next(s for s in btc["output"]["sections"] if s["heading"] == "跨市場與資金流")
+    assert "cross.coinbase_premium_adj_pct" in cross["evidence_ids"]
     news = [e for e in btc["evidence"] if e["id"].startswith("news.item_")]
     assert news and news[0]["label"].startswith("新聞 1（")
     assert news[0]["meta"]["source"] in ("CoinDesk", "Decrypt")

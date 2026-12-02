@@ -230,8 +230,8 @@ def derivatives(ev: Ev) -> tuple[float, list, list, int]:
         n += 1
         mild, strong = (10, 20) if ev.base() in ("BTC", "ETH") else (20, 40)
         size = "劇烈" if abs(oi7) > strong else "明顯" if abs(oi7) > mild else "溫和"
-        combo = ""
-        if r7 is not None and r7 != 0 and oi7 != 0:
+        combo = "，部位變化有限"
+        if r7 is not None and r7 != 0 and abs(oi7) >= mild / 2:
             combo = {
                 (True, True): "，價格與部位同向累積，多方新倉主導",
                 (False, True): "，價格走弱但部位累積，空方加碼",

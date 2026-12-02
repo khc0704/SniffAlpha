@@ -216,3 +216,44 @@ export interface Report {
     mine: Rating | null;
   };
 }
+
+export type DecisionAction = "open_long" | "open_short" | "add" | "reduce" | "close" | "hold" | "stand_aside";
+export type DecisionStatus = "open" | "closed" | "invalidated";
+
+export interface DecisionInput {
+  symbol: string;
+  action: DecisionAction;
+  report_id: number | null;
+  thesis: string;
+  invalidation: string | null;
+  review_at: string | null;
+  tags: string[];
+}
+
+export interface DecisionPatch {
+  status?: DecisionStatus;
+  outcome_note?: string | null;
+  review_at?: string | null;
+  invalidation?: string | null;
+}
+
+export interface Decision {
+  id: number;
+  symbol: string;
+  action: DecisionAction;
+  report_id: number | null;
+  report_title: string | null;
+  report_direction: Direction | null;
+  thesis: string;
+  invalidation: string | null;
+  review_at: string | null;
+  tags: string[];
+  price_at_decision: number | null;
+  price_now: number | null;
+  ret_since_pct: number | null;
+  status: DecisionStatus;
+  outcome_note: string | null;
+  created_by: { id: number; username: string };
+  created_at: string;
+  updated_at: string;
+}

@@ -29,6 +29,17 @@ export const IconScoreboard = () => (
     <path d="M10.5 5.5 12 3l1.5 2.5" />
   </svg>
 );
+export const IconDecisions = () => (
+  <svg {...base}>
+    <path d="M4 3h12l4 4v14H4z" />
+    <path d="M8 12l2.5 2.5L16 9M8 18h8" />
+  </svg>
+);
+export const IconMore = () => (
+  <svg {...base}>
+    <path d="M4 6h16M4 12h16M4 18h16" />
+  </svg>
+);
 export const IconPortfolio = () => (
   <svg {...base}>
     <path d="M12 3v9l7.8 4.5" />

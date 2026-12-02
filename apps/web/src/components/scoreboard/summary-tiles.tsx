@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import type { ReactNode } from "react";
-import { fmtNum } from "@/lib/format";
+import { DASH, fmtNum } from "@/lib/format";
 import { HudCorners, Skeleton } from "@/components/ui/primitives";
 import { fmtRate, isLowSample } from "./format";
 import { MIN_SAMPLE, type ScoreItem, type ScoreSummary } from "./types";
@@ -98,14 +98,14 @@ export function SummaryTiles({
       <ScoreTile
         label="DIRECTIONAL 方向性報告"
         loading={loading}
-        value={s ? fmtNum(s.directional, 0) : "—"}
+        value={s ? fmtNum(s.directional, 0) : DASH}
         foot={s && <span>共 {fmtNum(s.total, 0)} 份 · 中性 {fmtNum(s.total - s.directional, 0)}</span>}
       />
       <ScoreTile
         label="MATURED 已到期"
         loading={loading}
-        value={s ? fmtNum(s.matured, 0) : "—"}
-        foot={s && <span>到期：日內 24H · 波段 7D · 中長線 30D</span>}
+        value={s ? fmtNum(s.matured, 0) : DASH}
+        foot={s && <span>到期門檻 24H / 7D / 30D</span>}
       />
     </section>
   );

@@ -49,92 +49,127 @@ function HorizonCell({ horizon }: { horizon: ScoreItem["horizon"] }) {
   );
 }
 
-export function ScoreTable({ items, asOf }: { items: ScoreItem[]; asOf: string }) {
+function MockTag() {
+  return <span className="t-data-sm text-accent-magenta">[MOCK]</span>;
+}
+
+const reportHref = (it: ScoreItem) => `/reports/${it.report_id}`;
+
+function DesktopTable({ items, asOf }: { items: ScoreItem[]; asOf: string }) {
   const router = useRouter();
   return (
-    <div className="relative -mx-lg overflow-x-auto">
+    <div className="relative -mx-lg overflow-x-auto max-md:hidden">
       <table className="data-table">
         <caption className="sr-only">各報告的方向判斷與事後漲跌（新到舊）</caption>
         <thead>
           <tr>
-            <th scope="col" className="pl-lg">
-              交易對<span className="max-md:hidden"> SYMBOL</span>
-            </th>
-            <th scope="col">
-              方向<span className="max-md:hidden"> DIR</span>
-            </th>
-            <th scope="col" className="max-md:hidden">信心 CONF</th>
+            <th scope="col" className="pl-lg">交易對 SYMBOL</th>
+            <th scope="col">方向 DIR</th>
+            <th scope="col">信心 CONF</th>
             <th scope="col" className="max-xl:hidden">時間尺度 HORIZON</th>
-            <th scope="col" className="num max-md:hidden">報告時價格</th>
-            <th scope="col" className="num max-md:hidden">現價 NOW</th>
-            <th scope="col" className="num">
-              報告後<span className="max-md:hidden"> RET</span>
-            </th>
-            <th scope="col" className="max-md:hidden">狀態 STATUS</th>
+            <th scope="col" className="num">報告時價格</th>
+            <th scope="col" className="num">現價 NOW</th>
+            <th scope="col" className="num">報告後 RET</th>
+            <th scope="col">狀態 STATUS</th>
             <th scope="col" className="pr-lg text-center">命中</th>
           </tr>
         </thead>
         <tbody>
-          {items.map((it) => {
-            const href = `/reports/${it.report_id}`;
-            return (
-              <tr
-                key={it.report_id}
-                className="cursor-pointer"
-                onClick={(e) => {
-                  if ((e.target as HTMLElement).closest("a,button")) return;
-                  router.push(href);
-                }}
-              >
-                <td className="pl-lg">
-                  <span className="flex flex-col gap-xxs py-xs">
-                    <span className="flex items-center gap-sm">
-                      <Link href={href} className="ticker-chip hover:border-primary-dim hover:text-primary">
-                        {it.symbol}
-                        <span className="sr-only">：開啟報告 #{it.report_id}</span>
-                      </Link>
-                      {it.is_mock && <span className="t-data-sm text-accent-magenta">[MOCK]</span>}
-                    </span>
-                    <span className="t-caption text-ink-muted max-md:hidden">
-                      #{it.report_id} · {fmtDateTime(it.created_at)} TPE
-                    </span>
-                    <span className="md:hidden">
-                      <MaturityTag item={it} asOf={asOf} inline />
-                    </span>
+          {items.map((it) => (
+            <tr
+              key={it.report_id}
+              className="cursor-pointer"
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest("a,button")) return;
+                router.push(reportHref(it));
+              }}
+            >
+              <td className="pl-lg">
+                <span className="flex flex-col gap-xxs py-xs">
+                  <span className="flex items-center gap-sm">
+                    <Link href={reportHref(it)} className="ticker-chip hover:border-primary-dim hover:text-primary">
+                      {it.symbol}
+                      <span className="sr-only">：開啟報告 #{it.report_id}</span>
+                    </Link>
+                    {it.is_mock && <MockTag />}
                   </span>
-                </td>
-                <td>
-                  {it.direction ? <DirectionBadge direction={it.direction} /> : <span className="text-ink-muted">{DASH}</span>}
-                </td>
-                <td className="max-md:hidden">
-                  {it.confidence ? <ConfidenceBadge confidence={it.confidence} /> : <span className="text-ink-muted">{DASH}</span>}
-                </td>
-                <td className="max-xl:hidden">
-                  <HorizonCell horizon={it.horizon} />
-                </td>
-                <td className="num max-md:hidden" aria-label={`報告時價格 ${fmtPrice(it.price_at_report)} USDT`}>
-                  {fmtPrice(it.price_at_report)}
-                </td>
-                <td className="num max-md:hidden" aria-label={`現價 ${fmtPrice(it.price_now)} USDT`}>
-                  {fmtPrice(it.price_now)}
-                </td>
-                <td
-                  className="num"
-                  aria-label={it.ret_since_pct === null ? "報告後漲跌無資料" : `報告後漲跌 ${fmtNum(it.ret_since_pct, 2)}%`}
-                >
-                  <Change value={it.ret_since_pct} />
-                </td>
-                <td className="max-md:hidden">
-                  <MaturityTag item={it} asOf={asOf} />
-                </td>
-                <td className="pr-lg text-center">
-                  <HitMark hit={it.hit} />
-                </td>
-              </tr>
-            );
-          })}
+                  <span className="t-caption text-ink-muted">
+                    #{it.report_id} · {fmtDateTime(it.created_at)} TPE
+                  </span>
+                </span>
+              </td>
+              <td>{it.direction ? <DirectionBadge direction={it.direction} /> : <span className="text-ink-muted">{DASH}</span>}</td>
+              <td>{it.confidence ? <ConfidenceBadge confidence={it.confidence} /> : <span className="text-ink-muted">{DASH}</span>}</td>
+              <td className="max-xl:hidden">
+                <HorizonCell horizon={it.horizon} />
+              </td>
+              <td className="num" aria-label={`報告時價格 ${fmtPrice(it.price_at_report)} USDT`}>
+                {fmtPrice(it.price_at_report)}
+              </td>
+              <td className="num" aria-label={`現價 ${fmtPrice(it.price_now)} USDT`}>
+                {fmtPrice(it.price_now)}
+              </td>
+              <td
+                className="num"
+                aria-label={it.ret_since_pct === null ? "報告後漲跌無資料" : `報告後漲跌 ${fmtNum(it.ret_since_pct, 2)}%`}
+              >
+                <Change value={it.ret_since_pct} />
+              </td>
+              <td>
+                <MaturityTag item={it} asOf={asOf} />
+              </td>
+              <td className="pr-lg text-center">
+                <HitMark hit={it.hit} />
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+function MobileList({ items, asOf }: { items: ScoreItem[]; asOf: string }) {
+  return (
+    <ul className="-mx-lg border-t border-hairline md:hidden" aria-label="各報告的方向判斷與事後漲跌（新到舊）">
+      {items.map((it) => (
+        <li key={it.report_id} className="border-b border-hairline">
+          <Link
+            href={reportHref(it)}
+            className="flex min-h-11 flex-col gap-xs px-lg py-sm text-ink no-underline active:bg-surface-2"
+            aria-label={`開啟報告 #${it.report_id} ${it.symbol}`}
+          >
+            <span className="flex items-center gap-sm">
+              <span className="ticker-chip">{it.symbol}</span>
+              {it.is_mock && <MockTag />}
+              <span className="ml-auto flex items-center gap-sm">
+                {it.direction ? <DirectionBadge direction={it.direction} /> : null}
+                {it.confidence ? <ConfidenceBadge confidence={it.confidence} /> : null}
+                <span className="w-4 text-center">
+                  <HitMark hit={it.hit} />
+                </span>
+              </span>
+            </span>
+            <span className="flex items-baseline gap-md">
+              <span className="t-data">
+                <Change value={it.ret_since_pct} />
+              </span>
+              <span className="ml-auto">
+                <MaturityTag item={it} asOf={asOf} inline />
+              </span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function ScoreTable({ items, asOf }: { items: ScoreItem[]; asOf: string }) {
+  return (
+    <>
+      <DesktopTable items={items} asOf={asOf} />
+      <MobileList items={items} asOf={asOf} />
+    </>
   );
 }

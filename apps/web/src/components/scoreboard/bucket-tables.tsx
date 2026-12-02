@@ -20,7 +20,7 @@ function BucketTable({ caption, rows }: { caption: string; rows: { key: string; 
             <th scope="col" className="pl-lg">
               <span className="sr-only">分組</span>
             </th>
-            <th scope="col" className="num">方向性</th>
+            <th scope="col" className="num max-md:hidden">方向性</th>
             <th scope="col" className="num">已到期</th>
             <th scope="col" className="num">命中</th>
             <th scope="col" className="num pr-lg">命中率</th>
@@ -32,7 +32,7 @@ function BucketTable({ caption, rows }: { caption: string; rows: { key: string; 
             return (
               <tr key={key}>
                 <td className="pl-lg">{label}</td>
-                <td className="num">{fmtNum(bucket.directional, 0)}</td>
+                <td className="num max-md:hidden">{fmtNum(bucket.directional, 0)}</td>
                 <td className="num">{fmtNum(bucket.matured, 0)}</td>
                 <td className="num">{fmtNum(bucket.hits, 0)}</td>
                 <td
@@ -84,7 +84,8 @@ export function BucketTables({ summary, loading }: { summary: ScoreSummary | und
                 key: name,
                 label: (
                   <span className={clsx("t-data", name === "mock" ? "text-accent-magenta" : "text-ink")}>
-                    {name === "mock" ? "[MOCK] mock" : name}
+                    {name === "mock" && <span className="max-md:hidden">[MOCK] </span>}
+                    {name}
                   </span>
                 ),
                 bucket,

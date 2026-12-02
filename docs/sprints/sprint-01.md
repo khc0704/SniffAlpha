@@ -109,6 +109,8 @@
 
 backend-core、crypto-researcher 提前交付，追加以下工作。契約見 CONTRACTS v0.3 §5。
 
+> 23:01 調整：`llm/providers/mock.py` 移交 backend-llm，本節第 3 項（mock）與研究員的 20 項 mock 審閱一併由 backend-llm 處理（截止 00:15）；backend-core 只做 1、2、4、5。
+
 **backend-core**
 1. 實作 v0.3 新證據：`price.rs_btc_7d_pct`、`deriv.funding_rate_pctl_30d`、`deriv.oi_change_7d_pct`、`cross.usdt_usd`、`cross.coinbase_premium_adj_pct`、`options.dvol_change_24h`、`options.dvol_pctl_30d`；market 快照的前綴版本一併處理（適用 price / deriv）。
 2. 日線指標只用已收盤日 K。

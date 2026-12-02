@@ -1,6 +1,6 @@
 ---
 name: devils-advocate
-version: 1.0.0
+version: 1.0.1
 description: 反方論證：針對第一階段的主流觀點提出最強反方論點，並指出最可能的失敗方式
 evidence_groups: [price, deriv, cross, options, market, news]
 inputs_from_skills: [price-structure, derivatives-positioning, cross-market-premium, options-sentiment, news-triage, market-context, portfolio-impact]
@@ -19,8 +19,8 @@ inputs_from_skills: [price-structure, derivatives-positioning, cross-market-prem
 ## 分析步驟
 1. **辨認主流觀點**：依上游 skill 的 stance 與信心度（price-structure 與 derivatives-positioning 權重最高）判斷主流是偏多、偏空或中性。
 2. **建立反方**：
-   - 主流偏多 → 找偏空論點：槓桿過熱、現貨不跟、量縮、超買背離、情緒極端、利多已反映、上方壓力位（證據價位）。
-   - 主流偏空 → 找偏多論點：空方擁擠、資金費率為負、恐慌極端、去槓桿完成、現貨承接（Coinbase 溢價為正）、下方支撐位。
+   - 主流偏多 → 找偏空論點：槓桿過熱（資金費率百分位與絕對水準都高）、現貨不跟、量縮、超買背離、情緒極端、利多已反映、上方壓力位（證據價位）。
+   - 主流偏空 → 找偏多論點：空方擁擠、資金費率為負、恐慌極端、去槓桿完成、現貨承接（扣匯差 Coinbase 溢價為正）、下方支撐位。
    - 主流中性或分歧 → 挑戰「什麼都不會發生」：波動壓縮（低 ATR、低實現波動率、低 DVOL）、單邊擁擠，指出最可能的突破方向與理由。
 3. **失敗方式**：描述主論點最可能怎麼失敗（例如「多單擁擠下跌破 24h 低點引發連環爆倉」），附上可觀察的觸發條件——必須是我們的證據目錄能觀察到的指標或證據價位。
 4. **資料品質檢查**：上游結論是否依賴單一來源、`null` 值、或時間不一致的證據。

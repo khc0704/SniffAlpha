@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import httpx
 from fastapi.testclient import TestClient
 
-from .conftest import CSRF
+from .conftest import CSRF, load
 
 COIN_IDS = {
     "price.last", "price.ret_1h", "price.ret_24h", "price.ret_7d", "price.ret_30d", "price.high_24h",
@@ -12,8 +14,10 @@ COIN_IDS = {
     "price.realized_vol_30d", "price.high_30d", "price.low_30d", "price.pos_in_30d_range", "price.trend_1d",
     "deriv.funding_rate", "deriv.funding_rate_avg_7d", "deriv.funding_annualized", "deriv.oi_usd",
     "deriv.oi_change_24h_pct", "deriv.long_short_account_ratio", "deriv.taker_buy_sell_ratio_24h",
-    "deriv.liq_long_usd_24h", "deriv.liq_short_usd_24h", "deriv.basis_pct", "cross.coinbase_premium_pct",
-    "cross.okx_binance_spread_pct", "options.dvol", "options.put_call_oi_ratio", "market.fear_greed",
+    "deriv.liq_long_usd_24h", "deriv.liq_short_usd_24h", "deriv.basis_pct", "deriv.funding_rate_pctl_30d",
+    "deriv.oi_change_7d_pct", "cross.coinbase_premium_pct", "cross.okx_binance_spread_pct", "cross.usdt_usd",
+    "cross.coinbase_premium_adj_pct", "options.dvol", "options.put_call_oi_ratio", "options.dvol_change_24h",
+    "options.dvol_pctl_30d", "market.fear_greed",
     "market.fear_greed_label", "market.btc_dominance_pct", "market.total_mcap_usd",
     "market.total_mcap_change_24h_pct", "market.stablecoin_mcap_usd", "market.stablecoin_mcap_change_7d_pct",
     "news.count_48h", "portfolio.gross_exposure_pct",
@@ -26,7 +30,7 @@ def test_coin_snapshot_has_full_catalog(admin: TestClient, sources) -> None:
     assert r.status_code == 200, r.text
     snap = r.json()
     ids = {e["id"] for e in snap["evidence"]}
-    assert COIN_IDS <= ids
+    assert COIN_IDS | {"price.rs_btc_7d_pct"} <= ids
     by_id = {e["id"]: e for e in snap["evidence"]}
     for eid in COIN_IDS - {"news.count_48h"}:
         assert by_id[eid]["value"] is not None, eid
@@ -40,6 +44,48 @@ def test_coin_snapshot_has_full_catalog(admin: TestClient, sources) -> None:
     assert by_id["deriv.funding_rate"]["meta"]["interval_hours"] == 8
     assert {e["source"] for e in snap["errors"]} <= {"rss"}
     assert admin.get(f"/api/snapshots/{snap['id']}").json()["evidence"] == snap["evidence"]
+    assert by_id["price.rs_btc_7d_pct"]["value"] is None
+
+
+def test_v03_evidence_calculations(admin: TestClient, sources) -> None:
+    from sniffalpha.services.indicators import rnd, sig
+
+    by_id = {e["id"]: e for e in admin.post("/api/snapshots", json={"scope": "coin", "symbol": "BTCUSDT"},
+                                            headers=CSRF).json()["evidence"]}
+    assert by_id["cross.usdt_usd"]["value"] == 0.99875
+    adj = by_id["cross.coinbase_premium_adj_pct"]
+    m = adj["meta"]
+    assert adj["value"] == rnd((m["coinbase_price"] / (m["binance_price"] * m["usdt_usd"]) - 1) * 100, 4)
+    assert adj["value"] != by_id["cross.coinbase_premium_pct"]["value"]
+
+    dv = load("dvol.json")["result"]["data"]
+    by_ts = {r[0]: r[4] for r in dv}
+    assert by_id["options.dvol_change_24h"]["value"] == rnd(rnd(dv[-1][4], 2) - rnd(by_ts[dv[-1][0] - 86_400_000], 2), 2)
+    window = [r[4] for r in dv if r[0] > dv[-1][0] - 30 * 86_400_000]
+    below = sum(v < dv[-1][4] for v in window) + 0.5 * sum(v == dv[-1][4] for v in window)
+    assert by_id["options.dvol_pctl_30d"]["value"] == rnd(below / len(window) * 100, 0)
+
+    oih = load("okx_oih_4h.json")["data"]
+    assert by_id["deriv.oi_change_7d_pct"]["value"] == rnd((float(oih[0][2]) / float(oih[42][2]) - 1) * 100, 2)
+    pctl = by_id["deriv.funding_rate_pctl_30d"]
+    assert 0 <= pctl["value"] <= 100 and pctl["meta"]["periods"] >= 80
+
+    klines = load("bn_klines_1d.json")
+    closed = [float(k[4]) for k in klines[:-1]]
+    assert by_id["price.ma20_1d"]["value"] == sig(sum(closed[-20:]) / 20)
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
+    for eid in ("price.ma20_1d", "price.rsi14_1d", "price.atr14_1d_pct", "price.high_30d", "price.trend_1d"):
+        assert by_id[eid]["as_of"] < today, eid
+
+
+def test_rs_btc_for_altcoin(admin: TestClient, sources) -> None:
+    from sniffalpha.services.indicators import rnd
+
+    by_id = {e["id"]: e for e in admin.post("/api/snapshots", json={"scope": "coin", "symbol": "SOLUSDT"},
+                                            headers=CSRF).json()["evidence"]}
+    rs = by_id["price.rs_btc_7d_pct"]
+    assert rs["value"] is not None and rs["unit"] == "%"
+    assert rs["value"] == rnd(by_id["price.ret_7d"]["value"] - rs["meta"]["btc_ret_7d_pct"], 2)
 
 
 def test_failing_source_soft_lands(admin: TestClient, sources) -> None:
@@ -75,10 +121,13 @@ def test_market_snapshot_prefixes(admin: TestClient, sources) -> None:
     snap = admin.post("/api/snapshots", json={"scope": "market"}, headers=CSRF).json()
     ids = {e["id"] for e in snap["evidence"]}
     assert snap["symbol"] is None
-    assert {"btc.price.ret_24h", "eth.price.ret_24h", "btc.deriv.funding_rate", "eth.deriv.oi_usd"} <= ids
+    assert {"btc.price.ret_24h", "eth.price.ret_24h", "btc.deriv.funding_rate", "eth.deriv.oi_usd",
+            "btc.deriv.funding_rate_pctl_30d", "eth.deriv.oi_change_7d_pct", "eth.price.rs_btc_7d_pct"} <= ids
     assert "price.last" not in ids and "options.dvol" not in ids
     by_id = {e["id"]: e for e in snap["evidence"]}
     assert by_id["btc.price.last"]["group"] == "price"
+    assert by_id["btc.price.rs_btc_7d_pct"]["value"] is None
+    assert by_id["eth.price.rs_btc_7d_pct"]["value"] is not None
     assert by_id["portfolio.btc.side"]["value"] == "long"
     assert by_id["portfolio.eth.side"]["value"] == "short"
     assert by_id["portfolio.gross_exposure_pct"]["value"] == 25.0

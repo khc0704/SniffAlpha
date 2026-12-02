@@ -4,6 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import type {
   BoardRow,
+  Decision,
+  DecisionInput,
+  DecisionPatch,
+  DecisionStatus,
   Instrument,
   Kline,
   KlineInterval,
@@ -36,6 +40,8 @@ export const qk = {
   positions: ["portfolio", "positions"] as const,
   users: ["admin", "users"] as const,
   snapshot: (id: number) => ["snapshots", id] as const,
+  decisions: (filters: DecisionFilters) => ["decisions", "list", filters] as const,
+  decision: (id: number) => ["decisions", "one", id] as const,
 };
 
 export function useMe() {
@@ -293,5 +299,57 @@ export function useUpdateUser() {
       body: { display_name?: string; role?: string; is_active?: boolean; password?: string };
     }) => api<User>(`/api/admin/users/${id}`, { method: "PATCH", body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.users }),
+  });
+}
+
+export interface DecisionFilters {
+  symbol?: string;
+  status?: DecisionStatus;
+  mine?: boolean;
+}
+
+export function useDecisions(filters: DecisionFilters) {
+  const key = { symbol: filters.symbol || undefined, status: filters.status, mine: filters.mine || undefined };
+  return useQuery({
+    queryKey: qk.decisions(key),
+    queryFn: ({ signal }) => {
+      const params = new URLSearchParams({ limit: "100" });
+      if (key.symbol) params.set("symbol", key.symbol);
+      if (key.status) params.set("status", key.status);
+      if (key.mine) params.set("mine", "true");
+      return api<Decision[]>(`/api/decisions?${params}`, { signal });
+    },
+    refetchInterval: 30_000,
+  });
+}
+
+export function useDecision(id: number | null) {
+  return useQuery({
+    queryKey: qk.decision(id ?? 0),
+    queryFn: ({ signal }) => api<Decision>(`/api/decisions/${id}`, { signal }),
+    enabled: id != null,
+  });
+}
+
+export function useCreateDecision() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: DecisionInput) => api<Decision>("/api/decisions", { method: "POST", body }),
+    onSuccess: (d) => {
+      qc.setQueryData(qk.decision(d.id), d);
+      qc.invalidateQueries({ queryKey: ["decisions", "list"] });
+    },
+  });
+}
+
+export function useUpdateDecision() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: DecisionPatch }) =>
+      api<Decision>(`/api/decisions/${id}`, { method: "PATCH", body }),
+    onSuccess: (d) => {
+      qc.setQueryData(qk.decision(d.id), d);
+      qc.invalidateQueries({ queryKey: ["decisions", "list"] });
+    },
   });
 }
