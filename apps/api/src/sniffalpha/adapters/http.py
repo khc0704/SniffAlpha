@@ -1,10 +1,3 @@
-"""Shared HTTP client, TTL cache and source-health registry for all data adapters.
-
-Every outbound call goes through :func:`fetch`. Failures raise :class:`SourceError`
-(callers turn them into ``null`` values or ``Snapshot.errors``) and are recorded in
-the health registry exposed by ``GET /api/system/sources``.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -91,7 +84,6 @@ def reset_health() -> None:
         _health[s] = SourceHealth(s)
 
 
-# ---------------------------------------------------------------- cache
 
 
 @dataclass
@@ -103,7 +95,7 @@ class _Entry:
 
 _cache: dict[str, _Entry] = {}
 _locks: dict[str, asyncio.Lock] = {}
-STALE_GRACE = 15 * 60  # seconds a stale value may be served when the source fails
+STALE_GRACE_SECONDS = 15 * 60
 
 
 def clear_cache() -> None:
@@ -111,14 +103,12 @@ def clear_cache() -> None:
     _locks.clear()
 
 
-# ---------------------------------------------------------------- client
 
 _client: httpx.AsyncClient | None = None
 _client_loop: asyncio.AbstractEventLoop | None = None
 
 
 def _ssl_context() -> ssl.SSLContext:
-    # create_default_context honours SSL_CERT_FILE / SSL_CERT_DIR (sandbox proxy CA).
     ctx = ssl.create_default_context()
     cafile = os.environ.get("SSL_CERT_FILE")
     if cafile and os.path.exists(cafile):
@@ -163,11 +153,6 @@ async def fetch(
     parse: str = "json",
     check: Callable[[Any], None] | None = None,
 ) -> Any:
-    """GET ``url`` with TTL caching. ``parse`` is ``json`` or ``bytes``.
-
-    ``check`` may raise ``ValueError`` to flag an application-level error payload.
-    On failure a recent stale value is returned if available, else SourceError.
-    """
     key = _cache_key(url, params)
     now = time.monotonic()
     entry = _cache.get(key)
@@ -206,7 +191,7 @@ async def fetch(
 
 def _stale_or_raise(source: str, key: str, exc: SourceError) -> Any:
     entry = _cache.get(key)
-    if entry is not None and time.monotonic() - entry.stored < STALE_GRACE:
+    if entry is not None and time.monotonic() - entry.stored < STALE_GRACE_SECONDS:
         log.warning("serving stale cache for %s after error: %s", source, exc.message)
         return entry.value
     raise exc

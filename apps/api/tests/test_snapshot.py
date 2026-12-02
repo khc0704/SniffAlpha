@@ -57,7 +57,8 @@ def test_failing_source_soft_lands(admin: TestClient, sources) -> None:
     assert ("deribit", "timeout") in errs
     assert ("coingecko", "HTTP 429") in errs
     health = {h["source"]: h for h in admin.get("/api/system/sources").json()}
-    assert health["deribit"]["status"] == "error" and health["okx"]["status"] == "ok"
+    assert health["coingecko"]["status"] == "error" and health["okx"]["status"] == "ok"
+    assert health["deribit"]["last_error"] == "timeout"
     assert set(health["okx"]) == {"source", "status", "last_ok_at", "last_error", "latency_ms"}
 
 

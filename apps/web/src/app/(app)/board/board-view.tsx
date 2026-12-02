@@ -178,7 +178,7 @@ function WatchTable() {
                   </td>
                   <td
                     className="num max-md:hidden"
-                    aria-label={r.funding_rate_pct === null ? "資金費率無資料" : `資金費率 ${fmtPct(r.funding_rate_pct, 4)} 每 8 小時`}
+                    aria-label={r.funding_rate_pct === null ? "資金費率無資料" : `資金費率 ${fmtPct(r.funding_rate_pct, 4)} 當期`}
                   >
                     {r.funding_rate_pct === null ? (
                       <span className="text-ink-muted">{DASH}</span>
@@ -223,7 +223,7 @@ function WatchTable() {
       )}
       {!board.isPending && !board.isError && rows.length > 0 && (
         <Caption className="mt-md max-md:px-lg">
-          資料時間 {fmtDateTime(latest)} TPE（{fmtAgo(latest, now)}）· 來源 Binance 現貨、OKX 永續（資金費率每 8 小時、OI 以 USD 計）
+          資料時間 {fmtDateTime(latest)} TPE（{fmtAgo(latest, now)}）· 來源 Binance 現貨、OKX 永續（資金費率為當期結算週期、OI 以 USD 計）
         </Caption>
       )}
     </Panel>

@@ -77,7 +77,7 @@ export function LoginForm() {
 
       <div className="frame frame-raised chamfer-lg hud w-full">
         <HudCorners chamfer="lg" />
-        <form className="frame-inner flex flex-col gap-lg p-xl" onSubmit={onSubmit} noValidate>
+        <form method="post" className="frame-inner flex flex-col gap-lg p-xl" onSubmit={onSubmit} noValidate>
           <div className="flex items-center justify-between">
             <h2 className="t-label text-ink-muted">
               <span className="text-primary-dim">{"//"}</span> AUTH <span className="zh">登入</span>

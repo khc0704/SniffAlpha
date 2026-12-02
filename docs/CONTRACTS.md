@@ -1,4 +1,6 @@
-# SniffAlpha 介面契約（v0.1）
+# SniffAlpha 介面契約（v0.2）
+
+> v0.2（2026-12-02 22:50 UTC）：§3.8 `validation.warnings`；§4.3 檢查規則收緊；§5 新聞 label 帶媒體名、資金費率週期、OI 以幣計、前綴證據的 group；§6.3 加入 `## Task Context`。
 
 這份文件是前端、後端、研究員三方共同遵守的契約。**改動契約要先改這份文件**，並在 PR 說明中標註。
 
@@ -184,7 +186,8 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
  "skill_versions":{"price-structure":"1.0.0"},
  "steps":[{"name":"snapshot","kind":"snapshot"|"skill"|"synthesis"|"validation","status":"pending"|"running"|"ok"|"error"|"skipped","started_at":str|null,"finished_at":str|null,"error":str|null}],
  "output":ReportOutput|null,
- "validation":{"passed":bool,"numbers_total":int,"numbers_traced":int,"untraced":[str],"unknown_evidence_ids":[str]}|null,
+ "validation":{"passed":bool,"numbers_total":int,"numbers_traced":int,"untraced":[str],"unknown_evidence_ids":[str],
+               "warnings":[{"kind":"direction"|"news_number","token":str,"message":str}]}|null,
  "evidence":[Evidence],
  "feedback":{"useful":int,"not_useful":int,"adopted":int,"mine":"useful"|"not_useful"|"adopted"|null}}
 ```
@@ -228,13 +231,22 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 
 ### 4.3 自動檢查（validation）
 
-- 報告所有文字欄位中的數字（含小數、百分比、或絕對值 ≥ 100 的整數）都必須能在快照證據值中找到（允許四捨五入誤差：相對 1% 或小數位截斷）。日期、年份、`1h/4h/24h/7d/30d` 這類時間標記不算。
+- **可追溯**：報告所有文字欄位中的數字（含小數、百分比、或絕對值 ≥ 100 的整數）都必須能對應到某個快照數值證據。對應方式只有三種：完全相等、把證據值四捨五入到該數字的小數位數後相等、相對誤差 ≤ 1%。**不接受小數截斷**（避免 `0.05%` 被 `0.058` 追溯）。比對取絕對值（「下跌 3.12%」對應 `-3.12`）。`unit = ratio` 的證據同時接受 ×100 的寫法。日期、年份、時間、`1h/4h/24h/7d/30d` 這類時間標記不算。
 - 所有 `evidence_ids` 都必須存在於快照。
+- `passed` = 沒有 `untraced` 且沒有 `unknown_evidence_ids`。
+- **警告**（不影響 `passed`，前端在檢查結果橫幅列出）：
+  - `direction`：數字前方同一子句（往前最多 12 個字元，不跨過句號、逗號、分號）出現上漲類詞（漲、上升、增加、走高、反彈、▲）而對應的證據值為負，或下跌類詞（跌、下降、減少、走低、回落、▼）而證據值為正；或數字自帶 `+` / `-` 號但與證據值正負相反。若同時有正負號一致的候選值則不警告。
+  - `news_number`：數字只能在 `unit = text` 的證據（新聞標題）裡找到，數值證據都對不上。
 - 檢查結果寫入 `Report.validation`；未通過不會讓報告失敗，但前端要標示警告。
 
 ## 5. 證據目錄（Evidence Catalog v0.1）
 
-`coin` 快照的證據編號格式為 `{group}.{name}`；`market` 快照中，個別幣種的證據加上小寫 base 前綴，例如 `btc.price.ret_24h`。
+`coin` 快照的證據編號格式為 `{group}.{name}`；`market` 快照中，個別幣種的證據加上小寫 base 前綴，例如 `btc.price.ret_24h`，但 `group` 仍是 `price` / `deriv`（只有編號帶前綴）。
+
+補充規則：
+- `deriv.funding_rate`：label 依 OKX 實際結算週期顯示（例如「永續資金費率（每 8 小時）」），`meta.interval_hours` 為週期小時數。
+- `deriv.oi_change_24h_pct`：以幣計的未平倉量（OKX `oiCcy`）計算，避免價格變動混入；`meta.basis = "coin"`。
+- `news.item_N`：label 為「新聞 N（媒體名）」，例如「新聞 1（CoinDesk）」；`meta.source` 為媒體名。
 
 | 編號 | 單位 | 來源 | 說明 |
 |---|---|---|---|
@@ -313,6 +325,7 @@ stages:
 
 1. `llm/prompts/system/base.md`（共用規則，放在最前面以利 prompt 快取）
 2. `SKILL.md` 本文
+2.5 `## Task Context`：`report_type`、`scope`、`symbol`（含 base）、`snapshot_created_at`
 3. `## Evidence`：依 `evidence_groups` 篩選後的證據 JSON（`id`、`label`、`value`、`unit`、`source`、`as_of`）
 4. `## Upstream Skill Outputs`：`inputs_from_skills` 指定的 SkillOutput JSON
 5. 輸出以 JSON Schema 約束（SkillOutput 或 ReportOutput）

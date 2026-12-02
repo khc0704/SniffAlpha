@@ -22,7 +22,7 @@ import {
   TickerChip,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
-import { EvidenceChips, EvidenceRows, evidenceDomId, groupEvidence, GROUP_LABEL } from "@/components/evidence/evidence";
+import { EvidenceChips, EvidenceRows, evidenceDomId, groupEvidence, groupLabel } from "@/components/evidence/evidence";
 import { HORIZON_LABEL, REPORT_TYPE_LABEL, ReportStatusTag } from "@/components/report/report-status";
 
 type Select = (id: string) => void;
@@ -49,15 +49,16 @@ function StepLog({ steps }: { steps: ReportStep[] }) {
         const st = STEP_STATUS[s.status] ?? STEP_STATUS.pending;
         const verb = s.kind === "skill" ? "running skill" : s.kind === "synthesis" ? "synthesizing" : s.kind === "validation" ? "validating" : "building";
         return (
-          <li key={`${s.kind}-${s.name}`} className={clsx("flex flex-wrap gap-x-sm", s.status === "pending" ? "text-ink-muted" : "text-ink")}>
-            <span className="text-primary-dim">&gt;</span>
-            <span>
-              {verb}: <span className="text-primary">{s.name}</span>
-            </span>
-            <span className="text-ink-muted">…</span>
+          <li
+            key={`${s.kind}-${s.name}`}
+            className={clsx("pl-[2ch] -indent-[2ch]", s.status === "pending" ? "text-ink-muted" : "text-ink")}
+          >
+            <span className="text-primary-dim">&gt; </span>
+            {verb}: <span className="text-primary">{s.name}</span>
+            <span className="text-ink-muted"> … </span>
             <span className={st.cls}>{st.text}</span>
-            {durationOf(s) && <span className="text-ink-muted">{durationOf(s)}</span>}
-            {s.error && <span className="w-full pl-lg text-semantic-danger">{s.error}</span>}
+            {durationOf(s) && <span className="text-ink-muted"> {durationOf(s)}</span>}
+            {s.error && <span className="block indent-0 text-semantic-danger">{s.error}</span>}
           </li>
         );
       })}
@@ -94,15 +95,18 @@ function Generating({ report }: { report: Report }) {
   );
 }
 
+const WARNING_KIND: Record<string, string> = { direction: "方向疑慮", news_number: "數字僅見於新聞標題" };
+
 function ValidationBanner({ report }: { report: Report }) {
   const v = report.validation;
   if (!v) return null;
   const ok = v.passed;
+  const warnings = v.warnings ?? [];
   return (
     <div
       className={clsx(
         "flex flex-col gap-xs rounded-xs border bg-surface-1 px-md py-sm",
-        ok ? "border-hairline" : "border-semantic-warning/70",
+        ok && warnings.length === 0 ? "border-hairline" : "border-semantic-warning/70",
       )}
       role={ok ? "status" : "alert"}
     >
@@ -116,9 +120,10 @@ function ValidationBanner({ report }: { report: Report }) {
           {v.numbers_traced}/{v.numbers_total} numbers traced
         </span>
         {v.unknown_evidence_ids.length > 0 && <span className="text-semantic-warning"> · {v.unknown_evidence_ids.length} unknown evidence ids</span>}
+        {warnings.length > 0 && <span className="text-semantic-warning"> · {warnings.length} warnings</span>}
       </p>
-      {!ok && (
-        <div className="t-body-sm text-ink-muted">
+      {(!ok || warnings.length > 0) && (
+        <div className="t-body-sm flex flex-col gap-xxs text-ink-muted">
           {v.untraced.length > 0 && (
             <p>
               未追溯到證據的數字：
@@ -139,7 +144,18 @@ function ValidationBanner({ report }: { report: Report }) {
               ))}
             </p>
           )}
-          <p className="t-caption mt-xxs">這些數字或編號無法對應到快照證據，閱讀時請自行查核。</p>
+          {warnings.length > 0 && (
+            <ul className="flex flex-col gap-xxs">
+              {warnings.map((w, i) => (
+                <li key={i}>
+                  <span className="t-data-sm mr-sm text-semantic-warning">[WARN] {WARNING_KIND[w.kind] ?? w.kind}</span>
+                  <code className="t-data-sm mr-sm rounded-xs bg-surface-3 px-xs text-ink">{w.token}</code>
+                  {w.message}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="t-caption mt-xxs">這些項目無法完全對應到快照證據，閱讀時請自行查核。</p>
         </div>
       )}
     </div>
@@ -252,17 +268,20 @@ function ReportBody({ report, onSelect }: { report: Report; onSelect: Select }) 
                 <tr>
                   <th scope="col" className="pl-lg">訊號 SIGNAL</th>
                   <th scope="col">方向</th>
-                  <th scope="col">印證</th>
-                  <th scope="col" className="pr-lg">證據 EVIDENCE</th>
+                  <th scope="col" className="max-md:pr-lg">印證</th>
+                  <th scope="col" className="pr-lg max-md:hidden">證據 EVIDENCE</th>
                 </tr>
               </thead>
               <tbody>
                 {out.cross_validation.map((row, i) => (
                   <tr key={i}>
-                    <td className="wrap t-body pl-lg align-top">
-                      <div className="py-sm">
+                    <td className="wrap t-body pl-lg align-top md:min-w-[200px]">
+                      <div className="flex flex-col gap-xs py-sm">
                         <div className="text-ink">{row.signal}</div>
                         {row.note && <div className="t-body-sm text-ink-muted">{row.note}</div>}
+                        <div className="md:hidden">
+                          <EvidenceChips ids={row.evidence_ids} index={index} onSelect={onSelect} />
+                        </div>
                       </div>
                     </td>
                     <td className="align-top">
@@ -275,7 +294,7 @@ function ReportBody({ report, onSelect }: { report: Report; onSelect: Select }) 
                         <AgreeMark agrees={row.agrees} />
                       </div>
                     </td>
-                    <td className="wrap pr-lg align-top">
+                    <td className="wrap min-w-[180px] pr-lg align-top max-md:hidden">
                       <div className="py-sm">
                         <EvidenceChips ids={row.evidence_ids} index={index} onSelect={onSelect} />
                       </div>
@@ -484,7 +503,7 @@ function EvidenceRail({
           ) : (
             groups.map(([g, items]) => (
               <div key={g} className="mb-md last:mb-0">
-                <h3 className="t-label sticky top-0 z-[1] bg-surface-1 py-xs text-ink-muted">{GROUP_LABEL[g] ?? g.toUpperCase()}</h3>
+                <h3 className="t-label sticky top-0 z-[1] bg-surface-1 py-xs text-ink-muted">{groupLabel(g)}</h3>
                 <EvidenceRows items={items} highlight={highlight} domIds />
               </div>
             ))

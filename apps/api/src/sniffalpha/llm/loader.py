@@ -29,7 +29,7 @@ class Skill:
 
 @dataclass
 class Stage:
-    kind: str  # parallel | synthesis
+    kind: str
     skills: list[str]
 
 

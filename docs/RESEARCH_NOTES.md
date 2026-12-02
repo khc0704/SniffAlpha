@@ -6,18 +6,20 @@
 
 ## 0. 對契約的建議（需主管決定）
 
-依影響程度排序。前三項會直接影響報告品質或檢查通過率，建議在本 sprint 內處理。
+22:38 UTC 讀過後端目前的 `llm/loader.py`、`llm/prompt.py`、`llm/validator.py`、`services/snapshot.py`、`services/reports.py`，下表標註後端是否已處理。已處理的項目建議補寫進 CONTRACTS，讓契約與實作一致。
 
-| # | 建議 | 理由 | 影響範圍 |
+| # | 建議 | 理由 | 狀態 |
 |---|---|---|---|
-| 1 | §6.3 prompt 組裝加入 `## Context`：`{"report_type","scope","symbol","base","snapshot_id","snapshot_created_at"}`，放在 SKILL 本文之後、`## Evidence` 之前 | 證據的 `label` 與 `id` 都不含幣種，LLM 不知道自己在分析哪個幣（標題「SOL 深度報告」寫不出來、portfolio-impact 找不到對應部位），也不知道「現在」是什麼時間，無法判斷資料是否過時。skill 已寫成有 Context 就用、沒有也能運作。 | 後端報告引擎 |
-| 2 | §5 明訂：market 快照中 `btc.price.ret_24h` 的 `group` 仍為 `price`（不加前綴） | skill 用 `evidence_groups` 過濾；若 group 也加了前綴，晨報的 price-structure、derivatives-positioning 會收到空的證據。前端可依 id 前綴再分面板。 | 快照建構器、前端 |
-| 3 | §6.3 新聞證據送進 prompt 時保留 `meta.source`、`meta.published_at`、`meta.summary`（`url` 可省） | 目前只送 `id/label/value/unit/source/as_of`，`source` 會是 `rss`，news-triage 無法判斷媒體可信度與單一來源規則，也無法判斷是否已反映在價格。 | 後端報告引擎 |
-| 4 | §4.3 檢查器規則補充：(a) 緊貼英文字母的數字視為識別字（`MA200`、`RSI(14)`、`ATR(14)`、`btc.price.ret_24h`）；(b) `\d+\s*(h|d|w|m|日|天|週|月|小時)` 視為時間標記；(c) 移除千分位逗號後比對；(d) 比對絕對值（「-3.42%」與「3.42%」都可對上 -3.42）；(e) 「小數截斷」定義為：報告數字的小數位數少於證據值時，以證據值四捨五入到同位數比對 | skill 已要求固定寫法，但檢查器規則不明時，`MA200` 的 200、`0.034%` 對 `0.0342` 這類寫法可能被誤判為無法追溯。 | 後端檢查器 |
-| 5 | `inputs_from_skills` 指到本 agent 未執行或 `skipped` 的 skill 時，直接略過，不視為錯誤 | 晨報不跑 cross-market-premium、options-sentiment，但 cross-validation、devils-advocate、report-writer 的 inputs 列了它們。 | 後端報告引擎 |
-| 6 | 選配：檢查器接受單位後綴換算（K/M/B/T、萬/億），或在大金額證據的 `meta` 提供 `display`（例如「68.4 億 USD」）並允許照抄 | 目前要求 LLM 照抄「6840000000 USD」，可讀性差。 | 檢查器、快照 |
-| 7 | 選配（v0.2）：ReportOutput 加 `data_gaps: [str]` | 讓「缺什麼資料」成為結構化欄位，而不是散落在 confidence_reason。 | 契約、前端 |
-| 8 | 選配：檢查器加簡體字偵測（例如 OpenCC 轉換前後差異） | 部分模型會混入簡體字。 | 檢查器 |
+| 1 | §6.3 明訂 prompt 含 `## Task Context`（report_type、scope、symbol、base、snapshot_created_at），位置在 SKILL 本文之後、`## Evidence` 之前 | 證據的 `id` 不含幣種，沒有它 LLM 不知道在分析哪個幣，也無法判斷資料是否過時 | 後端已實作，**契約未寫**；skill 已改用 `## Task Context` 這個名稱 |
+| 2 | §5 明訂 market 快照中 `btc.price.*` 的 `group` 為 `price`（不加前綴） | skill 依 `evidence_groups` 過濾，group 加前綴會讓晨報的 skill 收到空證據 | 後端已如此實作，**契約未寫** |
+| 3 | 新聞證據要讓 LLM 看得到媒體名稱：最簡單是 label 改成「新聞 1（CoinDesk）」；或 §6.3 對 news 群組多送 `meta.source`、`meta.summary` | 目前 label 是「新聞 1」、`source` 是 `rss`，news-triage 無法判斷媒體可信度與單一來源規則，只能把所有新聞當 C 級，消息面幾乎無法成為有效證據 | **未處理**（本 sprint 最值得做的一項，改動很小） |
+| 4 | §4.3 補寫檢查器的實際規則：緊貼英文字母的數字是識別字（`MA200`）；`\d+` 後接 h/d/日/天/週/月/倍/則等是時間或計數標記；千分位逗號移除；比對絕對值；支援 億/萬/K/M/B 換算；ratio 值另接受乘以 100；字串證據（新聞標題）中的數字也算可追溯 | 讓研究員寫規則、交易員改 skill 時知道邊界 | 後端已實作，**契約未寫** |
+| 5 | 對「字串證據中的數字也算可追溯」持保留意見：新聞標題裡的金額是未經查證的說法，被當成可追溯數字，會讓「標題說駭客損失 X」看起來像經過驗證的數據 | 建議檢查器對來自 `news.*` 的數字另外標記（例如 `traced_from_text`），前端以不同顏色顯示 | 待主管決定；skill 端已要求不抄標題數字 |
+| 6 | `inputs_from_skills` 指到本 agent 未執行或 `skipped` 的 skill 時直接略過 | 晨報不跑 cross-market-premium、options-sentiment | 後端已實作（只放存在的輸出） |
+| 7 | mock 的 report-writer 與 `llm/skills/report-writer/SKILL.md` 對齊：區塊名稱用「選擇權」（mock 目前是「選擇權（僅 BTC/ETH）」，括號是任務單的說明文字，放進 BTC 報告的標題很突兀）；`disclaimer` 用 SKILL 定義的原文（mock 與 `schemas.py` 預設目前是契約範例的短版）；並同步更新契約 §4.2 範例 | 換成真實模型時，前端不會出現兩套區塊名稱與兩種免責聲明 | 請 backend-core 處理（各一行） |
+| 8 | 選配（v0.2）：ReportOutput 加 `data_gaps: [str]` | 讓「缺什麼資料」成為結構化欄位 | 待決定 |
+| 9 | 選配：檢查器加簡體字偵測（例如 OpenCC 轉換前後差異）與禁用字詞（保證、必漲、必跌）掃描 | 部分模型會混入簡體字或確定性語氣 | 待決定 |
+| 10 | 檢查器的寬鬆之處（22:40 UTC 用 `validator.py` 實測）：(a)「小數截斷」比對讓低精度數字很容易誤中，例如門檻值「0.05%」會因為基差證據 0.058 而被判為可追溯；(b) 比對絕對值，所以把上漲 3.12% 寫成「下跌 3.12%」也會通過；(c) 新聞標題裡的「100K」可追溯 | 檢查通過不等於數字用對。建議：截斷比對只在報告數字至少保留證據值的兩位有效數字時才接受；數字前後出現「跌、下跌、減少、流出」而證據值為正（或反之）時標記為方向疑慮 | 待主管決定；skill 端已用寫作規則防範（不寫門檻、不抄標題數字） |
 
 另外，任務單原本寫 `news-triage [news]`、`options-sentiment [options]`，我改為 `[news, price]`、`[options, price]`：前者需要價格判斷消息是否已反映，後者需要 `price.realized_vol_30d` 才能比較隱含與實現波動率。
 
@@ -46,8 +48,8 @@
 
 | 證據 | 強度 | 雜訊與注意事項 |
 |---|---|---|
-| `funding_rate`、`funding_rate_avg_7d` | 強 | **OKX 部分合約的資金費率週期不是 8 小時**（近年交易所會對波動大的合約改為較短週期，未確認 OKX 目前哪些合約適用）。建議 `meta.funding_interval_hours`，`funding_annualized` 依實際週期計算，label 不要寫死「每 8 小時」。 |
-| `oi_usd`、`oi_change_24h_pct` | 強 | **以 USD 計價的 OI 會隨價格自動變動**：價格漲 5%、合約張數不變，OI(USD) 也漲 5%。建議改用（或另加）以幣計價的 OI 變化 `deriv.oi_change_24h_pct_coin`，才是真正的部位增減。這是目前四象限判讀最大的誤差來源。 |
+| `funding_rate`、`funding_rate_avg_7d` | 強 | OKX 部分合約的資金費率週期不是 8 小時。後端已依實際週期產生 label、`meta.interval_hours`，`funding_annualized` 也依實際週期計算（已讀程式確認）；建議契約 §5 把「每 8 小時」改為「每期」。skill 的門檻以 8 小時為準，週期不同時改看年化值。 |
+| `oi_usd`、`oi_change_24h_pct` | 強 | 以 USD 計價的 OI 會隨價格自動變動。後端已把 `oi_change_24h_pct` 改為以幣計價（label 註明「以幣計」），這是正確做法，建議契約 §5 的說明同步改寫；`oi_usd` 只當規模背景。 |
 | `long_short_account_ratio` | 弱 | 帳戶數比例、偏散戶。OKX 另有菁英交易員（top trader）多空持倉比的 rubik 端點（未確認名稱與可用性），比帳戶比更有參考價值。 |
 | `taker_buy_sell_ratio_24h` | 中 | 24h 總量反應慢；建議另加 `_1h` 或 `_4h`。 |
 | `liq_long_usd_24h` / `liq_short_usd_24h` | 弱到中 | 只有 OKX；`/api/v5/public/liquidation-orders` 每次回傳筆數有限（未確認上限與可回溯時間），**劇烈行情時 24h 總和很可能被截斷而低估**。建議 `meta` 附 `coverage_from`、`truncated: bool`。沒有歷史基準，只能比較多空兩邊。 |
@@ -105,7 +107,7 @@
 - 維持脫敏：不送數量、不送進場價。
 
 ### 對證據目錄的前三大建議（摘要）
-1. **加入相對自身歷史的位置**：`deriv.funding_rate_pctl_30d`、以幣計價的 OI 變化、`deriv.oi_change_7d_pct`、`options.dvol_change_24h` / `options.dvol_pctl_30d`。資料都在現有端點裡，成本低，能把固定門檻換成 regime 自適應門檻。
+1. **加入相對自身歷史的位置**：`deriv.funding_rate_pctl_30d`、`deriv.oi_change_7d_pct`（以幣計）、`options.dvol_change_24h` / `options.dvol_pctl_30d`。資料都在現有端點裡，成本低，能把固定門檻換成 regime 自適應門檻。
 2. **修正跨市場溢價**：新增 `cross.usdt_usd` 與扣除匯差的溢價、改用中價、明確定義 OKX 端為現貨；並為山寨幣加相對 BTC 強弱 `price.rs_btc_7d_pct`。
 3. **標示資料覆蓋範圍**：爆倉的 `coverage_from` / `truncated`、資金費率週期、新聞的媒體與聚類。讓 LLM 與讀者知道一個數字代表多大範圍，避免把 OKX 的局部數據當成全市場。
 
@@ -139,7 +141,7 @@
 | # | 陷阱 | 後果 | 我們的對策 | 還可以做的 |
 |---|---|---|---|---|
 | 1 | 數字幻覺與算錯 | 報告出現不存在或算錯的數字 | 數字由程式算；LLM 照抄證據值；不換算、不寫門檻；檢查器逐一追溯 | 檢查器規則細化（§0 第 4 項）；未追溯數字在前端標紅 |
-| 2 | 用訓練知識判斷現況 | 引用過時的價格、事件（「ETF 剛核准」） | base.md 禁止；唯一事實來源是證據 | 加 `## Context` 告知快照時間；檢查器偵測年份與「最近」類措辭 |
+| 2 | 用訓練知識判斷現況 | 引用過時的價格、事件（「ETF 剛核准」） | base.md 禁止；唯一事實來源是證據；`## Task Context` 提供快照時間 | 檢查器偵測年份與「最近」類措辭 |
 | 3 | 敘事一致性偏誤 | 先有故事、再挑證據 | 第一階段各 skill 只看自己的證據；cross-validation 必列矛盾；devils-advocate 專找反方 | 訊號計分板追蹤各 skill 的獨立準確度 |
 | 4 | 假平衡 | 每份報告都「一方面……另一方面」，沒有用 | 反方強度可以是 `low`；`neutral`（沒訊號）與 `mixed`（訊號打架）分開；情境與失效條件必須可觀察 | 回饋按鈕收集「沒用」的原因 |
 | 5 | 重複計算同源指標 | OKX 的資金費率、多空比、爆倉被當成三個獨立印證，信心度虛高 | 同源不算獨立；信心度 `high` 需要跨群組 | 在證據 `meta` 標示來源家族 |

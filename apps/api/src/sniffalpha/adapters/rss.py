@@ -24,7 +24,6 @@ FEEDS = {
     "bitcoinmagazine": "https://bitcoinmagazine.com/feed",
 }
 
-# base ticker -> names used in headlines
 COIN_NAMES: dict[str, list[str]] = {
     "BTC": ["Bitcoin"],
     "ETH": ["Ethereum", "Ether"],
@@ -104,7 +103,6 @@ async def _feed(name: str, url: str) -> list[dict[str, Any]]:
 
 
 async def all_news() -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
-    """Return (items sorted newest first, per-feed errors)."""
     started = time.perf_counter()
     results = await asyncio.gather(*(_feed(n, u) for n, u in FEEDS.items()), return_exceptions=True)
     if any(not isinstance(r, BaseException) for r in results):
@@ -137,7 +135,6 @@ def matches_coin(item: dict[str, Any], base: str) -> bool:
     patterns = [rf"\b{re.escape(base)}\b"] + [rf"\b{re.escape(n)}\b" for n in names]
     flags = 0
     for pat in patterns:
-        # tickers are case-sensitive (avoid "op", "sui" false positives); names are not
         if re.search(pat, text, flags):
             return True
         flags = re.IGNORECASE

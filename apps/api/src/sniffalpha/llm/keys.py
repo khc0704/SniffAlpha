@@ -15,19 +15,6 @@ from .providers.registry import PROVIDER_LABELS, PROVIDERS, REAL_PROVIDERS, buil
 
 KeySource = Literal["user", "org", "env"]
 
-__all__ = [
-    "PROVIDERS",
-    "REAL_PROVIDERS",
-    "credential_out",
-    "delete_credential",
-    "key_source",
-    "list_credentials",
-    "llm_status",
-    "resolve_key",
-    "resolve_provider",
-    "save_credential",
-]
-
 
 def _user_credential(db: Session, user_id: int, provider: str) -> LlmCredential | None:
     return db.scalar(

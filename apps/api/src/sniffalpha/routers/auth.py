@@ -15,7 +15,6 @@ from ..timeutil import utcnow
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
-# Dummy hash so unknown usernames take as long as wrong passwords.
 _DUMMY_HASH = hash_password("dummy-password-for-timing")
 
 
@@ -71,7 +70,6 @@ def change_password(
     if not verify_password(user.password_hash, body.current_password):
         raise ApiError(400, "invalid_password", "目前密碼錯誤")
     user.password_hash = hash_password(body.new_password)
-    # Invalidate the user's other sessions.
     sid = getattr(request.state, "session_id", None)
     db.execute(delete(AuthSession).where(AuthSession.user_id == user.id, AuthSession.id != sid))
     db.commit()

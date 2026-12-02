@@ -1,9 +1,3 @@
-"""Snapshot builder: fetch sources -> compute indicators -> numbered evidence (CONTRACTS section 5).
-
-Every source failure lands in ``errors`` and leaves the affected evidence ``null``; a snapshot
-never fails as a whole.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -85,13 +79,12 @@ async def _safe(ev: EvidenceSet, source: str, aw: Awaitable[Any], what: str = ""
         return await aw
     except SourceError as exc:
         ev.error(exc.source, f"{what}: {exc.message}" if what else exc.message)
-    except Exception as exc:  # parsing problems must not break the snapshot
+    except Exception as exc:
         log.exception("unexpected error from %s %s", source, what)
         ev.error(source, f"{what}: {type(exc).__name__}" if what else type(exc).__name__)
     return None
 
 
-# --------------------------------------------------------------------------- price
 
 
 async def price_evidence(symbol: str, base: str, prefix: str = "") -> tuple[EvidenceSet, float | None]:
@@ -165,7 +158,6 @@ async def price_evidence(symbol: str, base: str, prefix: str = "") -> tuple[Evid
     return ev, last
 
 
-# --------------------------------------------------------------------------- derivatives
 
 
 async def deriv_evidence(base: str, prefix: str = "") -> tuple[EvidenceSet, dict[str, Any]]:
@@ -252,7 +244,6 @@ async def deriv_evidence(base: str, prefix: str = "") -> tuple[EvidenceSet, dict
     return ev, {"mark": mpx, "index": ipx}
 
 
-# --------------------------------------------------------------------------- cross / options
 
 
 async def cross_evidence(base: str, binance_last: float | None) -> EvidenceSet:
@@ -293,7 +284,6 @@ async def options_evidence(base: str) -> EvidenceSet:
     return ev
 
 
-# --------------------------------------------------------------------------- market / news / portfolio
 
 
 async def market_evidence() -> EvidenceSet:
@@ -385,7 +375,6 @@ async def portfolio_evidence(db: Session) -> EvidenceSet:
     return ev
 
 
-# --------------------------------------------------------------------------- builders
 
 
 async def build_coin_evidence(db: Session, symbol: str, base: str) -> EvidenceSet:

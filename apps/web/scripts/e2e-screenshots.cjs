@@ -42,6 +42,33 @@ async function waitReport(page, id) {
   );
 }
 
+function fakeReport(status) {
+  const now = new Date().toISOString();
+  const names = ["price-structure", "derivatives-positioning", "cross-market-premium", "options-sentiment", "news-triage", "market-context", "portfolio-impact", "cross-validation", "devils-advocate"];
+  const steps = [{ name: "snapshot", kind: "snapshot", status: "ok", started_at: now, finished_at: now, error: null }];
+  names.forEach((name, i) => {
+    const st = status === "failed" ? (i < 7 ? "ok" : i === 7 ? "error" : "pending") : i < 4 ? "ok" : i < 7 ? "running" : "pending";
+    steps.push({ name, kind: "skill", status: name === "options-sentiment" ? "skipped" : st, started_at: st === "pending" ? null : now, finished_at: st === "ok" || st === "error" ? now : null, error: st === "error" ? "provider timeout after 60s" : null });
+  });
+  steps.push({ name: "report-writer", kind: "synthesis", status: "pending", started_at: null, finished_at: null, error: null });
+  return {
+    id: 900001, type: "coin_deep_dive", symbol: "ETHUSDT", status, error: status === "failed" ? "cross-validation: provider timeout after 60s" : null,
+    provider: "mock", model: "mock-v1", is_mock: true, created_by: { id: 1, username: "admin" }, created_at: now, completed_at: null,
+    snapshot_id: 1, agent: "coin-deep-dive", agent_version: "1.0.0", skill_versions: {}, steps, output: null, validation: null, evidence: [],
+    feedback: { useful: 0, not_useful: 0, adopted: 0, mine: null },
+  };
+}
+
+async function stateShots(page, vp) {
+  for (const status of ["running", "failed"]) {
+    await page.route("**/api/reports/900001", (route) => route.fulfill({ json: fakeReport(status) }));
+    await page.goto(`${BASE}/reports/900001`);
+    await page.getByText(status === "running" ? "[GENERATING]" : "REPORT FAILED").first().waitFor({ timeout: 30000 });
+    await shot(page, vp, `07-report-${status}-stub`, false);
+    await page.unroute("**/api/reports/900001");
+  }
+}
+
 async function run() {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
@@ -87,6 +114,8 @@ async function run() {
       await page.waitForTimeout(400);
       await shot(page, vp, "05-report-tooltip", false);
     }
+
+    await stateShots(page, vp);
 
     await page.goto(`${BASE}/reports`);
     await page.locator("table.data-table tbody tr").or(page.getByText(/NO SIGNAL/)).first().waitFor({ timeout: 30000 });

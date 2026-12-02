@@ -19,7 +19,22 @@ export const GROUP_LABEL: Record<string, string> = {
 export const GROUP_ORDER = ["price", "deriv", "cross", "options", "market", "news", "portfolio"];
 
 export function groupOf(e: Evidence): string {
-  return e.group || e.id.split(".")[0];
+  const group = e.group || e.id.split(".")[0];
+  const [prefix, second] = e.id.split(".");
+  if (second === group && !GROUP_ORDER.includes(prefix)) return `${prefix}.${group}`;
+  return group;
+}
+
+export function groupLabel(key: string): string {
+  const [a, b] = key.split(".");
+  if (b) return `${a.toUpperCase()} · ${GROUP_LABEL[b] ?? b.toUpperCase()}`;
+  return GROUP_LABEL[a] ?? a.toUpperCase();
+}
+
+function groupRank(key: string): number {
+  const base = key.includes(".") ? key.split(".")[1] : key;
+  const i = GROUP_ORDER.indexOf(base);
+  return i === -1 ? 99 : i;
 }
 
 export function groupEvidence(evidence: Evidence[]): [string, Evidence[]][] {
@@ -29,11 +44,7 @@ export function groupEvidence(evidence: Evidence[]): [string, Evidence[]][] {
     if (!map.has(g)) map.set(g, []);
     map.get(g)!.push(e);
   }
-  return [...map.entries()].sort((a, b) => {
-    const ia = GROUP_ORDER.indexOf(a[0]);
-    const ib = GROUP_ORDER.indexOf(b[0]);
-    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a[0].localeCompare(b[0]);
-  });
+  return [...map.entries()].sort((a, b) => groupRank(a[0]) - groupRank(b[0]) || a[0].localeCompare(b[0]));
 }
 
 export function evidenceDomId(id: string) {
@@ -175,7 +186,7 @@ export function EvidenceRows({
             <div className="flex items-start justify-between gap-md">
               <div className="flex min-w-0 flex-col gap-xxs">
                 <span className="t-data-sm break-all text-primary">{e.id}</span>
-                {!isNews && <span className="t-body-sm text-ink-muted">{e.label}</span>}
+                <span className="t-body-sm text-ink-muted">{e.label}</span>
               </div>
               {!isNews && (
                 <div className="flex-none text-right">

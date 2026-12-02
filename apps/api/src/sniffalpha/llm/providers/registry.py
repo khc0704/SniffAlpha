@@ -50,3 +50,24 @@ def scrub(message: object, secret: str | None, limit: int = 300) -> str:
     if secret:
         text = text.replace(secret, "***")
     return text[:limit]
+
+
+def http_error(provider: str, status: int | None, model: str, detail: object, secret: str | None) -> ProviderError:
+    label = PROVIDER_LABELS[provider]
+    if status in (401, 403):
+        return ProviderError(f"{label} API key 無效或沒有權限，請到「設定」頁面更新 key")
+    if status == 404:
+        return ProviderError(f"{label} 找不到模型 {model}，請確認模型名稱設定")
+    if status == 429:
+        return ProviderError(f"{label} 超過速率或額度限制，請稍後再試")
+    if status is not None and status >= 500:
+        return ProviderError(f"{label} 服務暫時無法使用（HTTP {status}），請稍後再試")
+    return ProviderError(f"{label} 請求失敗（HTTP {status}）：{scrub(detail, secret)}")
+
+
+def timeout_error(provider: str, seconds: float) -> ProviderError:
+    return ProviderError(f"{PROVIDER_LABELS[provider]} 超過 {seconds:.0f} 秒未完成，已中止")
+
+
+def connection_error(provider: str, exc: BaseException, secret: str | None) -> ProviderError:
+    return ProviderError(f"{PROVIDER_LABELS[provider]} 連線失敗：{scrub(type(exc).__name__, secret)}")

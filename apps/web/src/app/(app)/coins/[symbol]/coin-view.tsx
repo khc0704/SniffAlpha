@@ -21,7 +21,7 @@ import {
   TickerChip,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
-import { EvidenceRows, GROUP_LABEL, groupEvidence } from "@/components/evidence/evidence";
+import { EvidenceRows, groupEvidence, groupLabel } from "@/components/evidence/evidence";
 import { useGenerateReport } from "@/components/report/use-generate-report";
 import { ReportStatusTag } from "@/components/report/report-status";
 
@@ -86,7 +86,7 @@ function HeaderTiles({ symbol }: { symbol: string }) {
               </span>
             )
           }
-          deltaLabel={row ? "OKX · 每 8 小時" : "不在觀察清單 · 建立快照查看"}
+          deltaLabel={row ? "OKX 永續 · 當期" : "不在觀察清單 · 建立快照查看"}
         />
         <StatTile
           label="OPEN INTEREST 未平倉"
@@ -159,7 +159,7 @@ function SnapshotPanels({ snapshot }: { snapshot: Snapshot }) {
       )}
       <div className="flex flex-col gap-lg">
         {groups.map(([g, items]) => (
-          <Panel key={g} title={GROUP_LABEL[g] ?? g.toUpperCase()} actions={<span className="t-data-sm text-ink-muted">{items.length} ITEMS</span>}>
+          <Panel key={g} title={groupLabel(g)} actions={<span className="t-data-sm text-ink-muted">{items.length} ITEMS</span>}>
             <EvidenceRows items={items} columns />
           </Panel>
         ))}
@@ -184,7 +184,7 @@ function RecentReports({ symbol }: { symbol: string }) {
             <li key={r.id} className="border-b border-hairline last:border-b-0">
               <Link href={`/reports/${r.id}`} className="flex flex-col gap-xs py-sm text-ink no-underline hover:bg-surface-2 md:flex-row md:items-center md:gap-md md:px-sm">
                 <span className="t-data-sm text-ink-muted">#{r.id}</span>
-                <span className="t-body min-w-0 flex-1 truncate">{r.title ?? "（生成中）"}</span>
+                <span className="t-body min-w-0 flex-1 truncate">{r.title ?? (r.status === "failed" ? "（生成失敗）" : "（生成中）")}</span>
                 <span className="flex flex-wrap items-center gap-xs">
                   <DirectionBadge direction={r.direction} />
                   <ConfidenceBadge confidence={r.confidence} />

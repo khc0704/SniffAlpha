@@ -1,9 +1,3 @@
-"""Report engine: snapshot -> staged skills (parallel per stage) -> report-writer -> validation.
-
-Runs as a background asyncio task with its own DB session; step status is committed as it
-changes so the frontend can poll ``GET /api/reports/{id}``.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -60,7 +54,7 @@ def resolve_report_provider(db: Session, user: User, requested: str | None) -> P
         return MockProvider()
     try:
         from ..llm.keys import resolve_provider
-    except ImportError:
+    except Exception:
         if requested:
             raise ProviderError(f"{requested} 供應商尚未就緒") from None
         return MockProvider()
@@ -101,7 +95,6 @@ class _Runner:
         self.evidence: list[dict[str, Any]] = []
         self.ctx: dict[str, Any] = {}
 
-    # ------------------------------------------------------------ helpers
     def set_step(self, name: str, **fields: Any) -> None:
         steps = [dict(s) for s in self.report.steps or []]
         for s in steps:
@@ -158,7 +151,6 @@ class _Runner:
         self.record_call(step, req, res.text, "ok", None, res.input_tokens, res.output_tokens, latency, res.model)
         return data
 
-    # ------------------------------------------------------------ steps
     async def run_skill(self, name: str) -> None:
         try:
             skill = self.lib.skill(name)
@@ -206,7 +198,6 @@ class _Runner:
 
     async def run(self, agent: Agent) -> None:
         r = self.report
-        # snapshot
         self.start("snapshot")
         scope = agent.scope if agent.scope in ("coin", "market") else ("coin" if r.symbol else "market")
         base = r.symbol[:-4] if r.symbol and r.symbol.endswith("USDT") else r.symbol
@@ -221,12 +212,10 @@ class _Runner:
             "base": base,
             "snapshot_created_at": iso(snap.created_at),
         }
-        # analysis stages
         for stage in agent.stages:
             if stage.kind == "synthesis":
                 continue
             await asyncio.gather(*(self.run_skill(n) for n in stage.skills))
-        # synthesis
         writer_name = agent.synthesis_skill or "report-writer"
         self.start(writer_name)
         try:
@@ -244,7 +233,6 @@ class _Runner:
             self.finish(writer_name, "error", str(exc)[:500])
             raise
         self.finish(writer_name, "ok")
-        # validation
         self.start("validation")
         validation = validate_report(output, self.evidence)
         self.finish("validation", "ok" if validation["passed"] else "error",
@@ -280,7 +268,6 @@ async def run_report(report_id: int, provider: Provider, lib: LlmLibrary) -> Non
             report.status = "failed"
             report.error = f"內部錯誤：{type(exc).__name__}"
         report.completed_at = utcnow()
-        # Any step still pending/running ends as skipped/error.
         steps = []
         for s in report.steps or []:
             s = dict(s)
@@ -294,7 +281,6 @@ async def run_report(report_id: int, provider: Provider, lib: LlmLibrary) -> Non
         db.close()
 
 
-# --------------------------------------------------------------------------- serialization
 
 
 def feedback_summary(db: Session, report_id: int, user_id: int) -> dict[str, Any]:

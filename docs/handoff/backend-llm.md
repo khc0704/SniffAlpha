@@ -1,6 +1,6 @@
 # 交接：backend-llm（後端 B）
 
-最後更新：2026-12-02 22:40 UTC
+最後更新：2026-12-02 22:39 UTC
 
 ## 任務範圍
 見 `docs/sprints/sprint-01.md`「人力與檔案擁有權」。只擁有：
@@ -10,11 +10,14 @@
 ## 已完成
 - 讀完契約、任務單與 backend-core 現有程式（`base.py`、`mock.py`、`schemas.py`、`models.py`、`security.py`、`config.py`、`deps.py`、`services/reports.py`、`main.py`）。
 
+- registry（`build_provider`、共用 JSON 解析／錯誤轉換 helper）、`keys.py`（resolve_provider、CRUD、llm_status）、`routers/llm.py`；`tests/test_llm_keys.py` 28 項通過。
+- gemini / anthropic / openai 三個 provider 初版已寫好（可 import），尚未有 provider 測試。
+
 ## 進行中
-- registry + keys + router（mock 路徑可用）
+- `tests/test_llm_providers.py`：用 `httpx2.MockTransport` 注入各 SDK 的 http client 測請求形狀與錯誤轉換。
 
 ## 下一步
-- gemini → anthropic → openai provider 與測試；docs/backend/llm-providers.md
+- `docs/backend/llm-providers.md`；ruff；最終回報。
 
 ## 重要事實
 - `llm/keys.py` 原本由 backend-core 寫了雛形（resolve_key、key_source、effective_default、credential_out），現在歸我；保留這些函式名稱以免破壞相依。

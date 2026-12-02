@@ -19,7 +19,6 @@ def _check(value: Any) -> None:
 
 
 async def dvol(currency: str) -> list[list[float]]:
-    # Round the window to the hour so the cache key is stable.
     end = int(time.time() // 3600 * 3600 * 1000) + 3_600_000
     start = end - 2 * 86_400_000
     data = await fetch(

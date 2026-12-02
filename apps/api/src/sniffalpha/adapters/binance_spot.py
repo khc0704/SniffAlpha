@@ -46,8 +46,6 @@ async def usdt_pairs() -> list[dict[str, Any]]:
 
 
 async def tickers_24h(symbols: list[str]) -> dict[str, dict[str, Any]]:
-    """Batch 24h tickers keyed by symbol. Unknown symbols make Binance reject the batch,
-    so on a 400 we fall back to per-symbol calls."""
     if not symbols:
         return {}
     syms = sorted(set(symbols))

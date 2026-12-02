@@ -9,7 +9,7 @@ from typing import Literal
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-API_ROOT = Path(__file__).resolve().parents[2]  # apps/api
+API_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _resolve(path: str) -> Path:

@@ -20,7 +20,6 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     role: Mapped[str] = mapped_column(String(16), default="researcher")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    # Reserved for future SSO
     auth_provider: Mapped[str | None] = mapped_column(String(32), nullable=True)
     external_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
@@ -134,7 +133,7 @@ class ReportFeedback(Base):
 class LlmCredential(Base):
     __tablename__ = "llm_credentials"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    scope: Mapped[str] = mapped_column(String(8))  # user | org
+    scope: Mapped[str] = mapped_column(String(8))
     provider: Mapped[str] = mapped_column(String(16))
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True)
     encrypted_key: Mapped[str] = mapped_column(Text)

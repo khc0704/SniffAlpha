@@ -79,8 +79,8 @@ def create_app() -> FastAPI:
         app.include_router(r.router)
     try:
         from .routers import llm as llm_router
-    except ImportError:
-        log.warning("routers.llm not available yet; /api/llm/* disabled")
+    except Exception:
+        log.exception("routers.llm failed to load; /api/llm/* disabled")
     else:
         app.include_router(llm_router.router)
     return app

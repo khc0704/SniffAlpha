@@ -89,8 +89,6 @@ class ReportOutput(_Strict):
 
 
 def strict_json_schema(model: type[BaseModel]) -> dict[str, Any]:
-    """Inline, all-required, additionalProperties=false schema usable by every provider's
-    structured-output mode (no $ref / $defs, no defaults)."""
     schema = model.model_json_schema()
     defs = schema.pop("$defs", {})
 

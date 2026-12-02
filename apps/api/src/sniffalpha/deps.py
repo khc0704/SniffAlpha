@@ -33,7 +33,6 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     user = sess.user
     if not user.is_active:
         raise ApiError(401, "user_inactive", "帳號已停用")
-    # sliding expiry
     if now - sess.last_seen_at > _REFRESH_AFTER:
         sess.last_seen_at = now
         sess.expires_at = now + SESSION_TTL

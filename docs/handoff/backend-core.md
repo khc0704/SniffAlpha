@@ -1,22 +1,23 @@
 # 交接檔：backend-core（後端 A）
 
-最後更新：2026-12-02 22:36 UTC
+最後更新：2026-12-02 22:41 UTC
 
 ## 已完成
 - M1：設定（`config.py`）、模型（`models.py`）、Alembic 初始 migration（`migrations/versions/bc3cf3615401_initial_schema.py`，啟動時自動 `upgrade head`）、argon2 認證、`sa_session` cookie（7 天滑動）、CSRF middleware（`main.py`）、角色、admin 使用者管理、bootstrap admin、`/api/health`、`/api/system/sources`、CLI（`serve`、`create-admin`、`sync-instruments`）。
 - M2：`adapters/` 每來源一模組；共用 `adapters/http.py`（httpx 單例、TTL 快取＋失敗時 15 分鐘內回舊值、健康登錄）。
 - M3：商品同步與搜尋（啟動時表空就背景同步）、觀察清單（新使用者預設五檔）、board / klines / overview、快照建構器 `services/snapshot.py`、持倉 CRUD。
-- M4（進行中）：loader、prompt 組裝、validator、mock provider、報告引擎 `services/reports.py`、`routers/reports.py`。
-- `uv run sniffalpha serve` 已可啟動（22:34 UTC 驗證）。
+- M4：loader、prompt 組裝、validator、mock provider、報告引擎 `services/reports.py`、`routers/reports.py`。**mock 端到端已通過**（真實資料快照：BTC 深度報告 59/59 數字可追溯、每日晨報 92/92，validation.passed = true）。
+- M5：`tests/test_auth.py`、`test_watchlist.py`、`test_indicators.py`、`test_snapshot.py`、`test_validator.py`、`test_reports.py`，共 31 個測試全過（22:39）。fixture：`tests/fixtures/sources/`（真實錄製回應）、`tests/fixtures/llm/`（測試用 skill／agent，daily-brief 故意含不存在的 `event-radar` 測 skipped）。
+- 文件：`docs/backend/snapshot-and-evidence.md`、`docs/backend/report-pipeline.md`、`apps/api/.env.example`、`apps/api/README.md`。
+- backend-llm 的 `routers/llm.py` 已存在，`main.py` 以 try-import 自動註冊（失敗只記 log，不會讓伺服器起不來）。
+- 背景伺服器：`SNIFFALPHA_BOOTSTRAP_ADMIN_PASSWORD=admin1234 uv run sniffalpha serve` 在 127.0.0.1:8000 執行中（給前端整合）。
 
 ## 進行中
-- 端到端驗證 mock 報告流程、寫測試（tests/）。
+- 打磨 mock 報告可讀性、補邊界情況。
 
 ## 下一步
-1. 冒煙測試：login → board → snapshot → POST /api/reports（mock）→ completed 且 validation.passed。
-2. tests：auth/CSRF/角色、觀察清單、指標、respx 快照、validator、mock 完整報告（`tests/fixtures/llm`）。
-3. `docs/backend/snapshot-and-evidence.md`、`docs/backend/report-pipeline.md`、`.env.example`、`README.md`。
-4. backend-llm 交付 `routers/llm.py` 後：`main.py` 已用 try-import 自動註冊，不需改動。
+1. 跑全部 pytest（含 backend-llm 的測試）與 ruff，必要時在交接檔請 backend-llm 修他們的檔案。
+2. 再次冒煙測試並記錄結果。
 
 ## 與 backend-llm 的介面
 - 報告流程透過 `services/reports.py::resolve_report_provider` 取得 provider：

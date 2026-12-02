@@ -1,10 +1,3 @@
-"""Deterministic rule-based mock model (no network).
-
-Produces schema-valid SkillOutput / ReportOutput in Traditional Chinese. Every number it
-writes is copied from an evidence value and every evidence id it cites exists in the
-snapshot, so reports pass the automatic checks.
-"""
-
 from __future__ import annotations
 
 import json
@@ -38,7 +31,6 @@ PHASE2 = {"cross-validation", "devils-advocate", "report-writer"}
 DISCLAIMER = "本報告為內部研究參考，不構成投資建議。"
 
 
-# --------------------------------------------------------------------------- formatting
 
 
 def _num(v: float | int) -> str:
@@ -129,7 +121,6 @@ def _label(ev: Ev) -> str:
     return ev.prefix[:-1].upper() + "：" if ev.prefix else ""
 
 
-# --------------------------------------------------------------------------- phase-1 skills
 
 
 def price_structure(ev: Ev) -> tuple[float, list, list, int]:
@@ -437,7 +428,6 @@ def _scored(skill: str, fn, evs: list[Ev], notes: str) -> dict[str, Any]:
                 findings, risks, notes)
 
 
-# --------------------------------------------------------------------------- phase 2
 
 
 def _norm_dir(stance: str) -> str:
@@ -518,7 +508,6 @@ def _devils_advocate(up: dict[str, dict[str, Any]]) -> dict[str, Any]:
                 findings[:6], risks, "反方觀點的目的在於檢查盲點，不代表其可能性高於主流判斷。")
 
 
-# --------------------------------------------------------------------------- report writer
 
 COIN_SECTIONS = [
     ("價格結構", ["price-structure"]),
@@ -542,7 +531,10 @@ def _section(heading: str, outs: list[dict[str, Any]], prefix_filter: str | None
         rs = [r for r in o.get("risks") or [] if keep(r)]
         if not fs and not rs and prefix_filter:
             continue
-        lines.append(f"**判讀：{STANCE_ZH.get(o.get('stance', ''), o.get('stance', ''))}**（信心度 {o.get('confidence')}）")
+        who = f"{SKILL_ZH.get(o.get('skill', ''), o.get('skill', ''))}判讀" if len(outs) > 1 else "判讀"
+        if lines:
+            lines.append("")
+        lines.append(f"**{who}：{STANCE_ZH.get(o.get('stance', ''), o.get('stance', ''))}**（信心度 {o.get('confidence')}）")
         lines.append("")
         for f in fs:
             lines.append(f"- {f['point']}")
@@ -555,6 +547,51 @@ def _section(heading: str, outs: list[dict[str, Any]], prefix_filter: str | None
     if not lines:
         return None
     return {"heading": heading, "body_md": "\n".join(lines), "evidence_ids": list(dict.fromkeys(ids))}
+
+
+def full_ev(ev: Ev, report_type: str) -> Ev:
+    return Ev(list(ev.by_id.values()), "btc." if report_type == "daily_brief" else "")
+
+
+def _headline(pe: Ev, phase1: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    tags: list[str] = []
+    facts: list[str] = []
+    who = "BTC " if pe.prefix else ""
+    trend = pe.v("price.trend_1d")
+    if trend in ("up", "down"):
+        tags.append("日線趨勢向上" if trend == "up" else "日線趨勢向下")
+        if pe.has("price.dist_ma200_pct"):
+            facts.append(f"{who}日線趨勢 {trend}，距 200 日均線 {pe.f('price.dist_ma200_pct')}")
+    elif trend == "range":
+        tags.append("價格區間整理")
+    d = phase1.get("derivatives-positioning", {})
+    if any("擁擠" in r["point"] for r in d.get("risks") or []):
+        tags.append("多方槓桿擁擠")
+    elif any("軋空" in f["point"] for f in d.get("findings") or []):
+        tags.append("空方擁擠留意軋空")
+    if pe.has("deriv.funding_rate") and pe.has("deriv.oi_change_24h_pct"):
+        facts.append(f"資金費率 {pe.f('deriv.funding_rate')}、未平倉量 24 小時 {pe.f('deriv.oi_change_24h_pct')}")
+    c = phase1.get("cross-market-premium", {})
+    if c.get("stance") == "bearish":
+        tags.append("美國現貨需求偏弱")
+    elif c.get("stance") == "bullish":
+        tags.append("美國現貨買盤偏強")
+    if pe.has("cross.coinbase_premium_pct"):
+        facts.append(f"Coinbase 溢價 {pe.f('cross.coinbase_premium_pct')}")
+    fg = pe.v("market.fear_greed")
+    if fg is not None:
+        if fg <= 25:
+            tags.append("情緒極度恐懼")
+        elif fg >= 75:
+            tags.append("情緒極度貪婪")
+        facts.append(f"恐懼貪婪指數 {pe.f('market.fear_greed')}")
+    caveat = ""
+    rsi = pe.v("price.rsi14_1d")
+    if rsi is not None and rsi <= 30:
+        caveat = f"{who}日線 RSI(14) {pe.f('price.rsi14_1d')} 已進入超賣，追空需留意技術性反彈。"
+    elif rsi is not None and rsi >= 70:
+        caveat = f"{who}日線 RSI(14) {pe.f('price.rsi14_1d')} 已進入超買，追價需留意回檔。"
+    return {"tags": tags, "facts": facts, "caveat": caveat}
 
 
 def _report_writer(ctx: dict[str, Any], ev: Ev) -> dict[str, Any]:
@@ -571,24 +608,19 @@ def _report_writer(ctx: dict[str, Any], ev: Ev) -> dict[str, Any]:
     base = ctx.get("base")
     name = base or "市場"
     dir_zh = {"bullish": "偏多", "bearish": "偏空", "neutral": "中性"}[direction]
-    ps = phase1.get("price-structure", {})
-    ds = phase1.get("derivatives-positioning", {})
-    tag = []
-    if ps.get("stance") in ("bullish", "bearish"):
-        tag.append(f"價格結構{STANCE_ZH[ps['stance']]}")
-    if ds.get("stance") in ("bullish", "bearish", "mixed"):
-        tag.append(f"合約部位{STANCE_ZH[ds['stance']]}")
-    if any("槓桿推動" in r["point"] for r in cv.get("risks") or []):
-        tag.append("上漲偏槓桿驅動")
-    phrase = "、".join(tag) if tag else "訊號分歧，等待方向"
+    headline = _headline(full_ev(ev, report_type), phase1)
+    phrase = "、".join(headline["tags"][:2]) if headline["tags"] else "訊號分歧，等待方向"
     if report_type == "daily_brief":
-        title = f"每日晨報：市場整體{dir_zh}，{phrase}"
+        title = f"每日晨報：市場{dir_zh}，{phrase}"
     else:
-        title = f"{name} 深度報告：{dir_zh}判讀，{phrase}"
-    summary = (f"{len(phase1)} 個分析面向中偏多 {bull}、偏空 {bear}、中性或資料不足 {neu}，綜合判斷{dir_zh}，"
-               f"信心度 {conf}。")
-    reason = (f"交叉驗證結果為「{STANCE_ZH.get(cv.get('stance', ''), '')}」；"
-              + ("多數面向方向一致。" if conf != "low" else "面向之間分歧或有效證據不足，因此信心度偏低。"))
+        title = f"{name} 深度報告：{dir_zh}，{phrase}"
+    drivers = "；".join(headline["facts"][:3])
+    summary = f"{name if not base else name + ' '}綜合判讀{dir_zh}（信心度 {conf}）" + (f"：{drivers}。" if drivers else "。")
+    if headline["caveat"]:
+        summary += headline["caveat"]
+    reason = (f"第一階段 {len(phase1)} 個面向中偏多 {bull}、偏空 {bear}、中性或資料不足 {neu}；"
+              f"交叉驗證結果為「{STANCE_ZH.get(cv.get('stance', ''), '')}」，"
+              + ("多數有方向的面向彼此一致。" if conf != "low" else "面向之間分歧或有效證據不足，因此信心度偏低。"))
 
     key_evidence = []
     for o in phase1.values():
@@ -598,7 +630,7 @@ def _report_writer(ctx: dict[str, Any], ev: Ev) -> dict[str, Any]:
     counter = [{"point": f["point"], "evidence_ids": f["evidence_ids"]} for f in (da.get("findings") or [])[:4]]
     counter += [{"point": r["point"], "evidence_ids": r["evidence_ids"]} for r in (da.get("risks") or [])[:1]]
 
-    pe = Ev(ev.by_id.values(), "btc." if report_type == "daily_brief" else "")  # type: ignore[arg-type]
+    pe = full_ev(ev, report_type)
     scenarios, invalidation = [], []
     hi, lo, ma20 = pe.f("price.high_30d"), pe.f("price.low_30d"), pe.f("price.ma20_1d")
     who = "BTC " if report_type == "daily_brief" else ""
@@ -693,7 +725,6 @@ def _report_writer(ctx: dict[str, Any], ev: Ev) -> dict[str, Any]:
     }
 
 
-# --------------------------------------------------------------------------- provider
 
 
 class MockProvider:

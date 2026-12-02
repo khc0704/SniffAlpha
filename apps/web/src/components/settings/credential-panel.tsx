@@ -106,7 +106,7 @@ function CredentialForm({ scope, existing }: { scope: CredentialScope; existing:
       {
         onSuccess: (c) => {
           setSecret("");
-          toast.push({ kind: "success", title: `已儲存 ${c.provider} ${COPY[scope].zh} key`, body: maskKey(c.key_last4) });
+          toast.push({ kind: "success", title: `已儲存 ${c.provider} ${COPY[scope].zh} key`, body: `末四碼 ${c.key_last4}` });
         },
         onError: (err) => {
           setError(err instanceof ApiError && err.status === 403 ? "權限不足：只有管理員可以設定公司 key" : errorMessage(err));
@@ -132,7 +132,15 @@ function CredentialForm({ scope, existing }: { scope: CredentialScope; existing:
           label="API KEY"
           htmlFor={`${fieldId}-secret`}
           error={error}
-          hint={replacing ? `儲存後將取代現有的 ${maskKey(replacing.key_last4)}` : "存檔後只顯示末四碼，永不回填完整值。"}
+          hint={
+            replacing ? (
+              <>
+                儲存後將取代現有的 <span className="t-data-sm">{maskKey(replacing.key_last4)}</span>
+              </>
+            ) : (
+              "存檔後只顯示末四碼，永不回填完整值。"
+            )
+          }
         >
           <Input
             id={`${fieldId}-secret`}

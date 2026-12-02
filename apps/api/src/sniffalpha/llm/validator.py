@@ -1,25 +1,24 @@
-"""Automatic report checks (CONTRACTS section 4.3): number traceability and evidence ids."""
-
 from __future__ import annotations
 
-import math
 import re
 from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Any
 
-# number, optional scale suffix / percent
 _NUM_RE = re.compile(
-    r"(?<![A-Za-z_\d.])"  # not part of an identifier such as MA200 or price.ma200_1d
+    r"(?<![A-Za-z_\d.])"
     r"([-+−]?\d{1,3}(?:,\d{3})+(?:\.\d+)?|[-+−]?\d+(?:\.\d+)?)"
     r"(?![\d])"
     r"\s?(%|兆|億|萬|千|[KkMBT](?![A-Za-z])|bps?)?"
 )
-# Time / window markers and dates which do not count as data.
 _DATE_RE = re.compile(r"\b\d{4}[-/年]\d{1,2}(?:[-/月]\d{1,2}日?)?(?:[T ]\d{1,2}:\d{2}(?::\d{2})?Z?)?")
 _TIME_RE = re.compile(r"\d{1,2}:\d{2}(?::\d{2})?")
 _WINDOW_SUFFIX = re.compile(
     r"^\s?(?:h|d|m|w|y|H|D|W|M(?=\b)|小時|分鐘|天|日|週|周|個月|月|年|期|根|筆|檔|則|條|倍|x|X)"
 )
+_UP_WORDS = re.compile(r"漲|上升|增加|走高|反彈|▲")
+_DOWN_WORDS = re.compile(r"跌|下降|減少|走低|回落|▼")
+_CLAUSE_BREAK = re.compile(r"[。，,；;]")
 _SCALE = {"兆": 1e12, "億": 1e8, "萬": 1e4, "千": 1e3, "K": 1e3, "k": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}
 
 
@@ -63,11 +62,21 @@ def _collect_ids(output: Any) -> set[str]:
     return ids
 
 
-def extract_numbers(text: str) -> list[tuple[str, float]]:
-    """Return (token, value) for numbers that must be traced."""
-    text = _DATE_RE.sub(" ", text)
-    text = _TIME_RE.sub(" ", text)
-    out: list[tuple[str, float]] = []
+@dataclass
+class NumberToken:
+    token: str
+    value: float
+    start: int
+
+
+def _blank(m: re.Match[str]) -> str:
+    return " " * len(m.group(0))
+
+
+def find_numbers(text: str) -> list[NumberToken]:
+    text = _DATE_RE.sub(_blank, text)
+    text = _TIME_RE.sub(_blank, text)
+    out: list[NumberToken] = []
     for m in _NUM_RE.finditer(text):
         raw, suffix = m.group(1), m.group(2) or ""
         rest = text[m.end(1) :]
@@ -79,17 +88,19 @@ def extract_numbers(text: str) -> list[tuple[str, float]]:
         except ValueError:
             continue
         has_decimal = "." in clean
-        is_pct = suffix == "%"
         scale = _SCALE.get(suffix, 1.0)
-        if not (has_decimal or is_pct or scale != 1.0 or abs(value) >= 100):
+        if not (has_decimal or suffix == "%" or scale != 1.0 or abs(value) >= 100):
             continue
         if not has_decimal and not suffix and 1900 <= abs(value) <= 2100 and float(value).is_integer():
-            # bare year
             continue
         if suffix in ("bp", "bps"):
-            value = value / 100  # basis points -> percent
-        out.append((raw + suffix, value * scale))
+            value = value / 100
+        out.append(NumberToken(raw.replace("−", "-") + suffix, value * scale, m.start(1)))
     return out
+
+
+def extract_numbers(text: str) -> list[tuple[str, float]]:
+    return [(n.token, n.value) for n in find_numbers(text)]
 
 
 def _decimals(token: str) -> int:
@@ -97,48 +108,78 @@ def _decimals(token: str) -> int:
     return len(m.group(1)) if m else 0
 
 
-def _matches(value: float, token: str, candidates: list[float]) -> bool:
+def _close(value: float, token: str, candidate: float) -> bool:
+    target, cv = abs(value), abs(candidate)
+    if target == cv:
+        return True
+    if cv != 0 and abs(target - cv) / cv <= 0.01:
+        return True
     dp = _decimals(token)
-    for c in candidates:
-        for cv in (c, -c):
-            if value == cv:
-                return True
-            if cv != 0 and abs(value - cv) / abs(cv) <= 0.01:
-                return True
-            if dp and (round(cv, dp) == value or math.trunc(cv * 10**dp) / 10**dp == value):
-                return True
-    return False
+    return round(cv, dp) == target
 
 
-def evidence_numbers(evidence: list[dict[str, Any]]) -> list[float]:
+def _matching(value: float, token: str, candidates: list[float]) -> list[float]:
+    return [c for c in candidates if _close(value, token, c)]
+
+
+def _numeric_candidates(evidence: list[dict[str, Any]]) -> list[float]:
     nums: list[float] = []
     for e in evidence:
         v = e.get("value")
-        if isinstance(v, bool) or v is None:
+        if isinstance(v, bool) or not isinstance(v, int | float):
             continue
-        if isinstance(v, int | float):
-            nums.append(float(v))
-            if e.get("unit") == "ratio":
-                nums.append(float(v) * 100)
-        elif isinstance(v, str):
-            for _, n in extract_numbers(v):
-                nums.append(n)
+        nums.append(float(v))
+        if e.get("unit") == "ratio":
+            nums.append(float(v) * 100)
     return nums
+
+
+def _text_candidates(evidence: list[dict[str, Any]]) -> list[float]:
+    nums: list[float] = []
+    for e in evidence:
+        v = e.get("value")
+        if e.get("unit") == "text" and isinstance(v, str):
+            nums.extend(n.value for n in find_numbers(v))
+    return nums
+
+
+def _direction_warning(text: str, num: NumberToken, matches: list[float]) -> str | None:
+    has_pos = any(c > 0 for c in matches)
+    has_neg = any(c < 0 for c in matches)
+    if num.token.startswith("-") and has_pos and not has_neg:
+        return f"「{num.token}」帶負號，但對應的證據值為正"
+    if num.token.startswith("+") and has_neg and not has_pos:
+        return f"「{num.token}」帶正號，但對應的證據值為負"
+    window = re.split(_CLAUSE_BREAK, text[max(0, num.start - 12) : num.start])[-1]
+    if _UP_WORDS.search(window) and has_neg and not has_pos:
+        return f"「{num.token}」前面描述為上漲，但對應的證據值為負"
+    if _DOWN_WORDS.search(window) and has_pos and not has_neg:
+        return f"「{num.token}」前面描述為下跌，但對應的證據值為正"
+    return None
 
 
 def validate_report(output: dict[str, Any], evidence: list[dict[str, Any]]) -> dict[str, Any]:
     known_ids = {e["id"] for e in evidence}
-    candidates = evidence_numbers(evidence)
-    total = 0
-    traced = 0
+    numeric = _numeric_candidates(evidence)
+    textual = _text_candidates(evidence)
+    total = traced = 0
     untraced: list[str] = []
+    warnings: list[dict[str, str]] = []
     for text in _text_fields(output):
-        for token, value in extract_numbers(text):
+        for num in find_numbers(text):
             total += 1
-            if _matches(value, token, candidates):
+            matches = _matching(num.value, num.token, numeric)
+            if matches:
                 traced += 1
-            elif token not in untraced:
-                untraced.append(token)
+                message = _direction_warning(text, num, matches)
+                if message:
+                    warnings.append({"kind": "direction", "token": num.token, "message": message})
+            elif _matching(num.value, num.token, textual):
+                traced += 1
+                warnings.append({"kind": "news_number", "token": num.token,
+                                 "message": f"「{num.token}」只出現在新聞標題，沒有對應的數值證據"})
+            elif num.token not in untraced:
+                untraced.append(num.token)
     unknown = sorted(_collect_ids(output) - known_ids)
     return {
         "passed": not untraced and not unknown,
@@ -146,4 +187,5 @@ def validate_report(output: dict[str, Any], evidence: list[dict[str, Any]]) -> d
         "numbers_traced": traced,
         "untraced": untraced,
         "unknown_evidence_ids": unknown,
+        "warnings": warnings,
     }

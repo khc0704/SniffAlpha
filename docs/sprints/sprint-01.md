@@ -12,9 +12,10 @@
 |---|---|---|---|
 | backend-core | 後端 A | `docs/handoff/backend-core.md` | `apps/api/` 全部，**除了** backend-llm 擁有的檔案 |
 | backend-llm | 後端 B | `docs/handoff/backend-llm.md` | `apps/api/src/sniffalpha/llm/providers/{gemini,anthropic,openai_provider,registry}.py`、`apps/api/src/sniffalpha/llm/keys.py`、`apps/api/src/sniffalpha/routers/llm.py`、`apps/api/tests/test_llm_providers.py`、`apps/api/tests/test_llm_keys.py`、`docs/backend/llm-providers.md` |
+| backend-quality | 後端 C（22:50 起） | `docs/handoff/backend-quality.md` | `apps/api/src/sniffalpha/llm/validator.py`、`apps/api/tests/test_validator.py`、`docs/backend/validator.md`（自 backend-core 移交；依 CONTRACTS v0.2 §4.3 收緊檢查） |
 | frontend-core | 前端 A | `docs/handoff/frontend-core.md` | `apps/web/` 全部，**除了** frontend-admin 擁有的檔案 |
 | frontend-admin | 前端 B | `docs/handoff/frontend-admin.md` | `apps/web/src/app/(app)/{portfolio,settings,admin}/**`、`apps/web/src/components/{portfolio,settings,admin}/**`、`docs/frontend/admin-pages.md` |
-| crypto-researcher | 研究員 | `docs/handoff/crypto-researcher.md` | `llm/`、`docs/RESEARCH_NOTES.md` |
+| crypto-researcher | 研究員 | `docs/handoff/crypto-researcher.md` | `llm/`、`docs/RESEARCH_NOTES.md`（22:41 完成交付） |
 
 **後端 A／B 介面**
 - B 提供 `sniffalpha.llm.providers.registry.build_provider(name: str, *, api_key: str | None, model: str | None) -> Provider`（name 為 mock 時回傳 A 的 `MockProvider`）。

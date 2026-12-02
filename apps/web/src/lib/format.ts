@@ -76,6 +76,7 @@ export function fmtEvidenceValue(value: number | string | null, unit: string): s
     case "ratio":
       return fmtNum(value, Math.abs(value) < 10 ? 3 : 2);
     case "index":
+      return fmtNum(value, Number.isInteger(value) ? 0 : 2);
     case "z":
       return fmtNum(value, 2);
     case "count":
