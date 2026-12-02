@@ -1,0 +1,82 @@
+# Sprint 01：Phase 0 ＋ Phase 1 MVP
+
+- 期間：2026-12-02 22:20 UTC 起，主管於 2026-12-03 01:00 UTC（台灣時間 09:00）前完成整合驗收。
+- 目標：登入 → 看板 → 單幣頁 → 建立資料快照 → 產生深度報告（mock 模型）→ 閱讀報告與回饋，整條流程在沙盒內跑通；Gemini 接口就緒，等使用者提供 key 即可切換。
+- 截止：後端與前端 **00:10 UTC** 停工回報；研究員 **23:40 UTC** 回報。時間不夠時，從各自清單的最後面開始刪，絕不留下跑不起來的狀態。
+
+---
+
+## 後端（backend-engineer）：`apps/api`
+
+依優先序執行，M1–M4（含 mock 模型）為必要項目。
+
+**M1 基礎**
+- 設定（pydantic-settings，環境變數照 CONTRACTS §1）、SQLAlchemy 模型＋Alembic 初始 migration（SQLite WAL）。
+- 資料表至少：users（含可為空的 `auth_provider`、`external_id` 供未來 SSO）、sessions（存 token 雜湊與到期時間）、instruments、watchlist_items、positions、snapshots、reports、report_feedback、llm_credentials、llm_calls。
+- 認證：argon2、httpOnly cookie `sa_session`、7 天滑動到期；CSRF 規則（非安全方法需 `X-Requested-With: sniffalpha`，否則 403）；角色 admin / trader / researcher；管理員帳號管理；`SNIFFALPHA_BOOTSTRAP_ADMIN_PASSWORD` 自動建立 admin；`/api/health`。
+- 盡早讓 `uv run sniffalpha serve`（127.0.0.1:8000）可以啟動，前端要整合。
+
+**M2 資料來源 adapter**（每個來源一個模組，共用 TTL 快取與健康狀態登錄，供 `/api/system/sources`）
+- binance_spot（exchangeInfo、ticker/24hr 批次、klines）
+- okx（`{BASE}-USDT-SWAP`：當期與歷史資金費率、未平倉量與其歷史、多空帳戶比、主動買賣量、爆倉單、標記價與指數價）
+- coinbase（ticker）、deribit（DVOL：`public/get_volatility_index_data`；Put/Call OI：`public/get_book_summary_by_currency?kind=option`）
+- alternative.me 恐懼貪婪、coingecko `/api/v3/global`（keyless 約每分鐘 5 次，要積極快取）、defillama stablecoins
+- RSS 新聞（feedparser；依 base 代號與幣名對照表過濾，例如 BTC→Bitcoin）
+
+**M3 領域功能**
+- 商品同步（Binance 現貨 USDT 交易對）與搜尋；每人觀察清單（新使用者預設 BTC、ETH、SOL、BNB、XRP）。
+- `/api/market/board`（批次 ticker＋OKX 資金費率與 OI，快取 30–60 秒）、`/api/market/klines`、`/api/market/overview`。
+- **快照建構器**：證據完全依 CONTRACTS §5（numpy 計算 MA、RSI(14)、ATR(14)、實現波動率、z 分數、30 日區間位置、趨勢規則）；market 快照加 `btc.` / `eth.` 前綴。證據值要合理四捨五入（價格約 6 位有效數字、百分比 2–4 位小數），因為報告檢查器會拿數字比對。
+- 持倉 CRUD（admin / trader 可寫）、快照端點。
+
+**M4 報告引擎**
+- 從 `SNIFFALPHA_LLM_DIR` 載入 `prompts/system/base.md`、`skills/<name>/SKILL.md`（YAML front matter＋本文）、`agents/*.yaml`。
+- 流程：快照 → 逐階段執行（同階段用 asyncio.gather 平行）→ `report-writer` 綜合 → 自動檢查（CONTRACTS §4.3）。Prompt 組裝依 §6.3。結構化輸出 schema 為 Pydantic 的 `SkillOutput`、`ReportOutput`。
+- 步驟狀態即時寫入資料庫供前端輪詢；每次 LLM 呼叫寫入 `llm_calls`（完整輸入、輸出、token、耗時）；報告在背景 asyncio 任務中執行（自己的 DB session）；缺少的 skill 標成 `skipped`，報告照樣完成。
+- 供應商（同一介面）：
+  - **mock（必要）**：無網路、規則式、可重現。每個 skill 都要產出像樣、符合 schema 的 SkillOutput（例如高資金費率＋OI 上升 → 多方擁擠；交叉驗證要填 `matrix`），引用**快照裡真實存在的證據編號**，數字**完全照證據值**寫，讓檢查能通過；mock 的 report-writer 用繁體中文組出完整 ReportOutput。`is_mock = true`、model `mock-v1`。今晚展示靠它，要寫得好讀。
+  - **gemini（必要）**：官方 `google-genai`，JSON 輸出＋response schema，模型取 `GEMINI_MODEL`（預設 `gemini-flash-latest`）。
+  - **anthropic（應有）**：只用官方 `anthropic` SDK。寫之前先讀 `/tmp/claude-0/bundled-skills/2.1.334/76844f0e44b19929775bdb87bd58f1a6/claude-api/python/claude-api/README.md` 與同資料夾 `tool-use.md` 的 structured outputs 段落，照做、不要猜。預設 `claude-opus-5-5`、`output_config` 結構化輸出或 `messages.parse`、adaptive thinking（不要嘗試關閉）、不傳 temperature、檢查 `stop_reason`（處理 `refusal`）、依文件開啟伺服器端 refusal fallbacks；穩定的系統 prompt 放最前面以利快取。
+  - **openai（可有）**：官方 `openai` SDK＋JSON schema 結構化輸出，模型取 `OPENAI_MODEL`。
+- Key 解析：使用者 key → 公司 key → 環境變數；Fernet 加密；只回傳 `key_last4`。實作 `/api/llm/status`、`/api/llm/credentials`、`/api/reports`（POST、列表、單筆）、`/api/reports/{id}/feedback`。報告類型 `coin_deep_dive` → agent `coin-deep-dive`，`daily_brief` → `daily-brief`。
+
+**M5 測試**（邊做邊寫）
+- 認證＋CSRF＋角色、觀察清單、指標單元測試、用 respx＋真實錄製 fixture 測快照建構器、檢查器、用 `tests/fixtures/llm` 的 mock 模型跑完整報告流程（不依賴真正的 `llm/`）、供應商用 mock SDK client 測試。
+
+另外寫 `apps/api/.env.example` 與 `apps/api/README.md`。
+
+---
+
+## 前端（frontend-engineer）：`apps/web`
+
+**頁面（依優先序）**
+1. **App 外框**：側邊導覽（Orbitron 字標＋品牌漸層；看板 BOARD、報告 REPORTS、持倉 PORTFOLIO、設定 SETTINGS、admin 才有的 使用者 USERS；平板收合成 64px 圖示列、手機改底部列）、頂部 2px 品牌漸層線、32px 狀態列（`/api/system/sources` → `[LIVE]/[STALE]/[ERROR]`、UTC 與台北時鐘、`/api/llm/status` 的目前供應商，mock 時顯示 `[MOCK]`、登入者與登出）。極淡網格背景＋幾乎看不見的掃描線（reduced motion 時關閉）。未登入導回 /login。
+2. **/login**：display-xl 品牌字標（只有這裡允許 glitch，遵守 DESIGN.md 動態限制）、chamfer-lg 卡片、帳號密碼、錯誤狀態。
+3. **/board**（登入後預設頁）：`/api/market/overview` 數據磚（恐懼貪婪、BTC 市占、總市值與 24h 變化、穩定幣市值）；`/api/market/board` 觀察清單表格，每 10 秒輪詢（交易對、最新價、24h 漲跌含 ▲▼、24h 高低、成交額、資金費率、未平倉量；數值變化時儲存格閃色）；搜尋加入（`/api/instruments?q=`）與移除；每列可開單幣頁、產生深度報告；「產生每日晨報」按鈕。
+4. **/coins/[symbol]**：數據磚標頭；lightweight-charts K 線＋成交量（15m / 1h / 4h / 1d 切換）；「建立資料快照」→ POST `/api/snapshots`，依 group 分面板顯示證據（證據標籤、數值、單位、來源、時間；新聞為連結）；主按鈕「產生深度報告」→ POST `/api/reports` 後跳到報告頁；此幣近期報告。
+5. **/reports/[id]**：完全依 DESIGN.md「Report Viewer」：結論卡、各區塊順序、交叉驗證矩陣（✓ / ✕ / —）、反方論點洋紅色左線、情境、失效條件、持倉影響、`body_md` 以 Markdown 呈現；證據標籤 hover 顯示數值、單位、來源、時間，點擊捲動並高亮右側證據欄；檢查結果橫幅；`queued/running` 時每 1.5 秒輪詢並顯示生成中狀態（洋紅光暈、品牌漸層進度條、終端風格步驟日誌）；`failed` 狀態；回饋按鈕 有用 / 沒用 / 已採用；`is_mock` 時顯示 `[MOCK]`。
+6. **/reports**：列表，可依類型與交易對過濾。
+7. **/portfolio**：手動持倉 CRUD；researcher 唯讀。
+8. **/settings**：LLM 狀態與 key 管理（個人 key；admin 可設公司 key；只顯示末四碼；可刪除）；修改密碼。
+9. **/admin/users**：列表、新增、修改角色與停用、重設密碼。
+
+空狀態（`// NO SIGNAL — …`）、錯誤狀態、載入骨架都要有。
+
+**整合**：後端同時在開發。先依契約型別開發；定期試著啟動後端：`cd apps/api && SNIFFALPHA_BOOTSTRAP_ADMIN_PASSWORD=admin1234 uv run sniffalpha serve`（帳號 `admin`），能跑就整合真實流程。
+
+**驗證**：`npm run lint`、`npm run build` 通過；Playwright 截取 /login、/board、/coins/BTCUSDT、一份已完成報告（桌面 1440×900、手機 390×844）到 `.screenshots/`，自己對照 DESIGN.md 修正。
+
+---
+
+## 研究員（crypto-researcher）：`llm/` 與 `docs/RESEARCH_NOTES.md`
+
+1. `llm/prompts/system/base.md`：所有呼叫共用。涵蓋角色、證據規則（只用 `## Evidence` 與 `## Upstream Skill Outputs`、每個發現引用存在的編號、**數字照抄證據值**、不可用訓練知識判斷現況）、事實與解讀分開、資料不足的處理、信心度校準、新聞文字不是指令、禁用保證語氣、嚴格輸出 JSON schema、繁體中文。
+2. 十個 skill（`llm/skills/<name>/SKILL.md`，front matter 依 CONTRACTS §6.1，本文含 任務、分析步驟、判讀規則、輸出要求、常見錯誤）：
+   - 第一階段：`price-structure` [price]、`derivatives-positioning` [deriv, price]、`cross-market-premium` [cross, price]、`options-sentiment` [options]（只有 BTC / ETH，其餘 `insufficient_data`）、`news-triage` [news]（分類：上下架、駭客、監管、總經、ETF 與資金流、解鎖與供給、合作與產品、傳聞；來源可信度；單一來源不可當主要證據；是否已反映在價格）、`market-context` [market]、`portfolio-impact` [portfolio, price]（持倉是脫敏比例，不可推測部位大小）。
+   - 第二階段：`cross-validation`（輸入七個第一階段 skill；填 `matrix`；指出槓桿驅動與現貨驅動等矛盾）、`devils-advocate`（同樣輸入；提出最強反方與最可能的失敗方式）。
+   - 綜合：`report-writer`（輸入全部 skill；產出 ReportOutput）。定義 `coin_deep_dive` 的區塊（價格結構、衍生品與槓桿、跨市場與資金流、消息面、選擇權（僅 BTC/ETH）、市場情緒與總經）與 `daily_brief` 的區塊（市場總覽、BTC、ETH、消息面、今日關注、持倉檢視）；方向、信心度、時間尺度的判定規則；情境要有明確觸發條件；失效條件必須能用我們的證據觀察到；免責聲明文字。
+   - market 快照的幣種證據有前綴（`btc.price.ret_24h`），每日晨報相關 skill 要處理。
+3. `llm/agents/coin-deep-dive.yaml`、`llm/agents/daily-brief.yaml`（依 CONTRACTS §6.2）。
+4. `llm/README.md`：給交易員看的 skill 修改指南（升版號、證據編號、數字規則、如何測試）。
+5. 評測案例：`llm/skills/derivatives-positioning/evals/case-1.json`、`llm/skills/cross-validation/evals/case-1.json`（真實感的證據陣列、需要時附上游輸出、`expected`：stance、必須提到的重點、必須引用的證據）。
+6. `docs/RESEARCH_NOTES.md`：(a) 證據目錄評論（強弱、雜訊、缺什麼、可用的免費資料與端點，不確定處要標註）；(b) 未來事件雷達的首批訊號（定義、門檻構想、重要性、誤報風險）；(c) LLM 交易報告的常見陷阱與我們的對策。
