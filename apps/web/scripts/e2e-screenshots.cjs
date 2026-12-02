@@ -205,6 +205,104 @@ async function decisionFlow(page, vp, reportId) {
   }
 }
 
+const RADAR_ROUTE = /\/api\/radar(\?|$)/;
+
+function fakeRadar(kind, scope) {
+  const as_of = new Date().toISOString();
+  const scanned = scope ? [scope] : ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XYZUSDT"];
+  if (kind === "clear") return { as_of, scanned: scanned.filter((s) => s !== "XYZUSDT"), errors: [], events: [] };
+  const ev = (o) => ({ observed_at: as_of, direction_hint: null, ...o });
+  const events = [
+    ev({
+      id: "stablecoin_depeg:market", signal: "stablecoin_depeg", title: "USDT 偏離 1 美元", symbol: null, severity: "high",
+      detail: "USDT/USD 0.9921，偏離 0.79%，超過 0.5% 門檻。",
+      evidence: [{ id: "cross.usdt_usd", label: "USDT/USD 價格", value: 0.9921, unit: "USD" }],
+    }),
+    ev({
+      id: "hack_news:ETHUSDT", signal: "hack_news", title: "ETH 疑似駭客／漏洞事件（待確認）", symbol: "ETHUSDT", severity: "high", direction_hint: "bearish",
+      detail: "48 小時內兩家媒體標題同時提到 exploit 與 ETH。",
+      evidence: [
+        { id: "news.item_2", label: "新聞 2（CoinDesk）", value: "DeFi lending protocol exploit drains $40M in ETH", unit: "text" },
+        { id: "news.item_5", label: "新聞 5（The Block）", value: "Attacker drained ETH pools via oracle bug", unit: "text" },
+      ],
+    }),
+    ev({
+      id: "funding_extreme:BTCUSDT", signal: "funding_extreme", title: "資金費率處於 30 日極端", symbol: "BTCUSDT", severity: "medium", direction_hint: "bearish",
+      detail: "資金費率位於 30 日第 99 百分位，年化 54.8%，多方槓桿擁擠。",
+      evidence: [
+        { id: "deriv.funding_rate_pctl_30d", label: "資金費率 30 日百分位", value: 99, unit: "index" },
+        { id: "deriv.funding_annualized", label: "年化資金費率", value: 54.8, unit: "%" },
+      ],
+    }),
+    ev({
+      id: "range_break:SOLUSDT", signal: "range_break", title: "盤中放量突破 30 日區間", symbol: "SOLUSDT", severity: "medium", direction_hint: "bullish",
+      detail: "價格 182.4 高於 30 日高點 178.9，成交量 z 分數 2.6。",
+      evidence: [
+        { id: "price.last", label: "最新價", value: 182.4, unit: "USDT" },
+        { id: "price.high_30d", label: "30 日最高價", value: 178.9, unit: "USDT" },
+        { id: "price.volume_zscore_24h", label: "24 小時成交額 z 分數", value: 2.6, unit: "z" },
+      ],
+    }),
+    ev({
+      id: "coinbase_premium_extreme:BTCUSDT", signal: "coinbase_premium_extreme", title: "Coinbase 溢價偏高", symbol: "BTCUSDT", severity: "low", direction_hint: "bullish",
+      detail: "調整後 Coinbase 溢價 +0.12%，超過 0.1% 門檻。",
+      evidence: [{ id: "cross.coinbase_premium_adj_pct", label: "Coinbase 溢價（調整後）", value: 0.12, unit: "%" }],
+    }),
+  ];
+  return {
+    as_of,
+    scanned,
+    errors: scope ? [] : [{ symbol: "XYZUSDT", message: "binance_spot: HTTP 400 Invalid symbol" }],
+    events: scope ? events.filter((e) => e.symbol === scope || e.symbol === null) : events,
+  };
+}
+
+async function stubRadar(page, kind) {
+  await page.unroute(RADAR_ROUTE);
+  await page.route(RADAR_ROUTE, (route) => {
+    const scope = new URL(route.request().url()).searchParams.get("symbols");
+    return route.fulfill({ json: fakeRadar(kind, scope) });
+  });
+}
+
+async function showRadar(page) {
+  const panel = page.locator('section[aria-label="事件雷達"]');
+  await panel.getByText(/ALL CLEAR|雷達只標示異常/).first().waitFor({ timeout: 60000 });
+  await panel.evaluate((n) => window.scrollTo(0, n.getBoundingClientRect().top + window.scrollY - 48));
+  return panel;
+}
+
+async function radarFlow(page, vp) {
+  await page.goto(`${BASE}/board`);
+  await showRadar(page);
+  await shot(page, vp, "13-board-radar-live", false);
+
+  await stubRadar(page, "clear");
+  await page.goto(`${BASE}/board`);
+  await (await showRadar(page)).getByText("ALL CLEAR").waitFor();
+  await shot(page, vp, "13-board-radar-clear-stub", false);
+
+  await stubRadar(page, "high");
+  await page.goto(`${BASE}/board`);
+  const panel = await showRadar(page);
+  await panel.getByText("HIGH").first().waitFor();
+  await shot(page, vp, "13-board-radar-high-stub", false);
+  if (vp.name === "desktop") {
+    await panel.locator(".evidence-chip").nth(2).hover();
+    await page.waitForTimeout(400);
+    await shot(page, vp, "13-board-radar-tooltip-stub", false);
+  }
+  await panel.locator("li", { hasText: "ETHUSDT" }).first().click({ position: { x: 8, y: 8 } });
+  await page.waitForURL(/\/coins\/ETHUSDT/, { timeout: 30000 });
+  log("radar row → coin page OK");
+
+  await page.goto(`${BASE}/coins/${SYMBOL}`);
+  await (await showRadar(page)).getByText("HIGH").first().waitFor();
+  await shot(page, vp, "14-coin-radar-stub", false);
+  await page.unroute(RADAR_ROUTE);
+  log("radar stubs OK");
+}
+
 async function run() {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
@@ -215,6 +313,13 @@ async function run() {
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(`[${vp.name}] pageerror: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && errors.push(`[${vp.name}] console: ${m.text()}`));
+
+    if (ONLY === "radar") {
+      await login(page);
+      await radarFlow(page, vp);
+      await ctx.close();
+      continue;
+    }
 
     if (ONLY === "decisions") {
       await login(page);
@@ -313,6 +418,7 @@ async function run() {
     await shot(page, vp, "06-reports", false);
 
     await decisionFlow(page, vp, reportId);
+    await radarFlow(page, vp);
     await ctx.close();
   }
   await browser.close();

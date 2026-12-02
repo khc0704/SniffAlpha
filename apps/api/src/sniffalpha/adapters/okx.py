@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from .http import fetch, to_float
+from .http import RateLimiter, fetch, to_float
 
 SOURCE = "okx"
 BASE = "https://www.okx.com"
 LIQUIDATION_LIMIT = 100
+RUBIK_LIMITER = RateLimiter(5, 2.0)
+FUNDING_HISTORY_LIMITER = RateLimiter(10, 2.0)
+PUBLIC_LIMITER = RateLimiter(20, 2.0)
 
 
 def _check(value: Any) -> None:
@@ -17,8 +20,16 @@ def _check(value: Any) -> None:
         raise ValueError(f"okx error {value.get('code') if isinstance(value, dict) else ''}: {msg}")
 
 
+def _limiter(path: str) -> RateLimiter:
+    if path.startswith("/api/v5/rubik/"):
+        return RUBIK_LIMITER
+    if path.endswith("/funding-rate-history"):
+        return FUNDING_HISTORY_LIMITER
+    return PUBLIC_LIMITER
+
+
 async def _get(path: str, params: dict[str, Any], ttl: float) -> list[Any]:
-    data = await fetch(SOURCE, f"{BASE}{path}", params=params, ttl=ttl, check=_check)
+    data = await fetch(SOURCE, f"{BASE}{path}", params=params, ttl=ttl, check=_check, limiter=_limiter(path))
     return data.get("data") or []
 
 

@@ -39,10 +39,10 @@ function HintBadge({ hint }: { hint: Direction | null }) {
   return (
     <span
       className={clsx("badge bg-transparent px-xs py-0 text-[10px] leading-[16px]", h.color)}
-      title="異常通常意味的風險方向，不是交易建議"
+      title="這類異常通常意味的風險方向，不是交易建議"
     >
       <TrendGlyph trend={h.trend} />
-      <span className="zh">{h.text}</span>
+      <span className="zh">風險方向：{h.text}</span>
     </span>
   );
 }
@@ -66,7 +66,7 @@ function RadarEvidenceChip({ e }: { e: RadarEvidence }) {
           <div className="flex flex-col gap-xxs">
             <span className="t-data-sm text-primary">{e.id}</span>
             <span className="t-body-sm text-ink">{e.label}</span>
-            <span className="t-data text-ink">{value}</span>
+            <span className={clsx(typeof e.value === "string" ? "t-body-sm" : "t-data", "break-words text-ink")}>{value}</span>
           </div>
           <Tooltip.Arrow className="fill-[var(--color-hairline-strong)]" />
         </Tooltip.Content>
@@ -144,6 +144,7 @@ export function RadarPanel({ symbol, className }: { symbol?: string; className?:
 
   const meta = data ? (
     <span className="t-data-sm text-ink-muted" title={data.scanned.join(", ")}>
+      {q.isError && <span className="mr-sm text-accent-yellow" title="最近一次更新失敗，顯示上次結果">[STALE]</span>}
       SCANNED <span className="text-ink">{data.scanned.length}</span> · {fmtClock(new Date(data.as_of), "tpe")} TPE
     </span>
   ) : null;
@@ -159,16 +160,18 @@ export function RadarPanel({ symbol, className }: { symbol?: string; className?:
       aria-label="事件雷達"
       className={clsx(hasHigh && "[--frame-border:var(--color-semantic-danger)]", className)}
     >
-      {q.isPending ? (
-        <div className="flex flex-col gap-sm" aria-busy="true">
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
-      ) : q.isError ? (
-        <ErrorState compact message="無法取得事件雷達。" detail={errorMessage(q.error)} onRetry={() => q.refetch()} />
-      ) : data!.events.length > 0 ? (
+      {!data ? (
+        q.isPending ? (
+          <div className="flex flex-col gap-sm" aria-busy="true">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        ) : (
+          <ErrorState compact message="無法取得事件雷達。" detail={errorMessage(q.error)} onRetry={() => q.refetch()} />
+        )
+      ) : data.events.length > 0 ? (
         <ul className="-mx-lg flex flex-col border-y border-hairline" aria-label="雷達事件">
-          {data!.events.map((e) => (
+          {data.events.map((e) => (
             <EventRow key={e.id} event={e} linkable={!coinScope} />
           ))}
         </ul>
@@ -176,7 +179,7 @@ export function RadarPanel({ symbol, className }: { symbol?: string; className?:
         <p className="t-label py-xs text-semantic-success">
           <span>{"//"}</span> ALL CLEAR —{" "}
           <span className="zh">
-            {coinScope ? "此幣目前沒有異常訊號" : data!.errors.length > 0 ? "其餘幣種目前沒有異常訊號" : "觀察清單目前沒有異常訊號"}
+            {coinScope ? "此幣目前沒有異常訊號" : data.errors.length > 0 ? "其餘幣種目前沒有異常訊號" : "觀察清單目前沒有異常訊號"}
           </span>
         </p>
       )}

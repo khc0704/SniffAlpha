@@ -26,7 +26,7 @@ src/
     providers.tsx            QueryClient、Tooltip、Toast
     shell/                   AppShell、圖示
     ui/                      設計系統元件（primitives、dialog、toast）
-    board/ charts/ evidence/ report/ decisions/
+    board/ charts/ evidence/ report/ decisions/ radar/
   lib/
     types.ts                 CONTRACTS.md 的 TypeScript 型別
     api.ts                   fetch 包裝
@@ -87,7 +87,8 @@ scripts/e2e-screenshots.cjs  Playwright 端到端流程與截圖
 - `/coins/[symbol]`：數據磚（在觀察清單時用看板資料，否則由 1h K 線推算 24h 數據）、K 線＋成交量（15m／1h／4h／1d；桌面 420px、手機 240px；十字游標時頂部顯示 OHLC）、建立資料快照（依 group 分面板）、產生深度報告、此幣近期報告。
 - `/reports`：列表，類型與交易對篩選寫在 URL query。
 - `/reports/[id]`：見 `report-viewer.md`。
-- `/decisions`：決策紀錄，見 `decisions.md`。報告頁回饋列與單幣頁按鈕列也有「記錄決策」入口。
+- `/decisions`：決策紀錄，見 `decisions.md`。
+- 事件雷達：看板數據磚與觀察清單之間、單幣頁數據磚下方，見 `radar.md`。報告頁回饋列與單幣頁按鈕列也有「記錄決策」入口。
 
 ## 驗證
 ```bash
@@ -96,4 +97,4 @@ npm run lint && npm run build
 # 端到端：需要後端與前端都在跑
 NODE_PATH=/opt/node-tools/node_modules WEB_URL=http://127.0.0.1:3000 node scripts/e2e-screenshots.cjs
 ```
-腳本流程：登入 → 看板 → 單幣頁 → 建立快照 → 產生深度報告 → 等報告完成 → 報告頁（含 tooltip）→ 以 `page.route` 改寫回應截取「檢查警告」「生成中」「失敗」三種狀態（`07-*-stub`，只用於視覺審查）→ 報告列表 → 決策紀錄（從報告頁記錄一筆、從單幣頁記錄一筆、決策頁輸入不存在的交易對驗證 `unknown_symbol`、列表、抽屜、PATCH 成 CLOSED；手機截 MORE sheet），桌面 1440×900 與手機 390×844 各一輪，截圖存 `apps/web/.screenshots/`。環境變數：`SA_USER`、`SA_PASS`（預設 admin／admin1234）、`SA_SYMBOL`、`SA_REPORT_ID`（指定則不重新產生報告）、`SA_ONLY=decisions`（只跑決策流程，報告取該交易對最新完成的深度報告）。決策不可刪除，每跑一次桌面流程會在資料庫多兩筆標 `e2e`／`spot` 的決策。
+腳本流程：登入 → 看板 → 單幣頁 → 建立快照 → 產生深度報告 → 等報告完成 → 報告頁（含 tooltip）→ 以 `page.route` 改寫回應截取「檢查警告」「生成中」「失敗」三種狀態（`07-*-stub`，只用於視覺審查）→ 報告列表 → 決策紀錄（從報告頁記錄一筆、從單幣頁記錄一筆、決策頁輸入不存在的交易對驗證 `unknown_symbol`、列表、抽屜、PATCH 成 CLOSED；手機截 MORE sheet），桌面 1440×900 與手機 390×844 各一輪，截圖存 `apps/web/.screenshots/`。環境變數：`SA_USER`、`SA_PASS`（預設 admin／admin1234）、`SA_SYMBOL`、`SA_REPORT_ID`（指定則不重新產生報告）、`SA_ONLY=radar`（只跑雷達流程：真實狀態＋ALL CLEAR／HIGH 兩種 stub＋點列進單幣頁＋單幣頁 stub）、`SA_ONLY=decisions`（只跑決策流程，報告取該交易對最新完成的深度報告）。決策不可刪除，每跑一次桌面流程會在資料庫多兩筆標 `e2e`／`spot` 的決策。

@@ -5,6 +5,7 @@ import logging
 import os
 import ssl
 import time
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -103,6 +104,25 @@ def clear_cache() -> None:
     _locks.clear()
 
 
+class RateLimiter:
+    enabled = True
+
+    def __init__(self, calls: int, per: float) -> None:
+        self.calls = calls
+        self.per = per
+        self._sent: deque[float] = deque()
+
+    async def acquire(self) -> None:
+        while RateLimiter.enabled:
+            now = time.monotonic()
+            while self._sent and now - self._sent[0] >= self.per:
+                self._sent.popleft()
+            if len(self._sent) < self.calls:
+                self._sent.append(now)
+                return
+            await asyncio.sleep(self.per - (now - self._sent[0]))
+
+
 
 _client: httpx.AsyncClient | None = None
 _client_loop: asyncio.AbstractEventLoop | None = None
@@ -152,6 +172,7 @@ async def fetch(
     ttl: float = 30.0,
     parse: str = "json",
     check: Callable[[Any], None] | None = None,
+    limiter: RateLimiter | None = None,
 ) -> Any:
     key = _cache_key(url, params)
     now = time.monotonic()
@@ -164,6 +185,8 @@ async def fetch(
         now = time.monotonic()
         if entry is not None and entry.expires > now:
             return entry.value
+        if limiter is not None:
+            await limiter.acquire()
         started = time.perf_counter()
         try:
             resp = await get_client().get(url, params=params)

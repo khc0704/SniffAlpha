@@ -190,23 +190,30 @@ def _funding_rates_since(frh: list[dict[str, Any]] | None, days: int) -> list[fl
     return [r for r in rates if r is not None]
 
 
-async def deriv_evidence(base: str, prefix: str = "") -> tuple[EvidenceSet, dict[str, Any]]:
+async def deriv_evidence(base: str, prefix: str = "", light: bool = False) -> tuple[EvidenceSet, dict[str, Any]]:
     ev = EvidenceSet(prefix)
     lp = f"{base} " if prefix else ""
     src = "okx"
     inst_id = okx.swap_id(base)
+
+    def full(aw: Awaitable[Any], what: str) -> Awaitable[Any]:
+        if light:
+            aw.close()
+            return _empty_value()
+        return _safe(ev, src, aw, what)
+
     fr, frh, oi, oih, oih4, lsr, taker, liq, inst, mark, idx = await asyncio.gather(
         _safe(ev, src, okx.funding_rate(base), "funding-rate"),
         _safe(ev, src, okx.funding_history(base), "funding-rate-history"),
-        _safe(ev, src, okx.open_interest(base), "open-interest"),
+        full(okx.open_interest(base), "open-interest"),
         _safe(ev, src, okx.open_interest_history(base), "open-interest-history"),
-        _safe(ev, src, okx.open_interest_history(base, period="4H", limit=43), "open-interest-history 4H"),
-        _safe(ev, src, okx.long_short_account_ratio(base), "long-short-ratio"),
-        _safe(ev, src, okx.taker_volume(base), "taker-volume"),
-        _safe(ev, src, okx.liquidations(base), "liquidation-orders"),
-        _safe(ev, src, okx.instrument(base), "instruments"),
-        _safe(ev, src, okx.mark_price(base), "mark-price"),
-        _safe(ev, src, okx.index_ticker(base), "index-tickers"),
+        full(okx.open_interest_history(base, period="4H", limit=43), "open-interest-history 4H"),
+        full(okx.long_short_account_ratio(base), "long-short-ratio"),
+        full(okx.taker_volume(base), "taker-volume"),
+        full(okx.liquidations(base), "liquidation-orders"),
+        full(okx.instrument(base), "instruments"),
+        full(okx.mark_price(base), "mark-price"),
+        full(okx.index_ticker(base), "index-tickers"),
     )
     meta_base = {"inst_id": inst_id, "base": base}
 
@@ -293,14 +300,12 @@ async def cross_evidence(base: str, binance_last: float | None, prefix: str = ""
         _safe(ev, "okx", okx.spot_ticker(base), f"{base}-USDT ticker"),
     )
     cb_px = to_float(cb.get("price")) if cb else None
-    usdt_px = to_float(usdt.get("price")) if usdt else None
+    usdt_px = _add_usdt(ev, usdt)
     ok_px = to_float(okt.get("last")) if okt else None
     cb_as_of = _coinbase_time(cb)
     ev.add("cross.coinbase_premium_pct", "cross", lp + "Coinbase 溢價（USD 對 Binance USDT）",
            rnd(pct_change(cb_px, binance_last), 4), "%", "coinbase+binance_spot", cb_as_of,
            {"coinbase_price": cb_px, "binance_price": binance_last})
-    ev.add("cross.usdt_usd", "cross", "USDT 兌美元（Coinbase USDT-USD）", sig(usdt_px), "USD", "coinbase",
-           _coinbase_time(usdt))
     adj = None
     if cb_px is not None and binance_last and usdt_px:
         adj = pct_change(cb_px, binance_last * usdt_px)
@@ -312,6 +317,18 @@ async def cross_evidence(base: str, binance_last: float | None, prefix: str = ""
            "%", "okx+binance_spot", iso_ms(okt.get("ts")) if okt else None,
            {"okx_price": ok_px, "binance_price": binance_last})
     return _tag_base(ev, base)
+
+
+def _add_usdt(ev: EvidenceSet, usdt: dict[str, Any] | None) -> float | None:
+    px = to_float(usdt.get("price")) if usdt else None
+    ev.add("cross.usdt_usd", "cross", "USDT 兌美元（Coinbase USDT-USD）", sig(px), "USD", "coinbase", _coinbase_time(usdt))
+    return px
+
+
+async def usdt_evidence() -> EvidenceSet:
+    ev = EvidenceSet()
+    _add_usdt(ev, await _safe(ev, "coinbase", coinbase.ticker("USDT"), "USDT-USD ticker"))
+    return ev
 
 
 def _coinbase_time(row: dict[str, Any] | None) -> str | None:

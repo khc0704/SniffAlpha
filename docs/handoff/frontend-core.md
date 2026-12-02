@@ -1,6 +1,6 @@
-# 交接檔：frontend-core（Sprint 01 → 01.7）
+# 交接檔：frontend-core（Sprint 01 → 01.9）
 
-最後更新：2026-12-02 23:13 UTC（Sprint 01.7 決策紀錄 v0 完成，已回報主管）
+最後更新：2026-12-02 23:32 UTC（Sprint 01.9 事件雷達 v0 進行中；01.7 已驗收提交）
 
 ## 範圍
 `apps/web/` 全部，除了 frontend-admin 擁有的 `src/app/(app)/{portfolio,settings,admin}/**`、`src/components/{portfolio,settings,admin}/**`、`docs/frontend/admin-pages.md`。
@@ -32,6 +32,19 @@
 - 新聞證據連結只接受 http(s)。
 - 主管回饋（22:52）全部處理：側欄改為撐滿文件高度＋sticky nav；`TrendGlyph`（▲▼◆ 縮小對齊）用在 `Change`、`DirectionBadge`、K 線讀數；StatusBar 改 `providers?.find`；四個帶機密的 mutation 加 `gcTime: 0`；側欄加入 `記分板 SCOREBOARD`（`/scoreboard`，頁面由 frontend-admin 做）＋ `IconScoreboard`。
 - e2e 全流程再次跑通（22:53）：登入錯誤、看板、搜尋加入／移除、單幣、快照、深度報告、證據點擊、回饋、每日晨報、stub 狀態。
+
+## Sprint 01.9：事件雷達 v0（截止 00:20 UTC）
+契約 CONTRACTS v0.8 §3.11；視覺 DESIGN.md「Radar」；任務單 `docs/sprints/sprint-01.md` 末段。設計與狀態表見 `docs/frontend/radar.md`。
+### 已完成（23:32）
+- 型別 `Radar`／`RadarEvent`／`RadarEvidence`／`RadarSeverity`；hook `useRadar(symbols?)`（60 秒輪詢）；觀察清單增刪後讓雷達失效。
+- `src/components/radar/radar-panel.tsx`：`RadarPanel`。看板放在數據磚與觀察清單之間；單幣頁放在數據磚下方（無事件時隱藏）。
+- e2e：`SA_ONLY=radar`，含 ALL CLEAR／HIGH stub、tooltip、點列進單幣頁、單幣頁 stub；完整流程最後也會跑。桌面＋手機截圖 `13-*`、`14-*`。
+- 主管已在 `next.config.ts` 加 `allowedDevOrigins`（不要移除）。
+### 進行中
+- 等後端 `/api/radar`（23:31 仍 404）上線後實測，核對欄位。
+### 下一步
+1. 後端上線 → `curl /api/radar`、跑 `SA_ONLY=radar`、看真實截圖 `13-board-radar-live-*`。
+2. lint、build、更新本檔、回報主管。
 
 ## Sprint 01.7：決策紀錄 v0（截止 00:15 UTC）
 契約 CONTRACTS v0.5 §3.10；視覺 DESIGN.md「Decision Log」；任務單 `docs/sprints/sprint-01.md` 末段。設計與資料流見 `docs/frontend/decisions.md`。

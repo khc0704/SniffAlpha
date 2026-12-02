@@ -39,12 +39,15 @@ def _env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     from sniffalpha.adapters import http
     from sniffalpha.config import get_settings
     from sniffalpha.db import reset_engine
+    from sniffalpha.services import radar
 
     get_settings.cache_clear()
     reset_engine()
     security.reset_fernet()
     http.clear_cache()
     http.reset_health()
+    http.RateLimiter.enabled = False
+    radar.clear_cache()
     yield
     reset_engine()
     get_settings.cache_clear()

@@ -78,6 +78,7 @@ def create_app() -> FastAPI:
         llm,
         market,
         portfolio,
+        radar,
         reports,
         scoreboard,
         snapshots,
@@ -86,7 +87,7 @@ def create_app() -> FastAPI:
     )
 
     routers = [system, auth, admin, instruments, watchlist, market, snapshots, portfolio, llm, reports, scoreboard,
-               decisions]
+               decisions, radar]
     for r in routers:
         app.include_router(r.router)
     return app
