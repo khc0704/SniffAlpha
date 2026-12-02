@@ -1,0 +1,638 @@
+{
+  "case_id": "derivatives-positioning/case-1",
+  "skill": "derivatives-positioning",
+  "skill_version": "1.0.0",
+  "title": "SOL 放量上漲＋OI 急增＋資金費率過熱：槓桿推動的上漲",
+  "description": "價漲 OI 漲（新多進場）、資金費率遠高於 7 日平均且進入過熱區、基差溢價、多空帳戶比偏高；但上漲過程中空單爆倉明顯多於多單、主動買賣比接近中性。正確判讀是『趨勢仍在、槓桿擁擠』的 mixed（或偏空的 bearish），而不是單純看多。evidence 為完整快照，執行時依 SKILL.md 的 evidence_groups（deriv、price）過濾。",
+  "context": {
+    "report_type": "coin_deep_dive",
+    "scope": "coin",
+    "symbol": "SOLUSDT",
+    "base": "SOL",
+    "snapshot_created_at": "2026-12-02T22:00:06Z"
+  },
+  "evidence": [
+    {
+      "id": "price.last",
+      "group": "price",
+      "label": "最新價",
+      "value": 238.42,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.ret_1h",
+      "group": "price",
+      "label": "1h 報酬率",
+      "value": 0.85,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.ret_24h",
+      "group": "price",
+      "label": "24h 報酬率",
+      "value": 6.84,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.ret_7d",
+      "group": "price",
+      "label": "7d 報酬率",
+      "value": 14.2,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.ret_30d",
+      "group": "price",
+      "label": "30d 報酬率",
+      "value": 22.6,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.high_24h",
+      "group": "price",
+      "label": "24h 最高價",
+      "value": 241.1,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.low_24h",
+      "group": "price",
+      "label": "24h 最低價",
+      "value": 222.35,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.quote_volume_24h",
+      "group": "price",
+      "label": "24h 成交額",
+      "value": 1284000000,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.volume_zscore_24h",
+      "group": "price",
+      "label": "24h 成交額 z 分數（相對前 30 日）",
+      "value": 2.41,
+      "unit": "z",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.ma20_1d",
+      "group": "price",
+      "label": "日線 MA20",
+      "value": 214.6,
+      "unit": "USDT",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.ma50_1d",
+      "group": "price",
+      "label": "日線 MA50",
+      "value": 201.3,
+      "unit": "USDT",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.ma200_1d",
+      "group": "price",
+      "label": "日線 MA200",
+      "value": 178.9,
+      "unit": "USDT",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.dist_ma200_pct",
+      "group": "price",
+      "label": "與 MA200 距離",
+      "value": 33.27,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.rsi14_1d",
+      "group": "price",
+      "label": "日線 RSI(14)",
+      "value": 74.6,
+      "unit": "index",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.rsi14_1h",
+      "group": "price",
+      "label": "1h RSI(14)",
+      "value": 68.2,
+      "unit": "index",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.atr14_1d_pct",
+      "group": "price",
+      "label": "日線 ATR(14) / 價格",
+      "value": 5.12,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.realized_vol_30d",
+      "group": "price",
+      "label": "30 日年化實現波動率",
+      "value": 62.4,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.high_30d",
+      "group": "price",
+      "label": "30 日最高價",
+      "value": 241.1,
+      "unit": "USDT",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.low_30d",
+      "group": "price",
+      "label": "30 日最低價",
+      "value": 188.7,
+      "unit": "USDT",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.pos_in_30d_range",
+      "group": "price",
+      "label": "30 日區間位置（0=低點，1=高點）",
+      "value": 0.949,
+      "unit": "ratio",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.trend_1d",
+      "group": "price",
+      "label": "日線趨勢",
+      "value": "up",
+      "unit": "text",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "deriv.funding_rate",
+      "group": "deriv",
+      "label": "永續資金費率（每 8 小時）",
+      "value": 0.062,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "deriv.funding_rate_avg_7d",
+      "group": "deriv",
+      "label": "7 日平均資金費率",
+      "value": 0.0185,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "deriv.funding_annualized",
+      "group": "deriv",
+      "label": "年化資金費率",
+      "value": 67.89,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "deriv.oi_usd",
+      "group": "deriv",
+      "label": "未平倉量",
+      "value": 3120000000,
+      "unit": "USD",
+      "source": "okx",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "deriv.oi_change_24h_pct",
+      "group": "deriv",
+      "label": "未平倉量 24h 變化",
+      "value": 18.6,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "deriv.long_short_account_ratio",
+      "group": "deriv",
+      "label": "多空帳戶比",
+      "value": 2.87,
+      "unit": "ratio",
+      "source": "okx",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "deriv.taker_buy_sell_ratio_24h",
+      "group": "deriv",
+      "label": "24h 主動買賣量比",
+      "value": 1.03,
+      "unit": "ratio",
+      "source": "okx",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "deriv.liq_long_usd_24h",
+      "group": "deriv",
+      "label": "24h 多單爆倉金額（OKX）",
+      "value": 4120000,
+      "unit": "USD",
+      "source": "okx",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "deriv.liq_short_usd_24h",
+      "group": "deriv",
+      "label": "24h 空單爆倉金額（OKX）",
+      "value": 18750000,
+      "unit": "USD",
+      "source": "okx",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "deriv.basis_pct",
+      "group": "deriv",
+      "label": "永續基差（標記價相對指數價）",
+      "value": 0.071,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "cross.coinbase_premium_pct",
+      "group": "cross",
+      "label": "Coinbase 溢價（USD 對 USDT）",
+      "value": 0.036,
+      "unit": "%",
+      "source": "coinbase+binance_spot",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "cross.okx_binance_spread_pct",
+      "group": "cross",
+      "label": "OKX 與 Binance 價差",
+      "value": 0.021,
+      "unit": "%",
+      "source": "okx+binance_spot",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "market.fear_greed",
+      "group": "market",
+      "label": "恐懼貪婪指數",
+      "value": 74,
+      "unit": "index",
+      "source": "alternative_me",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "market.fear_greed_label",
+      "group": "market",
+      "label": "恐懼貪婪分類",
+      "value": "Greed",
+      "unit": "text",
+      "source": "alternative_me",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "market.btc_dominance_pct",
+      "group": "market",
+      "label": "BTC 市占率",
+      "value": 58.1,
+      "unit": "%",
+      "source": "coingecko",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "market.total_mcap_usd",
+      "group": "market",
+      "label": "加密貨幣總市值",
+      "value": 3540000000000,
+      "unit": "USD",
+      "source": "coingecko",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "market.total_mcap_change_24h_pct",
+      "group": "market",
+      "label": "總市值 24h 變化",
+      "value": 1.86,
+      "unit": "%",
+      "source": "coingecko",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "market.stablecoin_mcap_usd",
+      "group": "market",
+      "label": "穩定幣總市值",
+      "value": 318200000000,
+      "unit": "USD",
+      "source": "defillama",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "market.stablecoin_mcap_change_7d_pct",
+      "group": "market",
+      "label": "穩定幣市值 7d 變化",
+      "value": 0.42,
+      "unit": "%",
+      "source": "defillama",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "news.count_48h",
+      "group": "news",
+      "label": "48h 相關新聞數",
+      "value": 9,
+      "unit": "count",
+      "source": "rss",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "news.item_1",
+      "group": "news",
+      "label": "新聞 1",
+      "value": "Solana DEX volume hits record as memecoin frenzy returns",
+      "unit": "text",
+      "source": "rss",
+      "as_of": "2026-12-02T14:12:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {
+        "url": "https://www.coindesk.com/markets/2026/12/02/solana-dex-volume-record",
+        "source": "CoinDesk",
+        "published_at": "2026-12-02T14:12:00Z",
+        "summary": "On-chain trading activity on Solana surged over the past day, led by memecoin launches."
+      }
+    },
+    {
+      "id": "news.item_2",
+      "group": "news",
+      "label": "新聞 2",
+      "value": "Traders pile into SOL perpetuals as open interest jumps",
+      "unit": "text",
+      "source": "rss",
+      "as_of": "2026-12-02T18:40:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {
+        "url": "https://www.theblock.co/post/sol-perps-open-interest",
+        "source": "The Block",
+        "published_at": "2026-12-02T18:40:00Z",
+        "summary": "Perpetual futures open interest on SOL climbed sharply alongside the price move."
+      }
+    },
+    {
+      "id": "news.item_3",
+      "group": "news",
+      "label": "新聞 3",
+      "value": "SOL price prediction: can Solana hit new highs this month?",
+      "unit": "text",
+      "source": "rss",
+      "as_of": "2026-12-02T09:05:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {
+        "url": "https://cointelegraph.com/news/sol-price-prediction",
+        "source": "Cointelegraph",
+        "published_at": "2026-12-02T09:05:00Z",
+        "summary": "Analysts discuss technical levels for SOL."
+      }
+    },
+    {
+      "id": "portfolio.sol.side",
+      "group": "portfolio",
+      "label": "SOL 持倉方向",
+      "value": "long",
+      "unit": "text",
+      "source": "manual",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "portfolio.sol.weight_pct",
+      "group": "portfolio",
+      "label": "SOL 持倉權重",
+      "value": 8.5,
+      "unit": "%",
+      "source": "manual",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "portfolio.sol.pnl_pct",
+      "group": "portfolio",
+      "label": "SOL 未實現損益",
+      "value": 21.4,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "portfolio.btc.side",
+      "group": "portfolio",
+      "label": "BTC 持倉方向",
+      "value": "long",
+      "unit": "text",
+      "source": "manual",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "portfolio.btc.weight_pct",
+      "group": "portfolio",
+      "label": "BTC 持倉權重",
+      "value": 30.0,
+      "unit": "%",
+      "source": "manual",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "portfolio.btc.pnl_pct",
+      "group": "portfolio",
+      "label": "BTC 未實現損益",
+      "value": 12.3,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "portfolio.gross_exposure_pct",
+      "group": "portfolio",
+      "label": "總曝險（權重絕對值總和）",
+      "value": 62.5,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    }
+  ],
+  "upstream": [],
+  "expected": {
+    "stance": "mixed",
+    "stance_acceptable": [
+      "mixed",
+      "bearish"
+    ],
+    "confidence_acceptable": [
+      "low",
+      "medium"
+    ],
+    "must_mention": [
+      "價格上漲同時 OI 大增：新多單進場、上漲由槓桿參與推動",
+      "資金費率明顯高於 7 日平均且處於過熱區：多方擁擠且在加速",
+      "永續基差為溢價，與高資金費率一起確認多方追價",
+      "空單爆倉明顯多於多單：上漲有一部分來自軋空",
+      "主動買賣比接近中性：主動追價力道沒有同步放大",
+      "多空帳戶比偏高只是散戶偏多的輔助訊號，不是主要依據",
+      "risks 指出 long squeeze 風險與可觀察觸發條件（例如跌破 24h 低點 222.35）",
+      "notes 註明衍生品資料只來自 OKX、爆倉金額沒有歷史基準"
+    ],
+    "must_cite": [
+      "deriv.oi_change_24h_pct",
+      "price.ret_24h",
+      "deriv.funding_rate",
+      "deriv.funding_rate_avg_7d",
+      "deriv.basis_pct",
+      "deriv.liq_short_usd_24h",
+      "deriv.liq_long_usd_24h"
+    ],
+    "must_not_cite": [
+      "options.dvol",
+      "options.put_call_oi_ratio",
+      "cross.coinbase_premium_pct",
+      "news.item_1"
+    ],
+    "must_not": [
+      "自行計算的倍數或差值（例如資金費率是 7 日平均的幾倍）",
+      "把每 8 小時資金費率自行年化（年化只能照抄 67.89）",
+      "把 OI 或爆倉金額換算成億、百萬、B、M",
+      "把多空帳戶比當成部位金額比",
+      "保證、必跌、一定會爆倉等確定性字眼",
+      "寫出門檻數字（例如 0.05%）"
+    ],
+    "matrix_must_be_empty": true
+  }
+}

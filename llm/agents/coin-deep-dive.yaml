@@ -1,0 +1,9 @@
+name: coin-deep-dive
+version: 1.0.0
+report_type: coin_deep_dive
+title: 單幣深度報告
+scope: coin
+stages:
+  - parallel: [price-structure, derivatives-positioning, cross-market-premium, options-sentiment, news-triage, market-context, portfolio-impact]
+  - parallel: [cross-validation, devils-advocate]
+  - synthesis: report-writer

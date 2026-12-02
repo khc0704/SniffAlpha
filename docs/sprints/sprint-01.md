@@ -6,6 +6,27 @@
 
 ---
 
+## 人力與檔案擁有權（22:35 UTC 起）
+
+| slot | 角色 | 交接檔 | 擁有（可寫） |
+|---|---|---|---|
+| backend-core | 後端 A | `docs/handoff/backend-core.md` | `apps/api/` 全部，**除了** backend-llm 擁有的檔案 |
+| backend-llm | 後端 B | `docs/handoff/backend-llm.md` | `apps/api/src/sniffalpha/llm/providers/{gemini,anthropic,openai_provider,registry}.py`、`apps/api/src/sniffalpha/llm/keys.py`、`apps/api/src/sniffalpha/routers/llm.py`、`apps/api/tests/test_llm_providers.py`、`apps/api/tests/test_llm_keys.py`、`docs/backend/llm-providers.md` |
+| frontend-core | 前端 A | `docs/handoff/frontend-core.md` | `apps/web/` 全部，**除了** frontend-admin 擁有的檔案 |
+| frontend-admin | 前端 B | `docs/handoff/frontend-admin.md` | `apps/web/src/app/(app)/{portfolio,settings,admin}/**`、`apps/web/src/components/{portfolio,settings,admin}/**`、`docs/frontend/admin-pages.md` |
+| crypto-researcher | 研究員 | `docs/handoff/crypto-researcher.md` | `llm/`、`docs/RESEARCH_NOTES.md` |
+
+**後端 A／B 介面**
+- B 提供 `sniffalpha.llm.providers.registry.build_provider(name: str, *, api_key: str | None, model: str | None) -> Provider`（name 為 mock 時回傳 A 的 `MockProvider`）。
+- B 提供 `sniffalpha.llm.keys.resolve_provider(db: Session, user: User) -> Provider`：依 `SNIFFALPHA_LLM_PROVIDER` 決定供應商，key 依「使用者 → 公司 → 環境變數」解析；非 mock 卻找不到 key 時丟 `ProviderError`（訊息可顯示給使用者）。
+- A 的報告流程只呼叫 `resolve_provider`；A 在 `main.py` 註冊 B 的 `routers/llm.py`（B 寫好後在交接檔通知）。
+- `models.py`、`security.py`（Fernet）、`config.py` 由 A 擁有，B 只讀；需要改動寫進交接檔的「給其他成員的請求」。
+
+**前端 A／B 介面**
+- `src/lib/*`、`src/components/ui/*`、`src/components/shell/*` 由 A 擁有，B 只讀並直接使用（`usePositions`、`useLlmCredentials`、`useUsers` 等 hook 已存在）。B 需要新 hook 或新元件，先寫在自己的 `components/<area>/` 裡；真正該共用的再請 A 搬。
+
+---
+
 ## 後端（backend-engineer）：`apps/api`
 
 依優先序執行，M1–M4（含 mock 模型）為必要項目。

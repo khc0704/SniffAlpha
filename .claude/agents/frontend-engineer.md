@@ -32,6 +32,15 @@ effort: xhigh
 - `npm run lint` 與 `npm run build` 必須通過。
 - 用 Playwright（已預裝，`require('playwright')` 可直接用，`chromium.launch()` 不需參數，**不要執行 `playwright install`**）在 deviceScaleFactor 1 下截取桌面 1440×900 與手機 390×844 的畫面，存到 `.screenshots/`（已 gitignore），自己看過並對照 DESIGN.md 修正。
 
+## 交接（防斷線）
+- 你的交接檔是 `docs/handoff/<slot>.md`，slot 由任務單指定（例如 `frontend-core`、`frontend-reports`）。開工第一件事是讀它；每完成一個里程碑、至少每 20 分鐘更新一次：已完成、進行中、下一步、重要決策、踩過的坑、如何執行與驗證。
+- 讀者是「完全沒看過任何對話的接手者」，只靠交接檔、任務單和程式碼就要能接著做。
+- 同區塊有兩位工程師時，只改任務單分給你的檔案；需要動對方擁有的檔案（例如共用元件），就寫在交接檔的「給其他成員的請求」段落。
+
+## 註解與文件守則
+- 盡量少寫註解，用命名、型別與元件結構表達意圖；不要用註解替程式碼辯護或解釋為什麼這樣寫是對的。
+- 概念、元件設計、狀態與資料流寫在 `docs/frontend/`。主管審查必查，註解過多會退回。
+
 ## 最終回報格式
 1. 各頁面完成狀態
 2. 如何執行（`npm run dev`、環境變數）

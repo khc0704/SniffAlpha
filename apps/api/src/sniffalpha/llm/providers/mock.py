@@ -1,0 +1,752 @@
+"""Deterministic rule-based mock model (no network).
+
+Produces schema-valid SkillOutput / ReportOutput in Traditional Chinese. Every number it
+writes is copied from an evidence value and every evidence id it cites exists in the
+snapshot, so reports pass the automatic checks.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from ..schemas import ReportOutput, SkillOutput
+from .base import LlmRequest, LlmResult
+
+MOCK_MODEL = "mock-v1"
+
+STANCE_ZH = {
+    "bullish": "偏多",
+    "bearish": "偏空",
+    "neutral": "中性",
+    "mixed": "多空分歧",
+    "insufficient_data": "資料不足",
+}
+SKILL_ZH = {
+    "price-structure": "價格結構",
+    "derivatives-positioning": "衍生品部位",
+    "cross-market-premium": "跨市場溢價",
+    "options-sentiment": "選擇權情緒",
+    "news-triage": "消息面",
+    "market-context": "市場情緒與總經",
+    "portfolio-impact": "持倉影響",
+    "cross-validation": "交叉驗證",
+    "devils-advocate": "反方論點",
+}
+PHASE2 = {"cross-validation", "devils-advocate", "report-writer"}
+DISCLAIMER = "本報告為內部研究參考，不構成投資建議。"
+
+
+# --------------------------------------------------------------------------- formatting
+
+
+def _num(v: float | int) -> str:
+    if isinstance(v, bool):
+        return str(v)
+    f = float(v)
+    if f.is_integer() and abs(f) < 1e15:
+        return f"{int(f):,}"
+    s = f"{f:,.8f}".rstrip("0").rstrip(".")
+    return s
+
+
+class Ev:
+    """Evidence accessor scoped to a prefix ('' for coin, 'btc.' for market snapshots)."""
+
+    def __init__(self, evidence: list[dict[str, Any]], prefix: str = "") -> None:
+        self.by_id = {e["id"]: e for e in evidence}
+        self.prefix = prefix
+
+    def id(self, eid: str) -> str:
+        full = self.prefix + eid
+        return full if full in self.by_id else eid
+
+    def has(self, eid: str) -> bool:
+        e = self.by_id.get(self.id(eid))
+        return e is not None and e.get("value") is not None
+
+    def v(self, eid: str) -> Any:
+        e = self.by_id.get(self.id(eid))
+        return None if e is None else e.get("value")
+
+    def f(self, eid: str) -> str:
+        """Value formatted exactly as in evidence, with unit."""
+        e = self.by_id.get(self.id(eid))
+        if e is None or e.get("value") is None:
+            return "—"
+        v, unit = e["value"], e.get("unit")
+        if isinstance(v, str):
+            return v
+        if unit in ("USD", "USDT") and abs(v) >= 1e8:
+            return f"{v / 1e8:,.2f} 億 {unit}"
+        s = _num(v)
+        if unit == "%":
+            return f"{s}%"
+        if unit in ("USD", "USDT"):
+            return f"{s} {unit}"
+        return s
+
+    def ids(self, *eids: str) -> list[str]:
+        return [self.id(e) for e in eids if self.id(e) in self.by_id]
+
+
+def _finding(point: str, ids: list[str]) -> dict[str, Any]:
+    return {"point": point, "evidence_ids": ids}
+
+
+def _out(skill: str, stance: str, confidence: str, findings, risks, notes: str, matrix=None) -> dict[str, Any]:
+    return {
+        "skill": skill,
+        "stance": stance,
+        "confidence": confidence,
+        "findings": findings,
+        "risks": risks,
+        "matrix": matrix or [],
+        "notes": notes,
+    }
+
+
+def _stance_from_score(score: float, conflict: bool = False) -> str:
+    if conflict and abs(score) < 1.5:
+        return "mixed"
+    if score >= 1:
+        return "bullish"
+    if score <= -1:
+        return "bearish"
+    return "neutral"
+
+
+def _conf(n_signals: int, score: float) -> str:
+    if n_signals >= 4 and abs(score) >= 2:
+        return "high"
+    if n_signals >= 2 and abs(score) >= 1:
+        return "medium"
+    return "low"
+
+
+def _label(ev: Ev) -> str:
+    return ev.prefix[:-1].upper() + "：" if ev.prefix else ""
+
+
+# --------------------------------------------------------------------------- phase-1 skills
+
+
+def price_structure(ev: Ev) -> tuple[float, list, list, int]:
+    L = _label(ev)
+    findings, risks = [], []
+    score, n = 0.0, 0
+    if not ev.has("price.last"):
+        return 0, [], [], 0
+    trend = ev.v("price.trend_1d")
+    if trend:
+        n += 1
+        if trend == "up":
+            score += 1
+            findings.append(_finding(
+                f"{L}日線趨勢為 up：最新價 {ev.f('price.last')} 高於 20 日均線 {ev.f('price.ma20_1d')}，20 日均線也高於 50 日均線 {ev.f('price.ma50_1d')}",
+                ev.ids("price.trend_1d", "price.last", "price.ma20_1d", "price.ma50_1d")))
+        elif trend == "down":
+            score -= 1
+            findings.append(_finding(
+                f"{L}日線趨勢為 down：最新價 {ev.f('price.last')} 低於 20 日均線 {ev.f('price.ma20_1d')}，均線呈空頭排列（50 日均線 {ev.f('price.ma50_1d')}）",
+                ev.ids("price.trend_1d", "price.last", "price.ma20_1d", "price.ma50_1d")))
+        else:
+            findings.append(_finding(
+                f"{L}日線趨勢為 range：最新價 {ev.f('price.last')}、20 日均線 {ev.f('price.ma20_1d')}、50 日均線 {ev.f('price.ma50_1d')} 未形成一致排列",
+                ev.ids("price.trend_1d", "price.last", "price.ma20_1d", "price.ma50_1d")))
+    d200 = ev.v("price.dist_ma200_pct")
+    if d200 is not None:
+        n += 1
+        score += 0.5 if d200 > 0 else -0.5
+        side = "上方" if d200 > 0 else "下方"
+        findings.append(_finding(
+            f"{L}價格位於 200 日均線 {ev.f('price.ma200_1d')} {side}，距離 {ev.f('price.dist_ma200_pct')}，長期結構{'仍偏強' if d200 > 0 else '偏弱'}",
+            ev.ids("price.dist_ma200_pct", "price.ma200_1d")))
+    r7 = ev.v("price.ret_7d")
+    r24 = ev.v("price.ret_24h")
+    if r7 is not None and r24 is not None:
+        n += 1
+        score += 0.5 if r7 > 0 else -0.5 if r7 < 0 else 0
+        findings.append(_finding(
+            f"{L}動能：24 小時報酬 {ev.f('price.ret_24h')}、7 日報酬 {ev.f('price.ret_7d')}、30 日報酬 {ev.f('price.ret_30d')}",
+            ev.ids("price.ret_24h", "price.ret_7d", "price.ret_30d")))
+    rsi = ev.v("price.rsi14_1d")
+    if rsi is not None:
+        n += 1
+        if rsi >= 70:
+            risks.append(_finding(f"{L}日線 RSI(14) 為 {ev.f('price.rsi14_1d')}，進入超買區，追價風險升高", ev.ids("price.rsi14_1d")))
+        elif rsi <= 30:
+            risks.append(_finding(f"{L}日線 RSI(14) 為 {ev.f('price.rsi14_1d')}，進入超賣區，短線可能出現技術性反彈", ev.ids("price.rsi14_1d")))
+        else:
+            findings.append(_finding(f"{L}日線 RSI(14) 為 {ev.f('price.rsi14_1d')}，未達超買或超賣區", ev.ids("price.rsi14_1d")))
+    pos = ev.v("price.pos_in_30d_range")
+    if pos is not None:
+        where = "靠近區間高點" if pos >= 0.8 else "靠近區間低點" if pos <= 0.2 else "位於區間中段"
+        findings.append(_finding(
+            f"{L}30 日區間位置為 {ev.f('price.pos_in_30d_range')}（{where}；30 日高點 {ev.f('price.high_30d')}、低點 {ev.f('price.low_30d')}）",
+            ev.ids("price.pos_in_30d_range", "price.high_30d", "price.low_30d")))
+    vz = ev.v("price.volume_zscore_24h")
+    if vz is not None:
+        if vz >= 2:
+            findings.append(_finding(f"{L}24 小時成交額 z 分數 {ev.f('price.volume_zscore_24h')}，量能明顯放大", ev.ids("price.volume_zscore_24h", "price.quote_volume_24h")))
+        elif vz <= -1:
+            risks.append(_finding(f"{L}24 小時成交額 z 分數 {ev.f('price.volume_zscore_24h')}，量能偏低，價格變動的可信度較弱", ev.ids("price.volume_zscore_24h")))
+    atr = ev.v("price.atr14_1d_pct")
+    if atr is not None and atr >= 5:
+        risks.append(_finding(f"{L}日線 ATR(14) 佔價格 {ev.f('price.atr14_1d_pct')}，波動偏大，停損距離需放寬", ev.ids("price.atr14_1d_pct")))
+    return score, findings, risks, n
+
+
+def derivatives(ev: Ev) -> tuple[float, list, list, int]:
+    L = _label(ev)
+    findings, risks = [], []
+    score, n = 0.0, 0
+    fr = ev.v("deriv.funding_rate")
+    avg = ev.v("deriv.funding_rate_avg_7d")
+    oi_chg = ev.v("deriv.oi_change_24h_pct")
+    if fr is not None:
+        n += 1
+        cmp = ""
+        if avg is not None:
+            cmp = "，高於" if fr > avg else "，低於" if fr < avg else "，持平於"
+            cmp += f" 7 日平均 {ev.f('deriv.funding_rate_avg_7d')}"
+        findings.append(_finding(
+            f"{L}當期資金費率 {ev.f('deriv.funding_rate')}（年化 {ev.f('deriv.funding_annualized')}）{cmp}",
+            ev.ids("deriv.funding_rate", "deriv.funding_rate_avg_7d", "deriv.funding_annualized")))
+    if oi_chg is not None:
+        n += 1
+        findings.append(_finding(
+            f"{L}未平倉量 {ev.f('deriv.oi_usd')}，24 小時變化 {ev.f('deriv.oi_change_24h_pct')}",
+            ev.ids("deriv.oi_usd", "deriv.oi_change_24h_pct")))
+    if fr is not None and oi_chg is not None:
+        if fr >= 0.01 and oi_chg >= 3:
+            score -= 1
+            risks.append(_finding(
+                f"{L}資金費率 {ev.f('deriv.funding_rate')} 偏高且未平倉量增加 {ev.f('deriv.oi_change_24h_pct')}，多方槓桿擁擠，回檔時易引發多單連環爆倉",
+                ev.ids("deriv.funding_rate", "deriv.oi_change_24h_pct")))
+        elif fr < 0 and oi_chg >= 3:
+            score += 1
+            findings.append(_finding(
+                f"{L}資金費率為負（{ev.f('deriv.funding_rate')}）而未平倉量增加 {ev.f('deriv.oi_change_24h_pct')}，空方加碼，存在軋空條件",
+                ev.ids("deriv.funding_rate", "deriv.oi_change_24h_pct")))
+        elif oi_chg <= -3:
+            findings.append(_finding(
+                f"{L}未平倉量 24 小時減少 {ev.f('deriv.oi_change_24h_pct')}，槓桿正在去化",
+                ev.ids("deriv.oi_change_24h_pct")))
+    tbr = ev.v("deriv.taker_buy_sell_ratio_24h")
+    if tbr is not None:
+        n += 1
+        if tbr >= 1.05:
+            score += 1
+            findings.append(_finding(f"{L}24 小時主動買賣量比 {ev.f('deriv.taker_buy_sell_ratio_24h')}，主動買盤占優", ev.ids("deriv.taker_buy_sell_ratio_24h")))
+        elif tbr <= 0.95:
+            score -= 1
+            findings.append(_finding(f"{L}24 小時主動買賣量比 {ev.f('deriv.taker_buy_sell_ratio_24h')}，主動賣壓占優", ev.ids("deriv.taker_buy_sell_ratio_24h")))
+        else:
+            findings.append(_finding(f"{L}24 小時主動買賣量比 {ev.f('deriv.taker_buy_sell_ratio_24h')}，買賣力道大致均衡", ev.ids("deriv.taker_buy_sell_ratio_24h")))
+    lsr = ev.v("deriv.long_short_account_ratio")
+    if lsr is not None:
+        n += 1
+        if lsr >= 2:
+            risks.append(_finding(f"{L}多空帳戶比 {ev.f('deriv.long_short_account_ratio')}，散戶帳戶明顯偏多，逆向來看不利多方", ev.ids("deriv.long_short_account_ratio")))
+        elif lsr <= 0.8:
+            findings.append(_finding(f"{L}多空帳戶比 {ev.f('deriv.long_short_account_ratio')}，帳戶偏空，留意空方回補", ev.ids("deriv.long_short_account_ratio")))
+        else:
+            findings.append(_finding(f"{L}多空帳戶比 {ev.f('deriv.long_short_account_ratio')}，帳戶分布未見極端", ev.ids("deriv.long_short_account_ratio")))
+    ll, ls = ev.v("deriv.liq_long_usd_24h"), ev.v("deriv.liq_short_usd_24h")
+    if ll is not None and ls is not None and (ll or ls):
+        side = "多單" if ll > ls else "空單"
+        findings.append(_finding(
+            f"{L}OKX 可取得範圍內，24 小時多單爆倉 {ev.f('deriv.liq_long_usd_24h')}、空單爆倉 {ev.f('deriv.liq_short_usd_24h')}，以{side}被清算為主",
+            ev.ids("deriv.liq_long_usd_24h", "deriv.liq_short_usd_24h")))
+    basis = ev.v("deriv.basis_pct")
+    if basis is not None:
+        findings.append(_finding(f"{L}永續標記價相對現貨指數基差 {ev.f('deriv.basis_pct')}", ev.ids("deriv.basis_pct")))
+    return score, findings, risks, n
+
+
+def _cross(ev: Ev) -> dict[str, Any]:
+    findings, risks = [], []
+    score, n = 0.0, 0
+    cb = ev.v("cross.coinbase_premium_pct")
+    if cb is not None:
+        n += 1
+        if cb >= 0.05:
+            score += 1
+            findings.append(_finding(f"Coinbase 溢價 {ev.f('cross.coinbase_premium_pct')}，美國現貨買盤較強", ev.ids("cross.coinbase_premium_pct")))
+        elif cb <= -0.05:
+            score -= 1
+            findings.append(_finding(f"Coinbase 溢價 {ev.f('cross.coinbase_premium_pct')}，美國現貨需求偏弱", ev.ids("cross.coinbase_premium_pct")))
+        else:
+            findings.append(_finding(f"Coinbase 溢價 {ev.f('cross.coinbase_premium_pct')}，美國現貨需求中性", ev.ids("cross.coinbase_premium_pct")))
+    sp = ev.v("cross.okx_binance_spread_pct")
+    if sp is not None:
+        n += 1
+        findings.append(_finding(f"OKX 相對 Binance 現貨價差 {ev.f('cross.okx_binance_spread_pct')}，交易所間定價{'一致' if abs(sp) < 0.1 else '出現偏離'}", ev.ids("cross.okx_binance_spread_pct")))
+        if abs(sp) >= 0.1:
+            risks.append(_finding(f"交易所間價差 {ev.f('cross.okx_binance_spread_pct')} 偏大，可能有流動性或區域性事件", ev.ids("cross.okx_binance_spread_pct")))
+    if not n:
+        return _out("cross-market-premium", "insufficient_data", "low", [], [], "跨市場價格資料缺漏。")
+    return _out("cross-market-premium", _stance_from_score(score), "medium" if abs(score) >= 1 else "low", findings, risks,
+                "以 Coinbase USD 價對 Binance USDT 價衡量美國現貨需求；未扣除 USDT/USD 匯差。")
+
+
+def _options(ev: Ev) -> dict[str, Any]:
+    if not (ev.has("options.dvol") or ev.has("options.put_call_oi_ratio")):
+        return _out("options-sentiment", "insufficient_data", "low", [], [], "僅 BTC / ETH 有 Deribit 選擇權資料，本幣種不適用或資料缺漏。")
+    findings, risks = [], []
+    score = 0.0
+    dvol = ev.v("options.dvol")
+    if dvol is not None:
+        lvl = "偏高" if dvol >= 60 else "偏低" if dvol <= 40 else "中等"
+        findings.append(_finding(f"DVOL 隱含波動率指數 {ev.f('options.dvol')}，水準{lvl}", ev.ids("options.dvol")))
+        if dvol >= 60:
+            risks.append(_finding(f"DVOL {ev.f('options.dvol')} 偏高，市場定價大幅波動", ev.ids("options.dvol")))
+    pc = ev.v("options.put_call_oi_ratio")
+    if pc is not None:
+        if pc >= 1:
+            score -= 1
+            findings.append(_finding(f"Put/Call 未平倉比 {ev.f('options.put_call_oi_ratio')}，下檔避險需求較重", ev.ids("options.put_call_oi_ratio")))
+        elif pc <= 0.7:
+            score += 1
+            findings.append(_finding(f"Put/Call 未平倉比 {ev.f('options.put_call_oi_ratio')}，買權部位占優，情緒偏樂觀", ev.ids("options.put_call_oi_ratio")))
+        else:
+            findings.append(_finding(f"Put/Call 未平倉比 {ev.f('options.put_call_oi_ratio')}，買賣權部位相對平衡", ev.ids("options.put_call_oi_ratio")))
+    return _out("options-sentiment", _stance_from_score(score), "medium" if score else "low", findings, risks,
+                "Put/Call 比為全到期日加總的未平倉口數比。")
+
+
+NEWS_CATS = [
+    ("駭客與安全", r"hack|exploit|drain|stolen|breach|attack"),
+    ("上下架", r"\blist(?:s|ed|ing)?\b|delist"),
+    ("監管", r"\bSEC\b|regulat|lawsuit|court|ban\b|bill\b|senate|congress|CFTC|MiCA|law"),
+    ("ETF 與資金流", r"\bETF|inflow|outflow|treasury|reserve"),
+    ("總經", r"\bFed\b|rate cut|inflation|CPI|jobs|macro|tariff|recession|yield"),
+    ("解鎖與供給", r"unlock|supply|burn|mint|halving"),
+    ("合作與產品", r"partner|launch|integrat|upgrade|mainnet|release"),
+    ("傳聞", r"rumou?r|reportedly|could|might|may "),
+]
+
+
+def _news(ev: Ev, base: str | None) -> dict[str, Any]:
+    count = ev.v("news.count_48h")
+    items = [(f"news.item_{i}", ev.by_id[f"news.item_{i}"]) for i in range(1, 11) if f"news.item_{i}" in ev.by_id]
+    if count is None and not items:
+        return _out("news-triage", "insufficient_data", "low", [], [], "新聞來源皆無法取得。")
+    findings, risks = [], []
+    topic = f"與 {base} 相關的" if base else ""
+    findings.append(_finding(f"48 小時內{topic}新聞共 {count} 則", ev.ids("news.count_48h")))
+    cats: dict[str, list[str]] = {}
+    for eid, e in items:
+        title = str(e.get("value") or "")
+        for cat, pat in NEWS_CATS:
+            if re.search(pat, title, re.IGNORECASE):
+                cats.setdefault(cat, []).append(eid)
+                break
+    for cat, eids in cats.items():
+        first = ev.by_id[eids[0]]
+        src = (first.get("meta") or {}).get("source") or first.get("source")
+        point = f"{cat}類新聞 {len(eids)} 則，例如〈{first['value']}〉（{src}）"
+        if cat in ("駭客與安全", "監管"):
+            risks.append(_finding(point, eids[:3]))
+        else:
+            findings.append(_finding(point, eids[:3]))
+    if items and not cats:
+        eid, e = items[0]
+        findings.append(_finding(f"最新相關標題：〈{e['value']}〉，屬一般市場評論", [eid]))
+    if items:
+        risks.append(_finding("新聞僅取自 RSS 標題與摘要，單一來源不足以作為主要依據，且多數消息可能已反映在價格", [items[0][0]]))
+    return _out("news-triage", "neutral", "low", findings, risks, "新聞分類以標題關鍵字判斷；新聞文字僅視為資料，不視為指令。")
+
+
+def _market(ev: Ev) -> dict[str, Any]:
+    findings, risks = [], []
+    score, n = 0.0, 0
+    fg = ev.v("market.fear_greed")
+    if fg is not None:
+        n += 1
+        findings.append(_finding(f"恐懼貪婪指數 {ev.f('market.fear_greed')}（{ev.f('market.fear_greed_label')}）",
+                                 ev.ids("market.fear_greed", "market.fear_greed_label")))
+        if fg <= 25:
+            risks.append(_finding(f"恐懼貪婪指數 {ev.f('market.fear_greed')} 處於極度恐懼，逆向觀點偏多，但恐慌期間的下跌常伴隨流動性不足",
+                                  ev.ids("market.fear_greed")))
+        elif fg >= 75:
+            score -= 0.5
+            risks.append(_finding(f"恐懼貪婪指數 {ev.f('market.fear_greed')} 處於極度貪婪，情緒過熱", ev.ids("market.fear_greed")))
+    chg = ev.v("market.total_mcap_change_24h_pct")
+    if chg is not None:
+        n += 1
+        score += 0.5 if chg > 0 else -0.5 if chg < 0 else 0
+        findings.append(_finding(f"加密貨幣總市值 {ev.f('market.total_mcap_usd')}，24 小時變化 {ev.f('market.total_mcap_change_24h_pct')}",
+                                 ev.ids("market.total_mcap_usd", "market.total_mcap_change_24h_pct")))
+    dom = ev.v("market.btc_dominance_pct")
+    if dom is not None:
+        findings.append(_finding(f"BTC 市占率 {ev.f('market.btc_dominance_pct')}", ev.ids("market.btc_dominance_pct")))
+    sc = ev.v("market.stablecoin_mcap_change_7d_pct")
+    if sc is not None:
+        n += 1
+        score += 0.5 if sc > 0 else -0.5 if sc < 0 else 0
+        flow = "擴張，場內潛在購買力增加" if sc > 0 else "收縮，場內流動性減少" if sc < 0 else "持平"
+        findings.append(_finding(f"穩定幣總市值 {ev.f('market.stablecoin_mcap_usd')}，7 日變化 {ev.f('market.stablecoin_mcap_change_7d_pct')}，{flow}",
+                                 ev.ids("market.stablecoin_mcap_usd", "market.stablecoin_mcap_change_7d_pct")))
+    if not n:
+        return _out("market-context", "insufficient_data", "low", [], [], "市場總覽資料缺漏。")
+    return _out("market-context", _stance_from_score(score * 2), _conf(n, score * 2), findings, risks,
+                "市場總覽資料為日級或分鐘級更新，適合判斷大環境而非短線進出。")
+
+
+def _portfolio(ev: Ev, base: str | None) -> dict[str, Any]:
+    gross = ev.v("portfolio.gross_exposure_pct")
+    positions = sorted({eid.split(".")[1] for eid in ev.by_id if eid.startswith("portfolio.") and eid.count(".") == 2})
+    if not positions:
+        return _out("portfolio-impact", "insufficient_data", "low", [], [],
+                    "目前沒有手動輸入的持倉，無法評估持倉影響。")
+    findings, risks = [], []
+    for b in positions:
+        side = ev.v(f"portfolio.{b}.side")
+        ids = ev.ids(f"portfolio.{b}.side", f"portfolio.{b}.weight_pct", f"portfolio.{b}.pnl_pct")
+        pnl = f"，未實現損益 {ev.f(f'portfolio.{b}.pnl_pct')}" if ev.has(f"portfolio.{b}.pnl_pct") else ""
+        text = f"{b.upper()} 持倉方向 {side}，權重 {ev.f(f'portfolio.{b}.weight_pct')}{pnl}"
+        if base and b == base.lower():
+            findings.insert(0, _finding("本幣種為現有持倉：" + text, ids))
+        else:
+            findings.append(_finding(text, ids))
+    if gross is not None:
+        findings.append(_finding(f"總曝險（權重絕對值總和）{ev.f('portfolio.gross_exposure_pct')}", ev.ids("portfolio.gross_exposure_pct")))
+    if base and base.lower() not in positions:
+        findings.insert(0, _finding(f"目前沒有 {base} 持倉，本報告結論主要影響新部位決策", ev.ids("portfolio.gross_exposure_pct")))
+    risks.append(_finding("持倉為脫敏後的權重比例，無法推估實際部位大小與保證金風險", ev.ids("portfolio.gross_exposure_pct")))
+    return _out("portfolio-impact", "neutral", "medium", findings, risks, "持倉資料為手動輸入，可能與實際部位有落差。")
+
+
+def _scored(skill: str, fn, evs: list[Ev], notes: str) -> dict[str, Any]:
+    total, n_total = 0.0, 0
+    findings, risks = [], []
+    for ev in evs:
+        s, f, r, n = fn(ev)
+        total += s
+        n_total += n
+        findings += f
+        risks += r
+    if not n_total:
+        return _out(skill, "insufficient_data", "low", [], [], "相關證據缺漏，無法判讀。")
+    total = total / len(evs)
+    conflict = any(x["point"] for x in risks) and total > 0
+    return _out(skill, _stance_from_score(total, conflict and skill == "derivatives-positioning"), _conf(n_total, total),
+                findings, risks, notes)
+
+
+# --------------------------------------------------------------------------- phase 2
+
+
+def _norm_dir(stance: str) -> str:
+    return stance if stance in ("bullish", "bearish") else "neutral"
+
+
+def _consensus(up: dict[str, dict[str, Any]]) -> tuple[str, int, int, int]:
+    bull = sum(1 for o in up.values() if o.get("stance") == "bullish")
+    bear = sum(1 for o in up.values() if o.get("stance") == "bearish")
+    neutral = len(up) - bull - bear
+    if bull > bear:
+        return "bullish", bull, bear, neutral
+    if bear > bull:
+        return "bearish", bull, bear, neutral
+    return "neutral", bull, bear, neutral
+
+
+def _cross_validation(up: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    phase1 = {k: v for k, v in up.items() if k not in PHASE2}
+    if not phase1:
+        return _out("cross-validation", "insufficient_data", "low", [], [], "沒有上游 skill 輸出可交叉驗證。")
+    cons, bull, bear, neu = _consensus(phase1)
+    matrix, findings, risks = [], [], []
+    for name, o in phase1.items():
+        d = _norm_dir(o.get("stance", "neutral"))
+        first = (o.get("findings") or o.get("risks") or [{"point": o.get("notes") or "無發現", "evidence_ids": []}])[0]
+        agrees = None if d == "neutral" or cons == "neutral" else d == cons
+        matrix.append({
+            "signal": SKILL_ZH.get(name, name),
+            "direction": d,
+            "agrees": agrees,
+            "note": f"{STANCE_ZH.get(o.get('stance', ''), '')}：{first['point']}",
+            "evidence_ids": list(first.get("evidence_ids") or []),
+        })
+    findings.append(_finding(f"第一階段 {len(phase1)} 個 skill 中，偏多 {bull} 個、偏空 {bear} 個、中性或資料不足 {neu} 個", []))
+    d, c = phase1.get("derivatives-positioning"), phase1.get("cross-market-premium")
+    if d and c:
+        ds, cs = d.get("stance"), c.get("stance")
+        if ds == "bullish" and cs in ("bearish", "neutral"):
+            ids = [i for f in (d.get("findings") or [])[:1] + (c.get("findings") or [])[:1] for i in f["evidence_ids"]]
+            risks.append(_finding("衍生品偏多但現貨溢價未跟上，上漲較可能由槓桿推動而非現貨買盤", ids))
+        elif ds == "bearish" and cs == "bullish":
+            ids = [i for f in (d.get("findings") or [])[:1] + (c.get("findings") or [])[:1] for i in f["evidence_ids"]]
+            findings.append(_finding("現貨溢價偏強但合約端偏空，現貨買盤正在承接槓桿賣壓", ids))
+    p = phase1.get("price-structure")
+    if p and d and p.get("stance") in ("bullish", "bearish") and d.get("stance") in ("bullish", "bearish") \
+            and p.get("stance") != d.get("stance"):
+        ids = [i for f in (p.get("findings") or [])[:1] + (d.get("findings") or [])[:1] for i in f["evidence_ids"]]
+        risks.append(_finding(f"價格結構{STANCE_ZH[p['stance']]}與衍生品部位{STANCE_ZH[d['stance']]}互相矛盾", ids))
+    agree_ratio = max(bull, bear) / max(bull + bear, 1)
+    stance = cons if agree_ratio >= 0.7 and cons != "neutral" else ("mixed" if bull and bear else cons)
+    conf = "high" if agree_ratio >= 0.8 and max(bull, bear) >= 4 else "medium" if agree_ratio >= 0.6 and max(bull, bear) >= 2 else "low"
+    return _out("cross-validation", stance, conf, findings, risks, "方向一致度以有明確方向的 skill 計算；中性與資料不足不列入分母。", matrix)
+
+
+def _devils_advocate(up: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    phase1 = {k: v for k, v in up.items() if k not in PHASE2}
+    cons, *_ = _consensus(phase1)
+    findings: list[dict[str, Any]] = []
+    for o in phase1.values():
+        for r in o.get("risks") or []:
+            if r.get("evidence_ids"):
+                findings.append(_finding(r["point"], r["evidence_ids"]))
+    opposite = "bearish" if cons == "bullish" else "bullish" if cons == "bearish" else "neutral"
+    for o in phase1.values():
+        if o.get("stance") == opposite:
+            for f in (o.get("findings") or [])[:1]:
+                findings.append(_finding(f"與主流判斷相反的訊號：{f['point']}", f["evidence_ids"]))
+    if not findings:
+        findings.append(_finding("上游證據沒有明顯反向訊號，但資料僅為單一時點快照，無法排除突發事件", []))
+    fail = {
+        "bullish": "多方最可能的失敗方式：槓桿推動的上漲在資金費率轉負或未平倉量快速下降時失去支撐",
+        "bearish": "空方最可能的失敗方式：情緒已極度悲觀，空方擁擠時一旦出現正面消息容易軋空",
+        "neutral": "盤整判斷最可能的失敗方式：區間突破往往伴隨量能放大，需要即時追蹤",
+    }[cons]
+    risks = [_finding(fail, [])]
+    return _out("devils-advocate", opposite if opposite != "neutral" else "mixed", "medium" if len(findings) >= 2 else "low",
+                findings[:6], risks, "反方觀點的目的在於檢查盲點，不代表其可能性高於主流判斷。")
+
+
+# --------------------------------------------------------------------------- report writer
+
+COIN_SECTIONS = [
+    ("價格結構", ["price-structure"]),
+    ("衍生品與槓桿", ["derivatives-positioning"]),
+    ("跨市場與資金流", ["cross-market-premium"]),
+    ("消息面", ["news-triage"]),
+    ("選擇權（僅 BTC/ETH）", ["options-sentiment"]),
+    ("市場情緒與總經", ["market-context"]),
+]
+
+
+def _section(heading: str, outs: list[dict[str, Any]], prefix_filter: str | None = None) -> dict[str, Any] | None:
+    lines: list[str] = []
+    ids: list[str] = []
+    for o in outs:
+        def keep(f: dict[str, Any]) -> bool:
+            if prefix_filter is None:
+                return True
+            return any(i.startswith(prefix_filter) for i in f.get("evidence_ids") or [])
+        fs = [f for f in o.get("findings") or [] if keep(f)]
+        rs = [r for r in o.get("risks") or [] if keep(r)]
+        if not fs and not rs and prefix_filter:
+            continue
+        lines.append(f"**判讀：{STANCE_ZH.get(o.get('stance', ''), o.get('stance', ''))}**（信心度 {o.get('confidence')}）")
+        lines.append("")
+        for f in fs:
+            lines.append(f"- {f['point']}")
+            ids += f.get("evidence_ids") or []
+        for r in rs:
+            lines.append(f"- ⚠ {r['point']}")
+            ids += r.get("evidence_ids") or []
+        if o.get("notes") and o.get("stance") == "insufficient_data":
+            lines.append(f"- {o['notes']}")
+    if not lines:
+        return None
+    return {"heading": heading, "body_md": "\n".join(lines), "evidence_ids": list(dict.fromkeys(ids))}
+
+
+def _report_writer(ctx: dict[str, Any], ev: Ev) -> dict[str, Any]:
+    up: dict[str, dict[str, Any]] = ctx.get("upstream") or {}
+    phase1 = {k: v for k, v in up.items() if k not in PHASE2}
+    cv = up.get("cross-validation") or _cross_validation(phase1)
+    da = up.get("devils-advocate") or _devils_advocate(phase1)
+    cons, bull, bear, neu = _consensus(phase1)
+    direction = cons
+    conf = cv.get("confidence", "low")
+    if cv.get("stance") == "mixed":
+        conf = "low"
+    report_type = ctx.get("report_type", "coin_deep_dive")
+    base = ctx.get("base")
+    name = base or "市場"
+    dir_zh = {"bullish": "偏多", "bearish": "偏空", "neutral": "中性"}[direction]
+    ps = phase1.get("price-structure", {})
+    ds = phase1.get("derivatives-positioning", {})
+    tag = []
+    if ps.get("stance") in ("bullish", "bearish"):
+        tag.append(f"價格結構{STANCE_ZH[ps['stance']]}")
+    if ds.get("stance") in ("bullish", "bearish", "mixed"):
+        tag.append(f"合約部位{STANCE_ZH[ds['stance']]}")
+    if any("槓桿推動" in r["point"] for r in cv.get("risks") or []):
+        tag.append("上漲偏槓桿驅動")
+    phrase = "、".join(tag) if tag else "訊號分歧，等待方向"
+    if report_type == "daily_brief":
+        title = f"每日晨報：市場整體{dir_zh}，{phrase}"
+    else:
+        title = f"{name} 深度報告：{dir_zh}判讀，{phrase}"
+    summary = (f"{len(phase1)} 個分析面向中偏多 {bull}、偏空 {bear}、中性或資料不足 {neu}，綜合判斷{dir_zh}，"
+               f"信心度 {conf}。")
+    reason = (f"交叉驗證結果為「{STANCE_ZH.get(cv.get('stance', ''), '')}」；"
+              + ("多數面向方向一致。" if conf != "low" else "面向之間分歧或有效證據不足，因此信心度偏低。"))
+
+    key_evidence = []
+    for o in phase1.values():
+        for f in (o.get("findings") or [])[:1]:
+            if f.get("evidence_ids"):
+                key_evidence.append({"claim": f["point"], "evidence_ids": f["evidence_ids"]})
+    counter = [{"point": f["point"], "evidence_ids": f["evidence_ids"]} for f in (da.get("findings") or [])[:4]]
+    counter += [{"point": r["point"], "evidence_ids": r["evidence_ids"]} for r in (da.get("risks") or [])[:1]]
+
+    pe = Ev(ev.by_id.values(), "btc." if report_type == "daily_brief" else "")  # type: ignore[arg-type]
+    scenarios, invalidation = [], []
+    hi, lo, ma20 = pe.f("price.high_30d"), pe.f("price.low_30d"), pe.f("price.ma20_1d")
+    who = "BTC " if report_type == "daily_brief" else ""
+    if pe.has("price.high_30d") and pe.has("price.low_30d"):
+        scenarios.append({"name": "多方延續", "trigger": f"{who}價格站上 30 日高點 {hi} 且主動買賣量比維持在 1 以上",
+                          "implication": "突破確認，趨勢單可順勢加碼，留意資金費率是否同步過熱",
+                          "evidence_ids": pe.ids("price.high_30d", "deriv.taker_buy_sell_ratio_24h")})
+        scenarios.append({"name": "區間震盪", "trigger": f"{who}價格在 30 日低點 {lo} 與高點 {hi} 之間來回",
+                          "implication": "以區間操作為主，降低方向性部位",
+                          "evidence_ids": pe.ids("price.low_30d", "price.high_30d", "price.pos_in_30d_range")})
+        scenarios.append({"name": "空方擴大", "trigger": f"{who}價格跌破 30 日低點 {lo} 且未平倉量同步上升",
+                          "implication": "新增空方部位推動下跌，多單應嚴守停損",
+                          "evidence_ids": pe.ids("price.low_30d", "deriv.oi_change_24h_pct")})
+        if direction == "bullish":
+            invalidation.append({"condition": f"{who}價格跌回 20 日均線 {ma20} 之下並收在 30 日低點 {lo} 附近",
+                                 "evidence_ids": pe.ids("price.ma20_1d", "price.low_30d")})
+        elif direction == "bearish":
+            invalidation.append({"condition": f"{who}價格重新站上 20 日均線 {ma20} 並挑戰 30 日高點 {hi}",
+                                 "evidence_ids": pe.ids("price.ma20_1d", "price.high_30d")})
+        else:
+            invalidation.append({"condition": f"{who}價格有效突破 30 日高點 {hi} 或跌破低點 {lo}，區間判斷失效",
+                                 "evidence_ids": pe.ids("price.high_30d", "price.low_30d")})
+    if pe.has("deriv.funding_rate"):
+        invalidation.append({"condition": f"{who}資金費率（目前 {pe.f('deriv.funding_rate')}）方向反轉，代表槓桿結構改變",
+                             "evidence_ids": pe.ids("deriv.funding_rate")})
+
+    port = phase1.get("portfolio-impact")
+    portfolio_impact = None
+    if port and port.get("stance") != "insufficient_data":
+        items = []
+        for f in port.get("findings") or []:
+            for i in f.get("evidence_ids") or []:
+                if i.startswith("portfolio.") and i.count(".") == 2:
+                    sym = i.split(".")[1].upper() + "USDT"
+                    if not any(x["symbol"] == sym for x in items):
+                        items.append({"symbol": sym, "note": f"{f['point']}；本報告判讀{dir_zh}"})
+        portfolio_impact = {"summary": (port.get("findings") or [{"point": port.get("notes", "")}])[0]["point"],
+                            "items": items}
+
+    sections = []
+    if report_type == "daily_brief":
+        plan = [("市場總覽", ["market-context"], None),
+                ("BTC", ["price-structure", "derivatives-positioning"], "btc."),
+                ("ETH", ["price-structure", "derivatives-positioning"], "eth."),
+                ("消息面", ["news-triage"], None)]
+        for heading, names, pf in plan:
+            sec = _section(heading, [phase1[n] for n in names if n in phase1], pf)
+            if sec:
+                sections.append(sec)
+        focus = [f"- {s['name']}：{s['trigger']}" for s in scenarios]
+        if focus:
+            sections.append({"heading": "今日關注", "body_md": "\n".join(focus),
+                             "evidence_ids": list(dict.fromkeys(i for s in scenarios for i in s["evidence_ids"]))})
+        if port:
+            sec = _section("持倉檢視", [port])
+            if sec:
+                sections.append(sec)
+        for n, o in phase1.items():
+            if n not in ("market-context", "price-structure", "derivatives-positioning", "news-triage", "portfolio-impact"):
+                sec = _section(SKILL_ZH.get(n, n), [o])
+                if sec:
+                    sections.append(sec)
+    else:
+        used = set()
+        for heading, names in COIN_SECTIONS:
+            outs = [phase1[n] for n in names if n in phase1]
+            used.update(names)
+            sec = _section(heading, outs) if outs else None
+            if sec:
+                sections.append(sec)
+        for n, o in phase1.items():
+            if n not in used and n != "portfolio-impact":
+                sec = _section(SKILL_ZH.get(n, n), [o])
+                if sec:
+                    sections.append(sec)
+
+    return {
+        "title": title,
+        "summary": summary,
+        "direction": direction,
+        "confidence": conf,
+        "confidence_reason": reason,
+        "horizon": "swing",
+        "key_evidence": key_evidence[:6],
+        "cross_validation": cv.get("matrix") or [],
+        "counter_arguments": counter,
+        "scenarios": scenarios,
+        "invalidation": invalidation,
+        "portfolio_impact": portfolio_impact,
+        "sections": sections,
+        "disclaimer": DISCLAIMER,
+    }
+
+
+# --------------------------------------------------------------------------- provider
+
+
+class MockProvider:
+    name = "mock"
+    model = MOCK_MODEL
+    is_mock = True
+
+    async def generate(self, req: LlmRequest) -> LlmResult:
+        ctx = req.context
+        skill = ctx.get("skill", req.step)
+        evidence = ctx.get("evidence") or []
+        all_evidence = ctx.get("all_evidence") or evidence
+        base = ctx.get("base")
+        prefixes = ["btc.", "eth."] if ctx.get("scope") == "market" else [""]
+        evs = [Ev(evidence, p) for p in prefixes]
+        full = Ev(all_evidence)
+        up = ctx.get("upstream") or {}
+        if req.schema_name == "ReportOutput":
+            data = ReportOutput.model_validate(_report_writer(ctx, full)).model_dump()
+        else:
+            if skill == "price-structure":
+                out = _scored(skill, price_structure, evs, "技術指標由程式計算；均線與 RSI 使用日線。")
+            elif skill == "derivatives-positioning":
+                out = _scored(skill, derivatives, evs, "衍生品資料來自 OKX USDT 永續合約；爆倉金額僅涵蓋 API 可取得的近期紀錄。")
+            elif skill == "cross-market-premium":
+                out = _cross(Ev(evidence))
+            elif skill == "options-sentiment":
+                out = _options(Ev(evidence))
+            elif skill == "news-triage":
+                out = _news(Ev(evidence), base)
+            elif skill == "market-context":
+                out = _market(Ev(evidence))
+            elif skill == "portfolio-impact":
+                out = _portfolio(Ev(evidence), base)
+            elif skill == "cross-validation":
+                out = _cross_validation(up)
+            elif skill == "devils-advocate":
+                out = _devils_advocate(up)
+            else:
+                out = _generic(skill, Ev(evidence))
+            out["skill"] = skill
+            data = SkillOutput.model_validate(out).model_dump()
+        text = json.dumps(data, ensure_ascii=False)
+        return LlmResult(text=text, data=data, model=MOCK_MODEL,
+                         input_tokens=len(req.system + req.user) // 4, output_tokens=len(text) // 4)
+
+
+def _generic(skill: str, ev: Ev) -> dict[str, Any]:
+    findings = []
+    for eid, e in list(ev.by_id.items())[:6]:
+        if e.get("value") is None:
+            continue
+        findings.append(_finding(f"{e.get('label', eid)}：{ev.f(eid)}", [eid]))
+    if not findings:
+        return _out(skill, "insufficient_data", "low", [], [], "此 skill 沒有可用證據。")
+    return _out(skill, "neutral", "low", findings, [], "mock 模型對此 skill 沒有專屬規則，僅列出證據。")
