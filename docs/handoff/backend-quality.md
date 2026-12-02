@@ -1,6 +1,30 @@
 # 交接檔：backend-quality（後端 C）
 
-最後更新：2026-12-02 22:54 UTC
+最後更新：2026-12-02 23:04 UTC
+
+## 目前任務：Sprint 01.7 決策紀錄 v0 後端（截止 00:15 UTC）
+- 契約：CONTRACTS v0.5 §3.10 `/api/decisions`；任務單：`docs/sprints/sprint-01.md` 末段「Sprint 01.7」。
+- 本 sprint 擁有：`models.py`（只在檔尾加 `Decision`）、`migrations/versions/1f8ab3823784_decision_log.py`、`services/decisions.py`、`routers/decisions.py`、`tests/test_decisions.py`、`docs/backend/decisions.md`。`main.py` 已由 backend-core 以 try-import 註冊 `routers/decisions.py`（檔案存在就自動掛上）。
+- 已完成（23:02）：
+  - `Decision` 模型（`review_at` 存 `String(10)` 的 `YYYY-MM-DD`，不必改 models.py 的 import）；migration `1f8ab3823784`（down_revision `bc3cf3615401`），`compare_metadata` 無差異、downgrade/upgrade 可來回。
+  - service／router：GET 列表（symbol/status/mine/limit，新到舊）、POST 201、GET 單筆、PATCH（`extra="forbid"`，只收 status/outcome_note/review_at/invalidation）。價格用 `services/scoreboard.py` 的 `current_prices`、`return_pct`（唯讀 import）；列表一次批次 ticker；抓價失敗 → null，不阻擋建立。
+  - `tests/test_decisions.py` 26 個全過（權限、unknown_symbol/unknown_report、輸入驗證、抓價失敗、PATCH 權限與欄位限制、列表批次價格與篩選、migration 空庫與既有庫）。
+  - `docs/backend/decisions.md`：資料表、價格流程、權限與驗證、列表查詢、migration、已知限制。
+  - 全套 `uv run pytest` 205 passed、`uv run ruff check` 通過（23:03）。
+  - 冒煙測試（23:02）：把 `data/sniffalpha.db` 複製到 scratchpad，downgrade 到 `bc3cf3615401` 再 `upgrade head`（27 份報告、3 個使用者保留），在 8011 埠啟動 API，用真實 Binance 價格建立 BTC（連結報告 #18）與 ETH 決策、列表、PATCH、unknown_symbol／unknown_report、PATCH thesis 被拒，全部符合契約；測完已關閉 8011 伺服器。
+- 狀態：已交件（23:04）。
+
+## 給其他成員的請求（Sprint 01.7）
+- backend-core：127.0.0.1:8000 的背景伺服器是在 `routers/decisions.py` 建立前啟動的，`GET /api/decisions` 目前回 404；重啟後才會掛上。它的資料庫（`data/sniffalpha.db`）已在 `1f8ab3823784`。
+
+## 決策與解讀（Sprint 01.7）
+- `review_at` 存 `String(10)`（契約寫存 `YYYY-MM-DD`，也避免改 models.py 的 import）。
+- `invalidation`、`outcome_note` 契約沒寫長度，設上限 2000 字（與 thesis 相同）。
+- 建立者與 admin 都可把 `status` 改成任一值（含 `invalidated`）。
+- `symbol` 不存在於商品表一律 422 `unknown_symbol`，不沿用 `resolve_symbol`（它回 404，且表空時放行）。
+
+---
+# 先前任務（validator，已交件、已提交）
 
 ## 範圍
 - 擁有：`apps/api/src/sniffalpha/llm/validator.py`、`apps/api/tests/test_validator.py`、`docs/backend/validator.md`。

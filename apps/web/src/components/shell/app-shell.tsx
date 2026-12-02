@@ -1,5 +1,6 @@
 "use client";
 
+import * as RD from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -9,12 +10,23 @@ import { fmtClock } from "@/lib/format";
 import { useLlmStatus, useLogout, useMe, useSources } from "@/lib/queries";
 import type { SourceHealth, User } from "@/lib/types";
 import { StatusLight, type Health, ErrorState, Skeleton } from "@/components/ui/primitives";
-import { IconBoard, IconLogout, IconPortfolio, IconReports, IconScoreboard, IconSettings, IconUsers } from "./icons";
+import {
+  IconBoard,
+  IconDecisions,
+  IconLogout,
+  IconMore,
+  IconPortfolio,
+  IconReports,
+  IconScoreboard,
+  IconSettings,
+  IconUsers,
+} from "./icons";
 
 const NAV = [
   { href: "/board", zh: "看板", en: "BOARD", icon: IconBoard },
   { href: "/reports", zh: "報告", en: "REPORTS", icon: IconReports },
   { href: "/scoreboard", zh: "記分板", en: "SCOREBOARD", icon: IconScoreboard },
+  { href: "/decisions", zh: "決策", en: "DECISIONS", icon: IconDecisions },
   { href: "/portfolio", zh: "持倉", en: "PORTFOLIO", icon: IconPortfolio },
   { href: "/settings", zh: "設定", en: "SETTINGS", icon: IconSettings },
   { href: "/admin/users", zh: "使用者", en: "USERS", icon: IconUsers, admin: true },
@@ -79,33 +91,85 @@ function Sidebar({ user }: { user: User }) {
   );
 }
 
+const MOBILE_TABS = 4;
+
+const tabClass = (active: boolean) =>
+  clsx(
+    "relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-xxs no-underline",
+    active ? "bg-surface-2 text-primary" : "text-ink-muted",
+  );
+
+function TabMarker({ active }: { active: boolean }) {
+  return active ? <span className="absolute inset-x-0 top-0 h-[2px] bg-primary" aria-hidden /> : null;
+}
+
 function BottomNav({ user }: { user: User }) {
   const pathname = usePathname();
-  const items = NAV.filter((n) => !("admin" in n) || user.role === "admin").slice(0, 5);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    setMoreOpen(false);
+  }
+  const items = NAV.filter((n) => !("admin" in n) || user.role === "admin");
+  const tabs = items.slice(0, MOBILE_TABS);
+  const overflow = items.slice(MOBILE_TABS);
+  const moreActive = overflow.some((item) => isActive(pathname, item.href));
+
   return (
     <nav
       aria-label="主要導覽"
       className="fixed inset-x-0 bottom-0 z-30 flex h-[var(--size-bottom-nav)] border-t border-hairline bg-surface-1 md:hidden"
     >
-      {items.map((item) => {
+      {tabs.map((item) => {
         const active = isActive(pathname, item.href);
         const Icon = item.icon;
         return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={active ? "page" : undefined}
-            className={clsx(
-              "relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-xxs no-underline",
-              active ? "bg-surface-2 text-primary" : "text-ink-muted",
-            )}
-          >
-            {active && <span className="absolute inset-x-0 top-0 h-[2px] bg-primary" aria-hidden />}
+          <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={tabClass(active)}>
+            <TabMarker active={active} />
             <Icon />
             <span className="zh text-[11px] leading-none">{item.zh}</span>
           </Link>
         );
       })}
+      <RD.Root open={moreOpen} onOpenChange={setMoreOpen}>
+        <RD.Trigger className={tabClass(moreActive || moreOpen)} aria-label="更多頁面">
+          <TabMarker active={moreActive} />
+          <IconMore />
+          <span className="zh text-[11px] leading-none">更多</span>
+        </RD.Trigger>
+        <RD.Portal>
+          <RD.Overlay className="fixed inset-x-0 top-0 bottom-[var(--size-bottom-nav)] z-40 bg-canvas/70 md:hidden" />
+          <RD.Content
+            aria-describedby={undefined}
+            className="sheet-in fixed inset-x-0 bottom-[var(--size-bottom-nav)] z-40 border-t border-hairline-strong bg-surface-3 pb-sm shadow-[var(--shadow-level-3)] md:hidden"
+          >
+            <RD.Title className="t-label px-lg pt-md pb-sm text-ink-muted">
+              <span className="text-primary-dim">{"//"}</span> MORE <span className="zh">更多</span>
+            </RD.Title>
+            <ul className="flex flex-col">
+              {overflow.map((item) => {
+                const active = isActive(pathname, item.href);
+                const Icon = item.icon;
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className="nav-item min-h-[48px]"
+                      onClick={() => setMoreOpen(false)}
+                    >
+                      <Icon />
+                      <span className="zh">{item.zh}</span>
+                      <span className="t-label text-[11px] opacity-80">{item.en}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </RD.Content>
+        </RD.Portal>
+      </RD.Root>
     </nav>
   );
 }

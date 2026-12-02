@@ -51,32 +51,47 @@ function BucketTable({ caption, rows }: { caption: string; rows: { key: string; 
   );
 }
 
+function NoSignal() {
+  return (
+    <p className="t-label py-lg text-center text-ink-muted">
+      <span className="text-primary-dim">{"//"}</span> NO SIGNAL — <span className="zh">此範圍沒有報告</span>
+    </p>
+  );
+}
+
+const EMPTY_BUCKET: Bucket = { directional: 0, matured: 0, hits: 0, hit_rate: null };
+
 export function BucketTables({ summary, loading }: { summary: ScoreSummary | undefined; loading: boolean }) {
+  const ready = !loading && summary;
+  const empty = ready && summary.total === 0;
   const providers = summary ? Object.entries(summary.by_provider) : [];
+  const anyLow =
+    summary !== undefined &&
+    [...Object.values(summary.by_confidence), ...Object.values(summary.by_provider)].some((b) => isLowSample(b.matured));
   return (
     <div className="mb-lg flex flex-col gap-sm">
       <div className="grid grid-cols-1 gap-lg xl:grid-cols-2">
         <Panel title="BY CONFIDENCE 依信心度">
-          {loading || !summary ? (
+          {!ready ? (
             <SkeletonRows rows={3} cols={5} />
+          ) : empty ? (
+            <NoSignal />
           ) : (
             <BucketTable
               caption="依信心度分組的命中統計"
               rows={CONFIDENCE_ORDER.map((c) => ({
                 key: c,
                 label: <ConfidenceBadge confidence={c} />,
-                bucket: summary.by_confidence[c] ?? { directional: 0, matured: 0, hits: 0, hit_rate: null },
+                bucket: summary.by_confidence[c] ?? EMPTY_BUCKET,
               }))}
             />
           )}
         </Panel>
         <Panel title="BY PROVIDER 依供應商">
-          {loading || !summary ? (
+          {!ready ? (
             <SkeletonRows rows={2} cols={5} />
-          ) : providers.length === 0 ? (
-            <p className="t-label py-lg text-center text-ink-muted">
-              <span className="text-primary-dim">{"//"}</span> NO SIGNAL — <span className="zh">此範圍沒有報告</span>
-            </p>
+          ) : empty || providers.length === 0 ? (
+            <NoSignal />
           ) : (
             <BucketTable
               caption="依 LLM 供應商分組的命中統計"
@@ -94,7 +109,9 @@ export function BucketTables({ summary, loading }: { summary: ScoreSummary | und
           )}
         </Panel>
       </div>
-      <p className="t-caption text-ink-muted">* 已到期樣本少於 {MIN_SAMPLE} 筆，命中率不具統計意義。</p>
+      {ready && !empty && anyLow && (
+        <p className="t-caption text-ink-muted">* 已到期樣本少於 {MIN_SAMPLE} 筆，命中率不具統計意義。</p>
+      )}
     </div>
   );
 }

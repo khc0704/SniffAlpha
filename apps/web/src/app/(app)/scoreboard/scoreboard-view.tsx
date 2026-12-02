@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { ApiError, errorMessage } from "@/lib/api";
 import { fmtDateTime, fmtNum } from "@/lib/format";
 import { ButtonLink, EmptyState, ErrorState, PageHeader, Panel, SkeletonRows } from "@/components/ui/primitives";
@@ -34,8 +34,13 @@ function useFilters(): [ScoreboardFilters, (next: Partial<ScoreboardFilters>) =>
     }),
     [params],
   );
+  const latest = useRef(filters);
+  useEffect(() => {
+    latest.current = filters;
+  }, [filters]);
   function update(next: Partial<ScoreboardFilters>) {
-    const merged = { ...filters, ...next };
+    const merged = { ...latest.current, ...next };
+    latest.current = merged;
     const p = new URLSearchParams();
     if (merged.days !== DEFAULT_DAYS) p.set("days", String(merged.days));
     if (merged.symbol) p.set("symbol", merged.symbol);

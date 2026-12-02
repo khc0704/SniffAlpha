@@ -27,6 +27,7 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { EvidenceChips, EvidenceRows, evidenceDomId, groupEvidence, groupLabel } from "@/components/evidence/evidence";
 import { HORIZON_LABEL, REPORT_TYPE_LABEL, ReportStatusTag } from "@/components/report/report-status";
+import { LogDecisionButton } from "@/components/decisions/log-decision";
 
 type Select = (id: string) => void;
 
@@ -475,6 +476,13 @@ function FeedbackBar({ report }: { report: Report }) {
           <span className="t-data-sm opacity-80">{report.feedback[r.key]}</span>
         </Button>
       ))}
+      <span className="ml-auto max-sm:w-full max-sm:pt-sm">
+        <LogDecisionButton
+          variant="primary"
+          symbol={report.symbol}
+          report={{ id: report.id, title: report.output?.title ?? null, direction: report.output?.direction ?? null }}
+        />
+      </span>
     </section>
   );
 }

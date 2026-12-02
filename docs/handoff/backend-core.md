@@ -1,6 +1,6 @@
 # 交接檔：backend-core（後端 A）
 
-最後更新：2026-12-02 22:49 UTC
+最後更新：2026-12-02 23:04 UTC
 
 ## 已完成
 - M1：設定（`config.py`）、模型（`models.py`）、Alembic 初始 migration（`migrations/versions/bc3cf3615401_initial_schema.py`，啟動時自動 `upgrade head`）、argon2 認證、`sa_session` cookie（7 天滑動）、CSRF middleware（`main.py`）、角色、admin 使用者管理、bootstrap admin、`/api/health`、`/api/system/sources`、CLI（`serve`、`create-admin`、`sync-instruments`）。
@@ -18,8 +18,28 @@
 - RSS 測試 fixture 的 pubDate 會在測試時改寫成最近幾小時（`tests/conftest.py::_fresh_feed`），48 小時新聞視窗不會隨日期過期；K 線、資金費率歷史、爆倉時間戳同樣在 fixture 中平移到現在。
 - 22:48：`uv run pytest` 111 passed、`uv run ruff check` 全過；所有 8 個來源健康狀態 ok。
 
-## 進行中
-- 無。M1–M5 皆已完成，等主管審查。
+## Sprint 01.5／01.6／01.7（22:50 起）
+已完成：
+- 契約 v0.3 新證據（`services/snapshot.py`）：`price.rs_btc_7d_pct`、`deriv.funding_rate_pctl_30d`、`deriv.oi_change_7d_pct`、`cross.usdt_usd`、`cross.coinbase_premium_adj_pct`、`options.dvol_change_24h`、`options.dvol_pctl_30d`；market 快照的 `btc.`／`eth.` 前綴版本（price／deriv）自動帶出（`eth.price.rs_btc_7d_pct` 有值，`btc.` 為 null）。計算方式見 `docs/backend/snapshot-and-evidence.md`。
+- 日線指標只用已收盤日 K（`snapshot.closed_daily`，條件：開盤時間 + 1 天 ≤ 現在）；`atr14_1d_pct` 分母與 `trend_1d` 的價格都用最後一根已收盤收盤價；`price.last`、報酬率、`dist_ma200_pct`、`pos_in_30d_range` 仍用即時價。日線證據 `as_of` = 最後一根已收盤 K 的收盤時間，`meta.candles = "closed"`。
+- adapters：`deribit.dvol(currency, days=31)`（1h 解析度 744 點，一次回完）；OI 7 日用 `okx.open_interest_history(base, period="4H", limit=43)`（1H 上限 100 筆不夠 7 天）；`coinbase.ticker("USDT")` 取 USDT-USD。
+- 新 fixture：`okx_frh.json`（100 期，約 33 天）、`okx_oih_4h.json`、`dvol.json`（31 天）、`cb_usdt.json`；`conftest.py` 依 `period` 回 1H／4H、USDT-USD 走專屬路由。
+- 測試：`test_snapshot.py` 新增 `test_v03_evidence_calculations`（逐項對 fixture 重算）、`test_rs_btc_for_altcoin`、market 前綴斷言；`test_reports.py` 兩個 mock 端到端測試與 mock 規則測試加 `validation.warnings == []`、無「億」、BTC 跨市場區塊引用 `cross.coinbase_premium_adj_pct`。
+- mock.py（**23:00 起改由 backend-llm 擁有，我不再修改**）在移交前已完成並可 import：`Ev.f` 照抄原值（不換算億、不加千分位）；跨市場改以 `cross.coinbase_premium_adj_pct` 判讀（BTC/ETH 門檻 ±0.05、山寨 ±0.1），引用 `cross.usdt_usd`（<0.995 壓力、0.995–0.999 小幅折價、>1.001 溢價），原始與扣匯差判讀不同時另列一點；衍生品引用 `funding_rate_pctl_30d`（≥90／≤10 標示、≥95 進 risks）與 `oi_change_7d_pct`（搭配 `price.ret_7d` 四象限，變化太小寫「部位變化有限」）；選擇權引用 `dvol_pctl_30d`（主）、絕對水準（輔）、`dvol_change_24h`（指數點，搭配 `price.ret_24h`）、Put/Call 門檻改 0.9／0.75／0.45；價格結構引用 `rs_btc_7d_pct`（ETH 3／8、山寨 5／15 個百分點）；headline facts 改用扣匯差溢價。研究員的 20 項 mock 審查**未處理**，交給 backend-llm。
+- `main.py`：`routers.scoreboard` 與 `routers.decisions` 都已改成一般 import 並註冊（23:02）。
+- 22:59 重啟 API（127.0.0.1:8000），套用新 validator、新證據、scoreboard；啟動時自動跑了 backend-quality 的 migration `1f8ab3823784 decision log`。`GET /api/scoreboard`（已登入）→ **200**。
+- 冒煙（真實資料＋真實 `llm/`，provider=mock，22:59）：BTC 71/71、SOL 64/64、ETH 70/70、每日晨報 96/96，全部 `passed=true`、`warnings=[]`。
+- `uv run pytest` 179 passed、`uv run ruff check` 全過（22:58）。
+
+- `docs/backend/snapshot-and-evidence.md`：資料流、已收盤日 K 規則、七項新證據的計算方式、四捨五入表已更新。
+- 23:02 再次重啟 API（含 decisions）：`GET /api/scoreboard` → 200、`GET /api/decisions` → 200（皆以 admin 登入）。冒煙：BTC 71/71、SOL 65/65、每日晨報 96/96，`passed=true`、`warnings=[]`、輸出無「億」。
+- 23:02 `uv run pytest` 205 passed（含 backend-quality 的 `test_decisions.py`；前一次跑有一個 decisions 測試失敗，單獨重跑與全套重跑都通過，判斷是對方檔案寫到一半）、`uv run ruff check` 全過。
+
+進行中：
+- 無。Sprint 01.5（我的範圍：項目 1、2、4）、scoreboard／decisions 註冊、warnings 斷言、重啟皆完成。
+
+給研究員／主管的發現：
+- `llm/skills/cross-market-premium/SKILL.md`「原始溢價與扣匯差溢價的差異」第一條方向寫反：原始溢價為負、扣匯差溢價接近零，代表 Binance 的 USDT 報價偏高，也就是 **USDT 兌美元折價**（`cross.usdt_usd` < 1），不是 USDT 溢價；第二條同理應為 USDT 折價掩蓋（不是溢價）。現值 0.99875 正是這個情況。
 
 ## 所有權變動（22:45 起）
 - `llm/validator.py`、`tests/test_validator.py` 改由 **backend-quality** 擁有，我不再修改。
@@ -45,9 +65,7 @@
 - ReportOutput 加 `data_gaps: [str]`（§0 #8）。
 - 檢查器加簡體字偵測與禁用字詞（保證、必漲、必跌）掃描（§0 #9）。
 - 證據 `meta.stale`：來源 `as_of` 與快照時間差過大時標記（陷阱 #9）。
-- 新證據：`price.rs_btc_7d_pct` / `rs_btc_30d_pct`（相對 BTC 強弱）、`price.trend_1w`、`price.ma20_1w`、`price.dist_ath_pct`（近 1000 日高點）；`pos_in_30d_range` 的 meta 附區間寬度。
-- 日線指標是否包含未收 K 線要統一（目前 MA/RSI/ATR 含當日未收 K；30 日 z 分數只用已收 K）。
-- Coinbase 溢價扣除 USDT/USD 匯差（例如用 Coinbase USDT-USD 或 Kraken USDTUSD）。
+- 新證據：`rs_btc_30d_pct`（7 日版已在 v0.3 完成）、`price.trend_1w`、`price.ma20_1w`、`price.dist_ath_pct`（近 1000 日高點）；`pos_in_30d_range` 的 meta 附區間寬度。
 - 爆倉資料多來源（目前只有 OKX，且 API 只回最近部分紀錄）。
 - 證據 `meta` 標示來源家族（避免同源指標被當獨立印證）。
 
@@ -59,6 +77,9 @@
 - validator 支援 億/萬/兆/K/M/B/T 與 bp 單位換算；字串證據（新聞標題）裡的數字也算可追溯。
 
 ## 踩過的坑
+- OKX `rubik/stat/contracts/open-interest-history` 的 `limit` 上限 100（1H 只涵蓋約 4 天），7 日變化改用 4H×43。
+- OKX `funding-rate-history` 一次最多 100 期：8 小時週期約 33 天；1 小時或 4 小時週期的幣種涵蓋不到 30 天，`meta.coverage_days` 會小於 30。
+- `from .routers import x` 在模組不存在時丟的是 `ImportError`（不是 `ModuleNotFoundError`），可選路由要用 `importlib.import_module` 才能精確判斷。
 - `data-api.binance.vision` 批次 ticker 遇到不存在的交易對整批 400 → `tickers_24h` 退回逐檔查詢。
 - `bitcoinmagazine.com/.rss/full/` 會 301，httpx 要 `follow_redirects=True`。
 - `SSL_CERT_FILE` 指向沙盒 CA；`adapters/http.py::_ssl_context` 明確載入。

@@ -2,7 +2,13 @@
 
 最後更新：2026-12-02 22:57 UTC（Sprint 01.6 後端完成，已回報主管）
 
-## 目前任務：Sprint 01.6 訊號記分板 v0（截止 00:15 UTC）
+## 目前任務：mock 報告改寫（接手 backend-core 的 `llm/providers/mock.py`，截止 00:15 UTC）
+- 依 `docs/handoff/crypto-researcher.md`「mock 審閱」20 項與 report-writer 1.1.0 等 SKILL 規則改寫 mock。
+- 硬性條件：每份 mock 報告 validation.passed 且 0 warning（`scratchpad/mock_compat.py --live` 檢查 BTC、ETH、SOL、晨報），全套 pytest＋ruff 通過；建構子不可有必填參數。
+- 23:05 UTC 開工，基準：mock_compat 全部 OK（改寫前）。
+- 設計：矩陣改為「訊號維度」列（由證據直接建立，`_signal_rows`），key_evidence／反方／confidence_reason 都從同一組列推導，保證「支持方向的證據不會出現在反方」。
+
+## 前一任務：Sprint 01.6 訊號記分板 v0（已完成並提交）
 - 契約：`docs/CONTRACTS.md` v0.4 §3.9；任務單：`docs/sprints/sprint-01.md` 最後一節。
 - 擁有：`services/scoreboard.py`、`routers/scoreboard.py`、`tests/test_scoreboard.py`、`docs/backend/scoreboard.md`。
 - 已完成：service、router、`docs/backend/scoreboard.md`；`tests/test_scoreboard.py` 17 項通過（全套 177 通過、ruff 通過）。

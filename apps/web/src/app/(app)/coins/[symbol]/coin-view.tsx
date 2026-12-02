@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { EvidenceRows, groupEvidence, groupLabel } from "@/components/evidence/evidence";
+import { LogDecisionButton } from "@/components/decisions/log-decision";
 import { useGenerateReport } from "@/components/report/use-generate-report";
 import { ReportStatusTag } from "@/components/report/report-status";
 
@@ -207,6 +208,8 @@ export function CoinView({ symbol }: { symbol: string }) {
   const create = useCreateSnapshot();
   const toast = useToast();
   const gen = useGenerateReport();
+  const recent = useReports({ symbol: sym, type: "coin_deep_dive", limit: 8 });
+  const latest = recent.data?.find((r) => r.status === "completed");
 
   return (
     <>
@@ -240,6 +243,10 @@ export function CoinView({ symbol }: { symbol: string }) {
           >
             SNAPSHOT <span className="zh">建立資料快照</span>
           </Button>
+          <LogDecisionButton
+            symbol={sym}
+            report={latest ? { id: latest.id, title: latest.title, direction: latest.direction } : null}
+          />
           <Button
             variant="primary"
             loading={gen.isPending("coin_deep_dive", sym)}

@@ -1,6 +1,6 @@
 # 交接檔：frontend-admin
 
-最後更新：2026-12-02 22:55 UTC
+最後更新：2026-12-02 23:04 UTC
 
 ## 目前任務：Sprint 01.6 訊號記分板前端 `/scoreboard`（截止 00:15 UTC）
 - 任務單：`docs/sprints/sprint-01.md` 最後的「Sprint 01.6」；契約 `docs/CONTRACTS.md` v0.4 §3.9；視覺 `DESIGN.md` › Components › Scoreboard。
@@ -8,10 +8,23 @@
 - 側欄入口由 frontend-core 加；`/api/scoreboard` 由 backend-llm 平行開發，未上線前用 Playwright `page.route` 餵 fixture（fixture 只放 scratchpad，不進 repo）。
 - 必要狀態：空、錯誤、載入骨架、樣本不足提示。驗收：lint／build、`.screenshots/scoreboard-*.png`（1440×900、390×844）。
 
-### 記分板進度
-- 已完成：（開工中）
-- 進行中：型別、hook、頁面骨架。
-- 下一步：數據磚 → 分組表 → 明細表 → 篩選 → 截圖 → 文件。
+### 記分板進度（23:04 UTC 已交付）
+- 已完成：
+  - `/scoreboard` 頁面：`app/(app)/scoreboard/{page,scoreboard-view}.tsx` ＋ `components/scoreboard/{types,use-scoreboard,format,summary-tiles,bucket-tables,filter-bar,score-table}`。
+  - 已接真實後端 `/api/scoreboard`（backend-llm 已上線），repo 內沒有任何 mock 資料；fixture 只在 scratchpad（`.../scratchpad/fixtures/*.json`、`sb-shots.js`）。
+  - 狀態：載入骨架、錯誤（含 404 說明、保留舊資料時的小型錯誤列）、空（有篩選→清除篩選；無篩選→到看板）、樣本不足（數據磚降色＋「樣本不足」、`[LOW SAMPLE]` 提示、分組表 `*`）。
+  - `npm run lint`、`npm run build` 通過（23:03）。截圖 `.screenshots/scoreboard-{real,data,big,empty,error,loading}-{desktop,mobile}.png`，已看過並修正。
+  - 文件 `docs/frontend/scoreboard.md`。
+- 重要決策：
+  - 篩選存在 URL；連續快速操作以 ref 合併尚未反映到 URL 的篩選（Playwright 連點時曾互相覆蓋）。
+  - 暫時命中率的分母從 items 算「方向性且 hit 非 null」，與後端 `provisional_hit_rate` 一致（後端分母排除缺價格的報告）。
+  - 手機明細改成兩行清單（表格放不下方向＋漲跌＋命中）。
+- 踩過的坑：
+  - 分組表也有 `tbody`，Playwright 選明細列要用 caption 鎖定表格。
+  - 23:03 build 曾因 frontend-core 正在新增 `/decisions`（`page.tsx` 先寫、`decisions-view.tsx` 後寫）短暫失敗，重跑即過；不是我的檔案。
+- 給其他成員的請求（主管／backend-llm）：
+  - 契約 §3.9 寫「`provisional_*` 算全部 directional」，後端實作的 `provisional_hit_rate` 分母是「方向性且有價格（hit 非 null）」。建議契約改成後端的定義（缺價格無法判斷），或後端改分母；前端目前跟後端一致。
+  - 後端 `score_item` 在報告缺 `horizon`／`direction`／`confidence` 時會回 `null`，契約沒標可為 null；前端型別已容忍 null。
 
 ---
 

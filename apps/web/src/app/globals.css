@@ -148,6 +148,7 @@
     border: 1px solid var(--color-hairline-strong); border-radius: var(--radius-xs); font: var(--type-data); font-variant-numeric: tabular-nums;
     transition: border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
   }
+  textarea.input { height: auto; min-height: 88px; font: var(--type-body-sm); resize: vertical; }
   .input::placeholder { color: var(--color-ink-faint); }
   .input:focus, .input:focus-visible { outline: none; border-color: var(--color-primary); box-shadow: var(--glow-neon); }
   .input-invalid, .input[aria-invalid="true"] { border-color: var(--color-semantic-danger); }
@@ -211,6 +212,8 @@
 
   .skeleton { background: linear-gradient(90deg, var(--color-surface-2), var(--color-surface-3), var(--color-surface-2)); background-size: 200% 100%; animation: sa-shimmer 1.4s linear infinite; border-radius: var(--radius-xs); }
 
+  .drawer-in { animation: sa-drawer var(--dur-panel) var(--ease-out); }
+  .sheet-in { animation: sa-sheet var(--dur-panel) var(--ease-out); }
   .spin-square { width: 12px; height: 12px; border: 2px solid currentColor; animation: sa-spin 0.9s linear infinite; flex: none; }
 
   .prose-report { font: var(--type-body-lg); max-width: 72em; color: var(--color-ink); }
@@ -253,6 +256,8 @@
 @keyframes sa-flash-down { from { background-color: color-mix(in srgb, var(--color-market-down) 15%, transparent); } to { background-color: transparent; } }
 @keyframes sa-evidence { 0% { background-color: color-mix(in srgb, var(--color-primary) 22%, transparent); } 100% { background-color: transparent; } }
 @keyframes sa-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes sa-drawer { from { transform: translateX(24px); opacity: 0; } }
+@keyframes sa-sheet { from { transform: translateY(16px); opacity: 0; } }
 @keyframes sa-spin { to { transform: rotate(360deg); } }
 @keyframes sa-progress { from { background-position: 200% 0; } to { background-position: 0 0; } }
 @keyframes sa-sweep { from { background-position: 0 -100%; } to { background-position: 0 250%; } }
@@ -267,7 +272,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .scanlines { display: none; }
-  .status-dot.is-live, .flash-up, .flash-down, .glitching, .skeleton, .progress-indeterminate, .evidence-highlight, .spin-square, .scan-sweep::after { animation: none !important; }
+  .status-dot.is-live, .flash-up, .flash-down, .glitching, .skeleton, .progress-indeterminate, .evidence-highlight, .spin-square, .scan-sweep::after, .drawer-in, .sheet-in { animation: none !important; }
   .scan-sweep::after { display: none; }
   .evidence-highlight { background-color: color-mix(in srgb, var(--color-primary) 12%, transparent); }
   *, *::before, *::after { transition-duration: 0ms !important; scroll-behavior: auto !important; }

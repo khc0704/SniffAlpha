@@ -1,6 +1,6 @@
 ---
 name: cross-market-premium
-version: 1.1.0
+version: 1.1.1
 description: 以扣除 USDT 匯差的 Coinbase 溢價判斷美國現貨需求，並用 USDT/USD 與交易所價差判斷離岸資金與資料品質
 evidence_groups: [cross, price]
 inputs_from_skills: []
@@ -42,7 +42,7 @@ inputs_from_skills: []
 - 數值異常（例如明顯超出常見範圍）時先懷疑資料問題。
 
 ### 原始溢價與扣匯差溢價的差異
-- 原始溢價為負、扣匯差溢價接近零 → 「看起來是美國賣壓，其實是 USDT 溢價」，不構成美國現貨偏弱的證據。
+- 原始溢價為負、扣匯差溢價接近零 → 「看起來是美國賣壓，其實是 USDT 折價」（USDT 低於 1 美元，以 USDT 計價的離岸價格被墊高），不構成美國現貨偏弱的證據。
 - 原始溢價接近零、扣匯差溢價為負 → USDT 溢價掩蓋了美國現貨的弱勢。
 - 要寫出這類差異時，兩個溢價都照抄證據值，不可寫出兩者的差值。
 

@@ -1,6 +1,7 @@
 "use client";
 
 import * as RD from "@radix-ui/react-dialog";
+import clsx from "clsx";
 import type { ReactNode } from "react";
 import { Button } from "./primitives";
 
@@ -11,6 +12,7 @@ export function Dialog({
   description,
   children,
   footer,
+  size = "md",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -18,12 +20,18 @@ export function Dialog({
   description?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
+  size?: "md" | "lg";
 }) {
   return (
     <RD.Root open={open} onOpenChange={onOpenChange}>
       <RD.Portal>
         <RD.Overlay className="fixed inset-0 z-50 bg-canvas/80" />
-        <RD.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[90dvh] w-[min(480px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-lg overflow-auto rounded-md border border-hairline-strong bg-surface-3 p-xl shadow-[var(--shadow-level-3)]">
+        <RD.Content
+          className={clsx(
+            "fixed top-1/2 left-1/2 z-50 flex max-h-[90dvh] -translate-x-1/2 -translate-y-1/2 flex-col gap-lg overflow-auto rounded-md border border-hairline-strong bg-surface-3 p-xl shadow-[var(--shadow-level-3)]",
+            size === "lg" ? "w-[min(600px,calc(100vw-32px))]" : "w-[min(480px,calc(100vw-32px))]",
+          )}
+        >
           <div className="flex flex-col gap-xs">
             <RD.Title className="t-title text-ink">{title}</RD.Title>
             {description ? (
