@@ -1,6 +1,6 @@
 ---
 name: options-sentiment
-version: 1.1.0
+version: 1.2.0
 description: 用 Deribit DVOL（水準、24h 變化、30 日百分位）與 Put/Call 未平倉比判斷選擇權市場的風險定價與避險需求（僅 BTC / ETH）
 evidence_groups: [options, price]
 inputs_from_skills: []
@@ -11,7 +11,7 @@ inputs_from_skills: []
 判斷選擇權市場如何定價未來風險：隱含波動率（DVOL）相對近期是高是低、正在上升還是下降、相對實現波動率是貴是便宜，以及 Put/Call 未平倉結構偏向避險還是投機。選擇權資料只有 BTC 與 ETH（Deribit）。
 
 ## 適用範圍（先檢查）
-- 若 `## Evidence` 中沒有 `options.dvol` 與 `options.put_call_oi_ratio`，或兩者皆為 `null`：`stance` = `insufficient_data`、`confidence` = `low`、`findings` = `[]`，`notes` 寫「此幣沒有 Deribit 選擇權資料（僅 BTC / ETH 提供）」。不要用其他證據硬湊結論。
+- 若 `## Evidence` 中沒有 `options.dvol` 與 `options.put_call_oi_ratio`（晨報則是 `btc.options.*` 與 `eth.options.*` 都沒有），或全部為 `null`：`stance` = `insufficient_data`、`confidence` = `low`、`findings` = `[]`，`notes` 寫「此幣沒有 Deribit 選擇權資料（僅 BTC / ETH 提供）」。不要用其他證據硬湊結論。
 - `price.*` 只用來提供背景（實現波動率與價格方向），不要在本 skill 重做價格結構分析。
 - `options.dvol_change_24h`、`options.dvol_pctl_30d` 缺失或為 `null` 時，退回只用 DVOL 絕對水準判讀，並在 notes 說明。
 
@@ -72,6 +72,17 @@ inputs_from_skills: []
 - `mixed`：P/C 與價格方向打架（例如上漲中避險需求升高），或 spot-vol 關係與 P/C 指向相反。
 - `neutral`：DVOL 百分位在常態、24h 變化小、P/C 常態。
 - 選擇權訊號在最終報告中的權重較低；`confidence` 一般不超過 `medium`。
+
+## market 快照（每日晨報）
+晨報的 market 快照包含 BTC 與 ETH 的選擇權證據，編號帶前綴：`btc.options.dvol`、`btc.options.dvol_change_24h`、`btc.options.dvol_pctl_30d`、`btc.options.put_call_oi_ratio`，以及對應的 `eth.options.*`；價格證據同樣帶前綴（`btc.price.realized_vol_30d`、`btc.price.ret_24h`）。
+- **BTC、ETH 分開判讀**：每個幣種用自己的 DVOL、P/C，對照自己的實現波動率與價格報酬；finding 開頭標明幣種，`evidence_ids` 只引用該幣種的編號。ETH 使用 ETH 的絕對水準與 24h 變化門檻。
+- **兩者比較**：
+  - 兩者的 DVOL 百分位都在高檔、24h 同步上升 → 全市場風險定價升高，訊號較強。
+  - 只有 ETH 的 DVOL 百分位與 24h 變化明顯高於常態 → 風險集中在 ETH（看消息面是否有 ETH 專屬事件）。
+  - 兩者的 P/C 方向相反時，各自描述，不要合併成一個結論。
+  - 只比較高低與方向，不可寫出兩者 DVOL 的差值或比值。
+- `stance` 以 BTC 為主；BTC 與 ETH 的結論方向相反時用 `mixed`。
+- 只有一個幣種有資料時，用該幣種判讀並在 notes 說明。
 
 ## 輸出要求
 - `findings`：DVOL 相對位置（百分位與絕對值）、24h 變化與 spot-vol 關係、隱含 vs 實現、P/C 結構、組合判讀。

@@ -1,6 +1,6 @@
 # 交接檔：crypto-researcher
 
-最後更新：2026-12-02 23:00 UTC（Sprint 01.5）
+最後更新：2026-12-02 23:10 UTC（Sprint 01.8）
 
 ## 已完成
 ### Sprint 01（已由主管驗收、已提交）
@@ -21,6 +21,16 @@
 - `docs/RESEARCH_NOTES.md` §0 改為「已採納／尚未採納」兩表，(a) 與附錄門檻表標註已採納項目。
 - 驗證：後端 `llm/loader.py` 載入兩個 agent 成功、版本正確；eval JSON 可解析。
 
+### Sprint 01.8（CONTRACTS v0.6）
+- `llm/agents/daily-brief.yaml` 1.1.0：第一階段加入 cross-market-premium、options-sentiment。
+- `cross-market-premium` 1.2.0、`options-sentiment` 1.2.0：新增「market 快照（每日晨報）」段落（前綴證據、BTC/ETH 分開判讀、兩幣比較；USDT/USD 只算一個訊號）。
+- `derivatives-positioning` 1.2.0：依 `meta.samples` / `meta.ties` / `meta.coverage_days` 分級百分位可信度；`meta.truncated` 時爆倉只能寫「最近一段時間」、不作組合的必要條件、信心度最多 low；沒有 meta 時的保守規則；meta 數字不寫進輸出。
+- `report-writer` 1.2.0：晨報「市場總覽」「BTC」「ETH」三節的內容與順序納入跨市場與選擇權。
+- `cross-validation` 1.1.1：晨報矩陣同樣建立「美國現貨需求」「選擇權」列。`base.md` 1.0.1：meta 數字不可寫進輸出。
+- 主管對 cross-market-premium 的 USDT 折價修正（1.1.1）已核對：BTC eval 是 USDT/USD 1.0006（溢價）、原始 -0.084%、扣匯差 -0.1439%，屬於第 46 行「USDT 溢價掩蓋美國現貨弱勢」的情況，上游文字與 expected 一致，不需修改。
+- evals：新增 `llm/skills/derivatives-positioning/evals/case-2.json`（BTC 平靜期：百分位 90 期中 51 期同值、爆倉 truncated；`prompt_requirements` 註明需要 meta）；case-1 兩份加入 v0.6 的 meta（未截斷、同值很少），`skill_version` 更新。
+- README 版本紀錄、RESEARCH_NOTES §0 採納表已同步。
+
 ## 進行中
 - 無。
 
@@ -36,6 +46,14 @@
 - 其餘 Sprint 01 的判斷（數字規則、固定格式、news-triage 與 options-sentiment 加 price 群組等）見 `llm/README.md` 與 `docs/RESEARCH_NOTES.md`。
 
 ## 給其他成員的請求
+
+### backend-core（Sprint 01.8 新增，優先）
+- **把 `meta` 送進 prompt**：`apps/api/src/sniffalpha/llm/prompt.py` 的 `EVIDENCE_FIELDS` 加 `"meta"`。沒有它，derivatives-positioning 1.2.0 的百分位可信度與爆倉截斷規則都用不上（skill 目前依「沒有 meta」的規則保守判讀）。擔心長度的話，可以只對 deriv、news 群組帶 meta，或刪掉 news 的 `url`。
+
+### backend-llm（mock.py 擁有者）
+- daily-brief 1.1.0 開始在 market 快照跑 cross-market-premium、options-sentiment，但 `mock.py` 的 `generate()` 對這兩個 skill 用 `Ev(evidence)`（無前綴），晨報會找不到 `btc.cross.*` / `btc.options.*`，輸出 `insufficient_data`。options 的訊息「本幣種不適用」在晨報也不對。建議比照 price-structure 用 `_scored(skill, ..., evs, ...)` 分 BTC、ETH 判讀；report-writer 的晨報 BTC、ETH 兩節依 report-writer 1.2.0 納入跨市場與選擇權。
+- derivatives 的 mock 規則可讀 `meta.ties` / `meta.truncated`（mock 拿得到完整證據），與 skill 1.2.0 一致：同值多時不用百分位，截斷時爆倉只寫「最近一段時間」。
+
 
 ### backend-core：mock 報告審閱（報告 #18 BTC 深度、#13 每日晨報，皆 22:4x UTC 產生）
 `validation.passed` 都是 true，但下列地方交易員讀起來不對勁。依嚴重度排序；P1 是事實錯誤或違反 SKILL 規則。建議寫法中的數字都取自該報告的快照。

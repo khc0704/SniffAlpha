@@ -1,6 +1,6 @@
 ---
 name: cross-market-premium
-version: 1.1.1
+version: 1.2.0
 description: 以扣除 USDT 匯差的 Coinbase 溢價判斷美國現貨需求，並用 USDT/USD 與交易所價差判斷離岸資金與資料品質
 evidence_groups: [cross, price]
 inputs_from_skills: []
@@ -76,6 +76,18 @@ inputs_from_skills: []
 ### confidence
 - 單一時間點的溢價雜訊仍大；只有一個時間點、沒有持續性資料時，最多 `medium`。
 - 溢價只在「略強／略弱」區間時用 `low`。
+
+## market 快照（每日晨報）
+晨報的 market 快照包含 BTC 與 ETH 的跨市場證據，編號帶前綴：`btc.cross.coinbase_premium_adj_pct`、`eth.cross.coinbase_premium_adj_pct`、`btc.cross.usdt_usd`、`btc.cross.okx_binance_spread_pct` 等；價格證據同樣帶前綴（`btc.price.ret_24h`）。
+- **BTC、ETH 分開判讀**：各自用同前綴的溢價對照同前綴的價格報酬，finding 開頭標明幣種（「BTC：」「ETH：」），`evidence_ids` 只引用該幣種的編號。
+- **USDT/USD 只算一個訊號**：`btc.cross.usdt_usd` 與 `eth.cross.usdt_usd` 是同一個 USDT 報價，兩者相同時只寫一次、放在最前面（引用其中一個即可）；兩者明顯不同時，代表抓取時間不同，在 notes 註明。
+- **BTC 與 ETH 的溢價比較**：
+  - 兩者同向且都明顯 → 美國現貨對主流幣的整體需求（或賣壓），訊號較強。
+  - BTC 為正、ETH 為負或接近零 → 美國買盤集中在 BTC。
+  - BTC 為負、ETH 為正 → 美國資金相對偏好 ETH；ETH 在 Coinbase 的流動性較 BTC 低，先確認幅度是否超出雜訊。
+  - 只能比較方向與強弱，不可寫出兩者的差值。
+- `stance` 以 BTC 為主；BTC 與 ETH 的扣匯差溢價方向相反且都明顯時用 `mixed`，並在 notes 說明。
+- 只有一個幣種有資料時，用該幣種判讀，`confidence` 降一級，notes 說明另一個幣種缺資料。
 
 ## 輸出要求
 - `findings`：USDT/USD 狀態、扣匯差溢價水準與含意、與原始溢價的差異（若有意義）、溢價與價格的組合、交易所價差是否正常。

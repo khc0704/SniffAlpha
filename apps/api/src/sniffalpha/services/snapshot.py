@@ -225,9 +225,10 @@ async def deriv_evidence(base: str, prefix: str = "") -> tuple[EvidenceSet, dict
     rates30 = _funding_rates_since(frh, 30)
     pctl = percentile_rank(rate, rates30) if len(rates30) >= 10 else None
     oldest = min((to_float(r.get("fundingTime")) or 0 for r in frh or []), default=0)
-    coverage = rnd((time.time() * 1000 - oldest) / DAY_MS, 1) if oldest else None
+    coverage = rnd(min((time.time() * 1000 - oldest) / DAY_MS, 30), 1) if oldest else None
     add("funding_rate_pctl_30d", "當期資金費率在近 30 日的百分位", rnd(pctl, 0), "index",
-        iso_ms(fr.get("ts")) if fr else None, periods=len(rates30), coverage_days=rnd(min(coverage, 30), 1) if coverage else None,
+        iso_ms(fr.get("ts")) if fr else None, samples=len(rates30),
+        ties=sum(1 for r in rates30 if r == rate) if rate is not None else None, coverage_days=coverage,
         method="midrank")
     ann = rate * 100 * (24 / interval_h) * 365 if rate is not None else None
     add("funding_annualized", "年化資金費率", rnd(ann, 2), "%", iso_ms(fr.get("ts")) if fr else None,
@@ -271,7 +272,8 @@ async def deriv_evidence(base: str, prefix: str = "") -> tuple[EvidenceSet, dict
         liq_meta = {
             "records": len(recent),
             "coverage_from": iso_ms(oldest) if oldest else None,
-            "note": "OKX 公開爆倉單 API 只回傳最近的部分紀錄，金額為可取得範圍內的下限",
+            "truncated": len(liq) >= okx.LIQUIDATION_LIMIT and (oldest or 0) > cutoff,
+            "note": "OKX 公開爆倉單 API 一次最多回傳 100 筆；truncated 為 true 時 24 小時內資料不完整，金額為下限",
         }
     add("liq_long_usd_24h", "24 小時多單爆倉金額（OKX 可取得範圍）", rnd(liq_long, 0), "USD", None, **liq_meta)
     add("liq_short_usd_24h", "24 小時空單爆倉金額（OKX 可取得範圍）", rnd(liq_short, 0), "USD", None, **liq_meta)
@@ -282,8 +284,9 @@ async def deriv_evidence(base: str, prefix: str = "") -> tuple[EvidenceSet, dict
     return ev, {"mark": mpx, "index": ipx}
 
 
-async def cross_evidence(base: str, binance_last: float | None) -> EvidenceSet:
-    ev = EvidenceSet()
+async def cross_evidence(base: str, binance_last: float | None, prefix: str = "") -> EvidenceSet:
+    ev = EvidenceSet(prefix)
+    lp = f"{base} " if prefix else ""
     cb, usdt, okt = await asyncio.gather(
         _safe(ev, "coinbase", coinbase.ticker(base), f"{base}-USD ticker"),
         _safe(ev, "coinbase", coinbase.ticker("USDT"), "USDT-USD ticker"),
@@ -293,7 +296,7 @@ async def cross_evidence(base: str, binance_last: float | None) -> EvidenceSet:
     usdt_px = to_float(usdt.get("price")) if usdt else None
     ok_px = to_float(okt.get("last")) if okt else None
     cb_as_of = _coinbase_time(cb)
-    ev.add("cross.coinbase_premium_pct", "cross", "Coinbase 溢價（USD 對 Binance USDT）",
+    ev.add("cross.coinbase_premium_pct", "cross", lp + "Coinbase 溢價（USD 對 Binance USDT）",
            rnd(pct_change(cb_px, binance_last), 4), "%", "coinbase+binance_spot", cb_as_of,
            {"coinbase_price": cb_px, "binance_price": binance_last})
     ev.add("cross.usdt_usd", "cross", "USDT 兌美元（Coinbase USDT-USD）", sig(usdt_px), "USD", "coinbase",
@@ -301,14 +304,14 @@ async def cross_evidence(base: str, binance_last: float | None) -> EvidenceSet:
     adj = None
     if cb_px is not None and binance_last and usdt_px:
         adj = pct_change(cb_px, binance_last * usdt_px)
-    ev.add("cross.coinbase_premium_adj_pct", "cross", "Coinbase 溢價（扣除 USDT/USD 匯差）", rnd(adj, 4), "%",
+    ev.add("cross.coinbase_premium_adj_pct", "cross", lp + "Coinbase 溢價（扣除 USDT/USD 匯差）", rnd(adj, 4), "%",
            "coinbase+binance_spot", cb_as_of,
            {"coinbase_price": cb_px, "binance_price": binance_last, "usdt_usd": usdt_px,
             "formula": "coinbase_usd / (binance_usdt × usdt_usd) − 1"})
-    ev.add("cross.okx_binance_spread_pct", "cross", "OKX 相對 Binance 現貨價差", rnd(pct_change(ok_px, binance_last), 4),
+    ev.add("cross.okx_binance_spread_pct", "cross", lp + "OKX 相對 Binance 現貨價差", rnd(pct_change(ok_px, binance_last), 4),
            "%", "okx+binance_spot", iso_ms(okt.get("ts")) if okt else None,
            {"okx_price": ok_px, "binance_price": binance_last})
-    return ev
+    return _tag_base(ev, base)
 
 
 def _coinbase_time(row: dict[str, Any] | None) -> str | None:
@@ -316,8 +319,8 @@ def _coinbase_time(row: dict[str, Any] | None) -> str | None:
     return t[:19] + "Z" if t else None
 
 
-async def options_evidence(base: str) -> EvidenceSet:
-    ev = EvidenceSet()
+async def options_evidence(base: str, prefix: str = "") -> EvidenceSet:
+    ev = EvidenceSet(prefix)
     dv, book = await asyncio.gather(
         _safe(ev, "deribit", deribit.dvol(base), "DVOL"),
         _safe(ev, "deribit", deribit.option_book_summary(base), "book summary"),
@@ -350,6 +353,12 @@ async def options_evidence(base: str) -> EvidenceSet:
         meta = {"put_oi": rnd(puts, 1), "call_oi": rnd(calls, 1), "instruments": len(book)}
     ev.add("options.put_call_oi_ratio", "options", f"{base} 選擇權 Put/Call 未平倉比", rnd(ratio, 3), "ratio",
            "deribit", None, meta)
+    return _tag_base(ev, base)
+
+
+def _tag_base(ev: EvidenceSet, base: str) -> EvidenceSet:
+    for item in ev.items:
+        item["meta"].setdefault("base", base)
     return ev
 
 
@@ -461,17 +470,25 @@ async def build_coin_evidence(db: Session, symbol: str, base: str) -> EvidenceSe
 
 async def build_market_evidence(db: Session) -> EvidenceSet:
     out = EvidenceSet()
-    results = await asyncio.gather(
+    (market_ev, (btc_price, btc_last), (btc_deriv, _), (eth_price, eth_last), (eth_deriv, _), btc_opt, eth_opt,
+     news_ev, port_ev) = await asyncio.gather(
         market_evidence(),
         price_evidence("BTCUSDT", "BTC", "btc."),
         deriv_evidence("BTC", "btc."),
         price_evidence("ETHUSDT", "ETH", "eth."),
         deriv_evidence("ETH", "eth."),
+        options_evidence("BTC", "btc."),
+        options_evidence("ETH", "eth."),
         news_evidence(None),
         portfolio_evidence(db),
     )
-    for r in results:
-        out.extend(r[0] if isinstance(r, tuple) else r)
+    btc_cross, eth_cross = await asyncio.gather(
+        cross_evidence("BTC", btc_last, "btc."),
+        cross_evidence("ETH", eth_last, "eth."),
+    )
+    for e in (market_ev, btc_price, btc_deriv, btc_cross, btc_opt, eth_price, eth_deriv, eth_cross, eth_opt,
+              news_ev, port_ev):
+        out.extend(e)
     return out
 
 

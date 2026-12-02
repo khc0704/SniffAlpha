@@ -476,7 +476,7 @@ function FeedbackBar({ report }: { report: Report }) {
           <span className="t-data-sm opacity-80">{report.feedback[r.key]}</span>
         </Button>
       ))}
-      <span className="ml-auto max-sm:w-full max-sm:pt-sm">
+      <span className="ml-auto">
         <LogDecisionButton
           variant="primary"
           symbol={report.symbol}

@@ -8,6 +8,7 @@ from .http import fetch, to_float
 
 SOURCE = "okx"
 BASE = "https://www.okx.com"
+LIQUIDATION_LIMIT = 100
 
 
 def _check(value: Any) -> None:
@@ -76,7 +77,7 @@ async def taker_volume(base: str, limit: int = 24) -> list[list[str]]:
 async def liquidations(base: str) -> list[dict[str, Any]]:
     rows = await _get(
         "/api/v5/public/liquidation-orders",
-        {"instType": "SWAP", "uly": f"{base.upper()}-USDT", "state": "filled"},
+        {"instType": "SWAP", "uly": f"{base.upper()}-USDT", "state": "filled", "limit": LIQUIDATION_LIMIT},
         120,
     )
     details: list[dict[str, Any]] = []

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from datetime import UTC, datetime
 
 import httpx
@@ -68,7 +69,11 @@ def test_v03_evidence_calculations(admin: TestClient, sources) -> None:
     oih = load("okx_oih_4h.json")["data"]
     assert by_id["deriv.oi_change_7d_pct"]["value"] == rnd((float(oih[0][2]) / float(oih[42][2]) - 1) * 100, 2)
     pctl = by_id["deriv.funding_rate_pctl_30d"]
-    assert 0 <= pctl["value"] <= 100 and pctl["meta"]["periods"] >= 80
+    m = pctl["meta"]
+    assert 0 <= pctl["value"] <= 100 and 89 <= m["samples"] <= 91 and m["coverage_days"] == 30
+    rate = float(load("okx_fr.json")["data"][0]["fundingRate"])
+    hist = [float(r.get("realizedRate") or r["fundingRate"]) for r in load("okx_frh.json")["data"][: m["samples"]]]
+    assert m["ties"] == sum(h == rate for h in hist)
 
     klines = load("bn_klines_1d.json")
     closed = [float(k[4]) for k in klines[:-1]]
@@ -76,6 +81,33 @@ def test_v03_evidence_calculations(admin: TestClient, sources) -> None:
     today = datetime.now(UTC).strftime("%Y-%m-%d")
     for eid in ("price.ma20_1d", "price.rsi14_1d", "price.atr14_1d_pct", "price.high_30d", "price.trend_1d"):
         assert by_id[eid]["as_of"] < today, eid
+
+
+def test_liquidation_meta(admin: TestClient, sources) -> None:
+    details = load("okx_liq.json")["data"][0]["details"]
+    ts = [int(d["ts"]) for d in details]
+    span_ms = ts[0] - min(ts)
+    by_id = {e["id"]: e for e in admin.post("/api/snapshots", json={"scope": "coin", "symbol": "BTCUSDT"},
+                                            headers=CSRF).json()["evidence"]}
+    for eid in ("deriv.liq_long_usd_24h", "deriv.liq_short_usd_24h"):
+        m = by_id[eid]["meta"]
+        assert {"records", "coverage_from", "truncated"} <= set(m)
+        assert m["records"] == len(details) if span_ms < 86_400_000 else m["records"] <= len(details)
+        assert m["truncated"] is (len(details) >= 100 and span_ms < 86_400_000)
+
+
+def test_liquidation_not_truncated_below_limit(admin: TestClient, sources) -> None:
+    data = load("okx_liq.json")
+    details = data["data"][0]["details"][:10]
+    now_ms = int(time.time() * 1000)
+    for i, d in enumerate(details):
+        d["ts"] = str(now_ms - i * 60_000)
+    data["data"][0]["details"] = details
+    sources.get("https://www.okx.com/api/v5/public/liquidation-orders").respond(json=data)
+    by_id = {e["id"]: e for e in admin.post("/api/snapshots", json={"scope": "coin", "symbol": "BTCUSDT"},
+                                            headers=CSRF).json()["evidence"]}
+    m = by_id["deriv.liq_long_usd_24h"]["meta"]
+    assert m["records"] == 10 and m["truncated"] is False and m["coverage_from"].endswith("Z")
 
 
 def test_rs_btc_for_altcoin(admin: TestClient, sources) -> None:
@@ -128,6 +160,15 @@ def test_market_snapshot_prefixes(admin: TestClient, sources) -> None:
     assert by_id["btc.price.last"]["group"] == "price"
     assert by_id["btc.price.rs_btc_7d_pct"]["value"] is None
     assert by_id["eth.price.rs_btc_7d_pct"]["value"] is not None
+    for base in ("btc", "eth"):
+        for name in ("cross.coinbase_premium_pct", "cross.coinbase_premium_adj_pct", "cross.usdt_usd",
+                     "cross.okx_binance_spread_pct", "options.dvol", "options.put_call_oi_ratio",
+                     "options.dvol_change_24h", "options.dvol_pctl_30d"):
+            e = by_id[f"{base}.{name}"]
+            assert e["value"] is not None, e["id"]
+            assert e["group"] == name.split(".")[0] and e["meta"]["base"] == base.upper()
+    assert by_id["eth.cross.coinbase_premium_adj_pct"]["label"].startswith("ETH ")
+    assert not [i for i in ids if i.startswith(("cross.", "options."))]
     assert by_id["portfolio.btc.side"]["value"] == "long"
     assert by_id["portfolio.eth.side"]["value"] == "short"
     assert by_id["portfolio.gross_exposure_pct"]["value"] == 25.0

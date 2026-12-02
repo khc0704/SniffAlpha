@@ -1,9 +1,9 @@
 name: daily-brief
-version: 1.0.0
+version: 1.1.0
 report_type: daily_brief
 title: 每日晨報
 scope: market
 stages:
-  - parallel: [market-context, price-structure, derivatives-positioning, news-triage, portfolio-impact]
+  - parallel: [market-context, price-structure, derivatives-positioning, cross-market-premium, options-sentiment, news-triage, portfolio-impact]
   - parallel: [cross-validation, devils-advocate]
   - synthesis: report-writer

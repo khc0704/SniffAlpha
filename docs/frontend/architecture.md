@@ -20,12 +20,13 @@ src/
     (app)/board/             看板
     (app)/coins/[symbol]/    單幣頁
     (app)/reports/           報告列表、[id] 報告閱讀
+    (app)/decisions/         決策紀錄（見 decisions.md）
     (app)/{portfolio,settings,admin}/   frontend-admin 擁有
   components/
     providers.tsx            QueryClient、Tooltip、Toast
     shell/                   AppShell、圖示
     ui/                      設計系統元件（primitives、dialog、toast）
-    board/ charts/ evidence/ report/
+    board/ charts/ evidence/ report/ decisions/
   lib/
     types.ts                 CONTRACTS.md 的 TypeScript 型別
     api.ts                   fetch 包裝
@@ -68,20 +69,25 @@ scripts/e2e-screenshots.cjs  Playwright 端到端流程與截圖
 ## App Shell
 - 鍵盤：第一個 Tab 停在「跳到主要內容」連結（`#main`）。
 - 頂部 2px 品牌漸層線（fixed）。
-- 側欄：≥1280px 240px 完整版；768–1279px 64px 圖示列；<768px 改為底部 5 鍵列（`--size-bottom-nav` 56px）。項目順序依 DESIGN.md：看板、報告、記分板、持倉、設定、（admin）使用者；手機底部列只放前 5 個，所以 admin 在手機上看不到「使用者」。
+- 側欄：≥1280px 240px 完整版；768–1279px 64px 圖示列；<768px 改為底部列（`--size-bottom-nav` 56px）。項目順序依 DESIGN.md：看板、報告、記分板、決策、持倉、設定、（admin）使用者。
+- 手機底部列：前 4 個項目（看板、報告、記分板、決策）＋第 5 格「更多 MORE」。「更多」打開底部 sheet（Radix Dialog，Level 3 `surface-3`，貼在底部列上方），列出其餘項目：持倉、設定、admin 另有使用者。
+  - 選這個方案而不是合併兩個分頁：導覽項目已有 6–7 個，合併任兩頁都會讓其中一頁在手機上找不到入口；sheet 讓每一頁都能到達，admin 在手機上也能進「使用者」。
+  - 目前頁面在 sheet 裡時，「更多」分頁顯示選中狀態；換頁時 sheet 自動關閉。sheet 開啟時其餘畫面 inert，點外面或 Esc 關閉。
+  - 底部固定 4＋1 格，之後新增頁面只會進 sheet，不改變前 4 格。
 - 側欄結構：外層 `absolute inset-y-0` 欄位撐滿整個文件高度（長頁面與整頁截圖時底色不會斷），內層 `<nav>` 為 `sticky` 且高度 `100dvh`。
 - 狀態列 32px：資料健康燈（全部來源 ok → `[LIVE]`；有 error 或沒有任何 ok → `[STALE]`；全部 error 或查詢失敗 → `[ERROR]`；`unknown` 表示來源尚未被呼叫，不算錯誤）、UTC 與台北時鐘（掛載後才開始走，避免 hydration 不一致）、`/api/llm/status` 的預設供應商（mock 顯示 `[MOCK]`）、使用者與登出。
 - 背景：`body.bg-grid` 40px 網格；`.scanlines` 全頁掃描線，reduced motion 時隱藏。
 
 ## 共用元件（frontend-admin 唯讀使用）
 `components/ui/primitives.tsx`：`Zh`（把字串中的中日韓字元包成 `.zh`，讓 label／badge／表頭的字距只作用在拉丁字；`SectionLabel`、`StatTile`、`Field`、`DirectionBadge` 已內建，表頭請用 `<th><Zh>交易對 SYMBOL</Zh></th>`）、`TrendGlyph`（▲▼◆ 統一縮到 0.72em、用 body 字體並微調基線；JetBrains Mono 沒有這些字形，直接寫字元會以全形大小 fallback。`Change`、`DirectionBadge`、K 線讀數已使用，其他頁面顯示漲跌符號請用它）、`Button`（primary／secondary／ghost／danger，`loading` 顯示 `PROCESSING…`＋旋轉方塊，`aria-pressed` 會變成實心）、`ButtonLink`、`Panel`（`title` 字串會自動加 `//`、`raised`、`chamfer`、`hud`）、`HudCorners`、`SectionLabel`、`PageHeader`、`StatTile`、`Change`（▲▼＋正負號＋漲跌色）、`DirectionBadge`、`ConfidenceBadge`、`TickerChip`、`StatusLight`、`Field`、`Input`、`Select`、`EmptyState`（`// NO SIGNAL — …`）、`ErrorState`（`[ERROR]`＋重試＋可展開技術細節）、`Skeleton`、`SkeletonRows`、`Caption`。
-`components/ui/dialog.tsx`：`Dialog`、`ConfirmDialog`（危險動作確認）。`components/ui/toast.tsx`：`useToast().push({kind,title,body})`，錯誤不自動消失。
+`components/ui/dialog.tsx`：`Dialog`（`size` md 480px／lg 600px）、`ConfirmDialog`（危險動作確認）。`components/ui/toast.tsx`：`useToast().push({kind,title,body})`，錯誤不自動消失。
 
 ## 頁面
 - `/board`：數據磚（恐懼貪婪、BTC 市占、總市值＋24h、穩定幣）＋觀察清單表格（FlashCell 在數值變動時閃底色 600ms；手機只留交易對、價格、24h）＋搜尋加入（combobox，↑↓ Enter Esc）＋每列 REPORT／移除＋「產生每日晨報」。
 - `/coins/[symbol]`：數據磚（在觀察清單時用看板資料，否則由 1h K 線推算 24h 數據）、K 線＋成交量（15m／1h／4h／1d；桌面 420px、手機 240px；十字游標時頂部顯示 OHLC）、建立資料快照（依 group 分面板）、產生深度報告、此幣近期報告。
 - `/reports`：列表，類型與交易對篩選寫在 URL query。
 - `/reports/[id]`：見 `report-viewer.md`。
+- `/decisions`：決策紀錄，見 `decisions.md`。報告頁回饋列與單幣頁按鈕列也有「記錄決策」入口。
 
 ## 驗證
 ```bash
@@ -90,4 +96,4 @@ npm run lint && npm run build
 # 端到端：需要後端與前端都在跑
 NODE_PATH=/opt/node-tools/node_modules WEB_URL=http://127.0.0.1:3000 node scripts/e2e-screenshots.cjs
 ```
-腳本流程：登入 → 看板 → 單幣頁 → 建立快照 → 產生深度報告 → 等報告完成 → 報告頁（含 tooltip）→ 以 `page.route` 改寫回應截取「檢查警告」「生成中」「失敗」三種狀態（`07-*-stub`，只用於視覺審查）→ 報告列表，桌面 1440×900 與手機 390×844 各一輪，截圖存 `apps/web/.screenshots/`。環境變數：`SA_USER`、`SA_PASS`（預設 admin／admin1234）、`SA_SYMBOL`、`SA_REPORT_ID`（指定則不重新產生報告）。
+腳本流程：登入 → 看板 → 單幣頁 → 建立快照 → 產生深度報告 → 等報告完成 → 報告頁（含 tooltip）→ 以 `page.route` 改寫回應截取「檢查警告」「生成中」「失敗」三種狀態（`07-*-stub`，只用於視覺審查）→ 報告列表 → 決策紀錄（從報告頁記錄一筆、從單幣頁記錄一筆、決策頁輸入不存在的交易對驗證 `unknown_symbol`、列表、抽屜、PATCH 成 CLOSED；手機截 MORE sheet），桌面 1440×900 與手機 390×844 各一輪，截圖存 `apps/web/.screenshots/`。環境變數：`SA_USER`、`SA_PASS`（預設 admin／admin1234）、`SA_SYMBOL`、`SA_REPORT_ID`（指定則不重新產生報告）、`SA_ONLY=decisions`（只跑決策流程，報告取該交易對最新完成的深度報告）。決策不可刪除，每跑一次桌面流程會在資料庫多兩筆標 `e2e`／`spot` 的決策。

@@ -45,9 +45,9 @@ function dotClass(d: Decision, today: string | null) {
   return isReviewDue(d, today) ? "bg-accent-yellow" : DOT[d.status];
 }
 
-function StatusCell({ d, today }: { d: Decision; today: string | null }) {
+function StatusCell({ d, today, wrap = false }: { d: Decision; today: string | null; wrap?: boolean }) {
   return (
-    <span className="flex flex-wrap items-center gap-xs">
+    <span className={clsx("flex items-center gap-xs", wrap && "flex-wrap")}>
       <DecisionStatusBadge status={d.status} />
       {isReviewDue(d, today) && <ReviewDueBadge />}
     </span>
@@ -68,7 +68,7 @@ function DecisionTable({ rows, today, onOpen }: { rows: Decision[]; today: strin
             <th scope="col" className="num"><Zh>決策時價格</Zh></th>
             <th scope="col" className="num"><Zh>決策後漲跌</Zh></th>
             <th scope="col"><Zh>狀態</Zh></th>
-            <th scope="col" className="pr-lg"><Zh>建立者</Zh></th>
+            <th scope="col" className="pr-lg max-xl:hidden"><Zh>建立者</Zh></th>
           </tr>
         </thead>
         <tbody>
@@ -85,10 +85,10 @@ function DecisionTable({ rows, today, onOpen }: { rows: Decision[]; today: strin
               <td>
                 <ActionBadge action={d.action} />
               </td>
-              <td>
+              <td className="w-full max-w-0 min-w-[160px]">
                 <button
                   type="button"
-                  className="t-body-sm block max-w-[300px] truncate text-left text-ink hover:text-primary xl:max-w-[420px]"
+                  className="t-body-sm block w-full truncate text-left text-ink hover:text-primary"
                   onClick={(e) => {
                     e.stopPropagation();
                     onOpen(d.id);
@@ -105,7 +105,7 @@ function DecisionTable({ rows, today, onOpen }: { rows: Decision[]; today: strin
               <td>
                 <StatusCell d={d} today={today} />
               </td>
-              <td className="t-data-sm pr-lg text-ink-muted">{d.created_by?.username}</td>
+              <td className="t-data-sm pr-lg text-ink-muted max-xl:hidden">{d.created_by?.username}</td>
             </tr>
           ))}
         </tbody>
@@ -125,7 +125,7 @@ function DecisionCards({ rows, today, onOpen }: { rows: Decision[]; today: strin
             <span className="flex flex-wrap items-center gap-xs">
               <span className="ticker-chip">{d.symbol}</span>
               <ActionBadge action={d.action} />
-              <StatusCell d={d} today={today} />
+              <StatusCell d={d} today={today} wrap />
             </span>
             <span className="t-body-sm line-clamp-2 text-ink">{d.thesis}</span>
             <span className="t-data-sm flex flex-wrap items-center gap-x-md text-ink-muted">

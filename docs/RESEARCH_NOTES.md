@@ -1,12 +1,12 @@
 # 研究筆記（crypto-researcher）
 
-最後更新：2026-12-02 22:58 UTC（Sprint 01.5）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。標示「已採納」的項目已進入 CONTRACTS v0.2 / v0.3。
+最後更新：2026-12-02 23:09 UTC（Sprint 01.8）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。標示「已採納」的項目已進入 CONTRACTS v0.2 / v0.3。
 
 ---
 
 ## 0. 對契約的建議與採納狀態
 
-最後核對：2026-12-02 22:57 UTC，對照 CONTRACTS v0.3 與後端程式。
+最後核對：2026-12-02 23:09 UTC，對照 CONTRACTS v0.6 與後端程式。
 
 ### 已採納
 | 建議 | 採納於 | skill 端的對應 |
@@ -21,10 +21,19 @@
 | 證據目錄前三大建議第 1 項：`deriv.funding_rate_pctl_30d`、`deriv.oi_change_7d_pct`、`options.dvol_change_24h`、`options.dvol_pctl_30d` | 契約 v0.3 §5 | derivatives-positioning 1.1.0、options-sentiment 1.1.0 |
 | 第 2 項：`cross.usdt_usd`、`cross.coinbase_premium_adj_pct`、OKX 端定義為現貨、`price.rs_btc_7d_pct` | 契約 v0.3 §5 | cross-market-premium 1.1.0、price-structure 1.1.0 |
 | 日線指標只用已收盤日 K | 契約 v0.3 §5 | price-structure 1.1.0 新增「資料時間」段落 |
+| 爆倉證據加 `meta.records`、`meta.coverage_from`、`meta.truncated` | 契約 v0.6 §5 | derivatives-positioning 1.2.0：截斷時爆倉降級 |
+| 資金費率百分位加 `meta.samples`、`meta.ties`、`meta.coverage_days` | 契約 v0.6 §5 | derivatives-positioning 1.2.0：依同值比例判斷百分位可信度 |
+| 晨報 market 快照加入 BTC、ETH 的 cross 與 options 證據 | 契約 v0.6 §5 | daily-brief 1.1.0 加跑 cross-market-premium、options-sentiment（兩者 1.2.0 新增晨報段落） |
 
 ### 尚未採納（待主管決定）
 | # | 建議 | 理由 |
 |---|---|---|
+| 1 | **prompt 的 Evidence 加入 `meta`**（`apps/api/src/sniffalpha/llm/prompt.py` 的 `EVIDENCE_FIELDS` 加 `"meta"`；若擔心長度，可只對 deriv、news 群組加，或刪除 news 的 `url`） | v0.6 的百分位與爆倉 meta 只有進到 prompt，LLM 才看得到；目前 skill 只能依「沒有 meta」的規則保守判讀。新聞的 `meta.summary` 也能讓 news-triage 少靠標題猜測。 |
+| 2 | ReportOutput 加 `data_gaps: [str]`（v0.4 之後的版本） | 讓「缺什麼資料」成為結構化欄位。 |
+| 3 | 檢查器加簡體字偵測與禁用字詞（保證、必漲、必跌）掃描 | 部分模型會混入簡體字或確定性語氣。 |
+| 4 | 證據目錄其餘建議（交割合約年化基差、25-delta skew、期限結構、韓國溢價、一手公告來源等），見下方 (a) | 價值高但需要新的端點或收集器。 |
+
+---|---|---|
 | 1 | 爆倉證據加 `meta.coverage_from`、`meta.truncated` | OKX 爆倉端點回傳筆數有限（未確認上限），劇烈行情時 24h 總和可能被截斷而低估；目前 skill 只能比較多空兩邊。 |
 | 2 | 晨報 market 快照加入 `btc.cross.coinbase_premium_adj_pct`、`btc.options.dvol` / `dvol_change_24h` / `dvol_pctl_30d` | 美國現貨需求與 BTC 的隱含波動是晨報最常被問到的兩件事；加入後 daily-brief 可加跑 cross-market-premium、options-sentiment。 |
 | 3 | ReportOutput 加 `data_gaps: [str]`（v0.4） | 讓「缺什麼資料」成為結構化欄位。 |
@@ -61,7 +70,7 @@
 | `oi_usd`、`oi_change_24h_pct` | 強 | 以 USD 計價的 OI 會隨價格自動變動。後端已把 `oi_change_24h_pct` 改為以幣計價（label 註明「以幣計」），這是正確做法，建議契約 §5 的說明同步改寫；`oi_usd` 只當規模背景。 |
 | `long_short_account_ratio` | 弱 | 帳戶數比例、偏散戶。OKX 另有菁英交易員（top trader）多空持倉比的 rubik 端點（未確認名稱與可用性），比帳戶比更有參考價值。 |
 | `taker_buy_sell_ratio_24h` | 中 | 24h 總量反應慢；建議另加 `_1h` 或 `_4h`。 |
-| `liq_long_usd_24h` / `liq_short_usd_24h` | 弱到中 | 只有 OKX；`/api/v5/public/liquidation-orders` 每次回傳筆數有限（未確認上限與可回溯時間），**劇烈行情時 24h 總和很可能被截斷而低估**。建議 `meta` 附 `coverage_from`、`truncated: bool`。沒有歷史基準，只能比較多空兩邊。 |
+| `liq_long_usd_24h` / `liq_short_usd_24h` | 弱到中 | 只有 OKX；`/api/v5/public/liquidation-orders` 每次回傳筆數有限（未確認上限與可回溯時間），**劇烈行情時 24h 總和很可能被截斷而低估**。建議 `meta` 附 `coverage_from`、`truncated: bool`。沒有歷史基準，只能比較多空兩邊。 | **已採納：v0.6 新增 `meta.records`、`meta.coverage_from`、`meta.truncated`。**
 | `basis_pct` | 中 | 永續標記價對指數價的基差很小、主要由資金費率機制錨定，資訊量有限。 |
 
 缺少的：
@@ -118,7 +127,7 @@
 ### 對證據目錄的前三大建議（摘要）
 1. **加入相對自身歷史的位置**：`deriv.funding_rate_pctl_30d`、`deriv.oi_change_7d_pct`（以幣計）、`options.dvol_change_24h` / `options.dvol_pctl_30d`。資料都在現有端點裡，成本低，能把固定門檻換成 regime 自適應門檻。 **已採納（v0.3）。**
 2. **修正跨市場溢價**：新增 `cross.usdt_usd` 與扣除匯差的溢價、改用中價、明確定義 OKX 端為現貨；並為山寨幣加相對 BTC 強弱 `price.rs_btc_7d_pct`。 **已採納（v0.3）。**
-3. **標示資料覆蓋範圍**：爆倉的 `coverage_from` / `truncated`、資金費率週期、新聞的媒體與聚類。讓 LLM 與讀者知道一個數字代表多大範圍，避免把 OKX 的局部數據當成全市場。 **部分採納**：新聞媒體名、資金費率週期已採納；爆倉覆蓋範圍未採納。
+3. **標示資料覆蓋範圍**：爆倉的 `coverage_from` / `truncated`、資金費率週期、新聞的媒體與聚類。讓 LLM 與讀者知道一個數字代表多大範圍，避免把 OKX 的局部數據當成全市場。 **大部分已採納**：新聞媒體名、資金費率週期（v0.2）、爆倉覆蓋範圍與百分位樣本資訊（v0.6）；新聞聚類未採納。meta 尚未送進 prompt（見 §0）。
 
 ---
 

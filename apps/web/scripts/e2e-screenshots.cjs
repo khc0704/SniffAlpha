@@ -150,6 +150,14 @@ async function decisionFlow(page, vp, reportId) {
     log("unknown_symbol mapped OK");
   }
 
+  if (vp.name === "mobile" && reportId) {
+    await waitReport(page, reportId);
+    await page.getByRole("button", { name: /記錄決策/ }).click();
+    await page.getByRole("dialog").waitFor();
+    await shot(page, vp, "09-decision-dialog-empty", false);
+    await page.keyboard.press("Escape");
+  }
+
   await page.goto(`${BASE}/decisions`);
   await page.getByText("ENTRIES").first().or(page.getByText(/NO SIGNAL/).first()).waitFor({ timeout: 30000 });
   await shot(page, vp, "10-decisions");
@@ -170,6 +178,25 @@ async function decisionFlow(page, vp, reportId) {
       await shot(page, vp, "10-decision-drawer-closed", false);
     }
     await page.keyboard.press("Escape");
+  }
+
+  if (vp.name === "desktop") {
+    const mePattern = "**/api/auth/me";
+    await page.route(mePattern, async (route) => {
+      const res = await route.fetch();
+      const me = await res.json();
+      await route.fulfill({ response: res, json: { ...me, role: "researcher" } });
+    });
+    await page.goto(`${BASE}/decisions`);
+    await page.getByText("READ ONLY").first().waitFor({ timeout: 30000 });
+    const first = page.locator("table.data-table tbody tr button").first();
+    if (await first.count()) {
+      await first.click();
+      await page.getByRole("dialog").getByText("研究員為唯讀").waitFor({ timeout: 15000 });
+    }
+    await shot(page, vp, "12-decisions-researcher-stub", false);
+    log("researcher read-only view OK");
+    await page.unroute(mePattern);
   }
 
   if (vp.name === "mobile") {

@@ -19,13 +19,13 @@ llm/
    - 第一階段（各自獨立判讀）：`price-structure`、`derivatives-positioning`、`cross-market-premium`、`options-sentiment`、`news-triage`、`market-context`、`portfolio-impact`
    - 第二階段（讀第一階段的輸出）：`cross-validation`（印證與矛盾矩陣）、`devils-advocate`（最強反方）
    - 綜合：`report-writer` 產出最終報告
-3. 每次呼叫的 prompt：系統訊息是 `base.md`；使用者訊息依序是 SKILL 本文 → `## Task Context`（報告類型、範圍、標的、快照時間）→ `## Evidence`（依 `evidence_groups` 過濾，每筆只送 `id`、`label`、`value`、`unit`、`source`、`as_of`）→ `## Upstream Skill Outputs`（依 `inputs_from_skills`，以 skill 名稱為鍵的物件；沒有執行或被略過的 skill 不會出現）。輸出受 JSON Schema 約束（SkillOutput / ReportOutput，見 CONTRACTS §4）。
+3. 每次呼叫的 prompt：系統訊息是 `base.md`；使用者訊息依序是 SKILL 本文 → `## Task Context`（報告類型、範圍、標的、快照時間）→ `## Evidence`（依 `evidence_groups` 過濾，每筆目前只送 `id`、`label`、`value`、`unit`、`source`、`as_of`；已請 backend-core 加入 `meta`，讓 derivatives-positioning 判斷百分位可信度與爆倉是否截斷，加入前 skill 依「沒有 meta」的規則保守判讀）→ `## Upstream Skill Outputs`（依 `inputs_from_skills`，以 skill 名稱為鍵的物件；沒有執行或被略過的 skill 不會出現）。輸出受 JSON Schema 約束（SkillOutput / ReportOutput，見 CONTRACTS §4）。
 4. 自動檢查器追溯報告中每一個數字與證據編號（CONTRACTS §4.3）。
 
 | 報告 | agent | 快照 | 第一階段 |
 |---|---|---|---|
 | 單幣深度報告 `coin_deep_dive` | `coin-deep-dive.yaml` | coin | 七個全跑 |
-| 每日晨報 `daily_brief` | `daily-brief.yaml` | market（BTC、ETH 證據帶 `btc.` / `eth.` 前綴） | 不跑 `cross-market-premium`、`options-sentiment`（market 快照沒有 cross、options 證據） |
+| 每日晨報 `daily_brief` | `daily-brief.yaml` | market（BTC、ETH 的 price、deriv、cross、options 證據帶 `btc.` / `eth.` 前綴） | 七個全跑（agent 1.1.0 起）；各 skill 的「market 快照」段落規定 BTC、ETH 分開判讀 |
 
 ## 設計原則（為什麼規則長這樣）
 
@@ -159,4 +159,11 @@ inputs_from_skills: []                 # 第二階段以後才需要
 | 2026-12-02 | cross-validation | 1.1.0 | 矩陣改用新證據（百分位、OI 7d、扣匯差溢價、DVOL 變化、相對 BTC 強弱）；禁止持倉列；新增兩個必查組合。 |
 | 2026-12-02 | report-writer | 1.1.0 | `key_evidence` 只放支持方向的證據；反方論點必須削弱方向且有證據；情境命名與方向一致、觸發價位取最近的證據價位、不寫操作建議；失效條件要寫出方向；持倉逐項說明與方向的關係。 |
 | 2026-12-02 | devils-advocate | 1.0.1 | 措辭：現貨承接改指扣匯差 Coinbase 溢價、槓桿過熱改指百分位與絕對水準。 |
+| 2026-12-02 | daily-brief（agent） | 1.1.0 | 第一階段加入 cross-market-premium、options-sentiment（CONTRACTS v0.6：market 快照有 BTC/ETH 的 cross 與 options 證據）。 |
+| 2026-12-02 | cross-market-premium | 1.2.0 | 新增「market 快照」段落：BTC、ETH 分開判讀、USDT/USD 只算一個訊號、兩幣溢價比較。 |
+| 2026-12-02 | options-sentiment | 1.2.0 | 新增「market 快照」段落：BTC、ETH 分開判讀與兩幣比較；適用範圍檢查涵蓋前綴證據。 |
+| 2026-12-02 | derivatives-positioning | 1.2.0 | 依 `meta.samples` / `meta.ties` / `meta.coverage_days` 判斷資金費率百分位可信度；`meta.truncated` 時爆倉降級為「最近一段時間」且不作為組合的必要條件；`meta` 數字不寫進輸出。 |
+| 2026-12-02 | report-writer | 1.2.0 | 晨報「市場總覽」「BTC」「ETH」三節的內容與順序納入跨市場與選擇權。 |
+| 2026-12-02 | cross-validation | 1.1.1 | 晨報的矩陣同樣建立「美國現貨需求」「選擇權」列。 |
+| 2026-12-02 | base.md | 1.0.1 | `meta` 是資料、可以判讀，但 `meta` 裡的數字不可寫進輸出。 |
 

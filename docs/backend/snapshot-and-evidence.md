@@ -6,7 +6,7 @@ POST /api/snapshots ─► services/snapshot.py
    ├─ price_evidence   ← adapters/binance_spot（ticker/24hr、klines 1d×260、1h×721；非 BTC 另取 BTCUSDT ticker 與 1h×721）
    ├─ deriv_evidence   ← adapters/okx（funding、funding history×100、OI、OI history 1H×25 與 4H×43、多空比、taker、爆倉、mark、index）
    ├─ cross_evidence   ← adapters/coinbase（{BASE}-USD、USDT-USD）、adapters/okx（spot ticker）＋ Binance 最新價
-   ├─ options_evidence ← adapters/deribit（DVOL 近 31 天 1h、book summary；僅 BTC / ETH）
+   ├─ options_evidence ← adapters/deribit（DVOL 近 31 天 1h、book summary；僅 BTC / ETH，market 快照兩幣都抓）
    ├─ market_evidence  ← adapters/alternative_me、coingecko、defillama
    ├─ news_evidence    ← adapters/rss（五個 RSS，依 base 與幣名過濾）
    └─ portfolio_evidence ← positions 表 ＋ Binance ticker（算 pnl）
@@ -52,11 +52,11 @@ POST /api/snapshots ─► services/snapshot.py
 - 趨勢：`up` = 價 > MA20 > MA50 且 MA50 五日斜率 > 0；`down` 反之；其餘 `range`（規則寫在 `meta.rule`）。
 - 資金費率：OKX 回傳的小數 ×100；週期由 `fundingTime` 與 `nextFundingTime` 推得（`meta.interval_hours`），年化 = 費率 × (24 / 週期) × 365。
 - 7 日平均資金費率：近 7 日已結算的 `realizedRate` 平均。
-- 資金費率 30 日百分位 `funding_rate_pctl_30d`：當期費率在近 30 日已結算費率中的 midrank 百分位 =（小於的筆數 + 0.5 × 相等的筆數）÷ 總筆數 × 100，取整數。用 midrank 是因為很多幣種的費率長期停在 0.01% 上限，用「小於等於」會把全部相等的情況算成 100。OKX 一次最多回 100 期：8 小時週期約 33 天；1 或 4 小時週期的幣種涵蓋不到 30 天（看 `meta.coverage_days`、`meta.periods`）。少於 10 期時為 `null`。
+- 資金費率 30 日百分位 `funding_rate_pctl_30d`：當期費率在近 30 日已結算費率中的 midrank 百分位 =（小於的筆數 + 0.5 × 相等的筆數）÷ 總筆數 × 100，取整數。用 midrank 是因為很多幣種的費率長期停在 0.01% 上限，用「小於等於」會把全部相等的情況算成 100。OKX 一次最多回 100 期：8 小時週期約 33 天；1 或 4 小時週期的幣種涵蓋不到 30 天。少於 10 期時為 `null`。`meta` 讓讀者判斷百分位可不可信：`samples`（用到的期數）、`ties`（與當期費率完全相同的期數；很多期都停在同一個值時，百分位只是 midrank 的中間值，參考價值低）、`coverage_days`（最舊一期距今天數，上限 30）。
 - OI 24h 變化：OKX OI 歷史（1H）以幣計的 `oiCcy` 比較，避免價格漲跌混入（`meta.basis = coin`）。
 - OI 7 日變化 `oi_change_7d_pct`：OKX OI 歷史 4H × 43 筆，最新一筆與 42 筆前（剛好 7 天）的 `oiCcy` 比較。1H 的 `limit` 上限是 100，涵蓋不到 7 天，所以改用 4H；代價是 `as_of` 最多落後 4 小時。`meta.compared_to` 是比較基準的時間。
 - 主動買賣量比：最近 24 根 1H 的 buyVol 總和 ÷ sellVol 總和。
-- 爆倉：OKX 公開爆倉單只回最近部分紀錄，取 24 小時內者，金額 = 張數 × ctVal × 破產價；`posSide=long` 計為多單爆倉。`meta.records`、`meta.coverage_from` 說明涵蓋範圍。
+- 爆倉：OKX 公開爆倉單一次最多回 100 筆（`okx.LIQUIDATION_LIMIT`），取 24 小時內者，金額 = 張數 × ctVal × 破產價；`posSide=long` 計為多單爆倉。`meta.records` 是 24 小時內的筆數，`meta.coverage_from` 是回傳資料中最早一筆的時間，`meta.truncated` = 回傳筆數達到 100 **且**最早一筆仍在 24 小時內：代表 24 小時內還有更早的爆倉沒拿到，金額只是下限。行情劇烈時 BTC 的 100 筆可能只涵蓋 1–2 小時。
 - 基差：OKX 永續標記價 ÷ 現貨指數價 − 1。
 - Coinbase 溢價（原始）`coinbase_premium_pct`：Coinbase `{BASE}-USD` 價 ÷ Binance `{BASE}USDT` 價 − 1，未扣 USDT/USD 匯差。
 - USDT/USD `usdt_usd`：Coinbase `USDT-USD` ticker 的 `price`。
@@ -87,4 +87,6 @@ POST /api/snapshots ─► services/snapshot.py
 - `news.item_N` 的 label 為「新聞 N（媒體名）」，`meta` 含 `url`、`source`（媒體顯示名）、`published_at`、`summary`。
 
 ## market 快照
-`market` 快照的 BTC / ETH price 與 deriv 證據 id 加小寫前綴（`btc.price.ret_24h`、`eth.deriv.oi_change_7d_pct`、`eth.price.rs_btc_7d_pct`；`btc.price.rs_btc_7d_pct` 為 `null`），`group` 不變（仍是 `price` / `deriv`），所以 skill 的 `evidence_groups` 篩選照樣有效；`label` 前面加上幣名、`meta.base` 標示幣種。
+`market` 快照的 BTC / ETH 的 price、deriv、cross、options 證據 id 都加小寫前綴（`btc.price.ret_24h`、`eth.deriv.oi_change_7d_pct`、`eth.price.rs_btc_7d_pct`、`btc.cross.coinbase_premium_adj_pct`、`eth.options.dvol_pctl_30d`；`btc.price.rs_btc_7d_pct` 為 `null`），`group` 不變（仍是 `price` / `deriv` / `cross` / `options`），所以 skill 的 `evidence_groups` 篩選照樣有效；`label` 前面加上幣名、`meta.base` 標示幣種。`btc.cross.usdt_usd` 與 `eth.cross.usdt_usd` 是同一個 Coinbase USDT-USD 報價（共用快取），各自保留是為了讓每個幣的扣匯差溢價都能在同前綴內追溯。
+
+抓取順序：market、兩幣的 price／deriv／options、news、portfolio 先平行抓；cross 需要 Binance 最新價，等 price 完成後兩幣再平行抓。

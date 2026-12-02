@@ -1,6 +1,6 @@
 ---
 name: report-writer
-version: 1.1.0
+version: 1.2.0
 description: 綜合所有 skill 輸出與證據，撰寫最終報告（ReportOutput）：方向、信心度、時間尺度、交叉驗證、反方、情境、失效條件與各區塊內文
 evidence_groups: [price, deriv, cross, options, market, news, portfolio]
 inputs_from_skills: [price-structure, derivatives-positioning, cross-market-premium, options-sentiment, news-triage, market-context, portfolio-impact, cross-validation, devils-advocate]
@@ -28,7 +28,7 @@ inputs_from_skills: [price-structure, derivatives-positioning, cross-market-prem
 3. `bullish` 需要同時滿足：加總明顯為正（大約超過總權重的三分之一）、price-structure 不是 `bearish`、cross-validation 的 stance 不是 `bearish`。
 4. `bearish`：鏡像條件。
 5. 其餘情況 → `neutral`。cross-validation 為 `mixed` 時，除非價格與衍生品同向，否則用 `neutral`。
-6. `daily_brief` 的方向指整體加密市場（以 BTC 為主）。
+6. `daily_brief` 的方向指整體加密市場（以 BTC 為主）。晨報的獨立群組同樣包含 cross、options（BTC、ETH 皆有），`high` 的條件與深度報告相同。
 
 ## 信心度 `confidence`
 - 起點：cross-validation 的 `confidence`（缺少時從 `medium` 開始）。
@@ -98,9 +98,9 @@ inputs_from_skills: [price-structure, derivatives-positioning, cross-market-prem
   5. `選擇權`（只有 BTC、ETH 且有 `options.*` 證據時才放；其他幣省略這一節）
   6. `市場情緒與總經`
 - `daily_brief`：
-  1. `市場總覽`（market-context）
-  2. `BTC`（`btc.` 前綴的價格與衍生品）
-  3. `ETH`（`eth.` 前綴的價格與衍生品，並用 `eth.price.rs_btc_7d_pct` 說明與 BTC 的相對強弱）
+  1. `市場總覽`（market-context：風險偏好、情緒、穩定幣流動性、BTC 市占；USDT/USD 偏離常態時在此說明，因為它影響全市場而不是單一幣種）
+  2. `BTC`（`btc.` 前綴的證據，依序：價格結構 → 衍生品與槓桿 → 美國現貨需求（扣匯差 Coinbase 溢價）→ 選擇權（DVOL 百分位與 24h 變化、P/C）。來源是 price-structure、derivatives-positioning、cross-market-premium、options-sentiment 中標明「BTC：」的 findings）
+  3. `ETH`（`eth.` 前綴的證據，順序同 BTC；開頭先用 `eth.price.rs_btc_7d_pct` 說明 ETH 相對 BTC 的強弱，並指出 ETH 與 BTC 在衍生品、溢價、選擇權上不同步的地方）
   4. `消息面`
   5. `今日關注`（今天要盯的 3–5 個可觀察條件：離現價最近的證據價位（24h 高低、MA20）、資金費率百分位與 OI 的轉折、重大消息的後續確認；不要只是重複 `scenarios`）
   6. `持倉檢視`（逐一部位；沒有持倉資料時寫「目前沒有持倉資料」）

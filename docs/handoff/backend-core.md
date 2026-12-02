@@ -1,6 +1,6 @@
 # 交接檔：backend-core（後端 A）
 
-最後更新：2026-12-02 23:04 UTC
+最後更新：2026-12-02 23:09 UTC
 
 ## 已完成
 - M1：設定（`config.py`）、模型（`models.py`）、Alembic 初始 migration（`migrations/versions/bc3cf3615401_initial_schema.py`，啟動時自動 `upgrade head`）、argon2 認證、`sa_session` cookie（7 天滑動）、CSRF middleware（`main.py`）、角色、admin 使用者管理、bootstrap admin、`/api/health`、`/api/system/sources`、CLI（`serve`、`create-admin`、`sync-instruments`）。
@@ -35,8 +35,22 @@
 - 23:02 再次重啟 API（含 decisions）：`GET /api/scoreboard` → 200、`GET /api/decisions` → 200（皆以 admin 登入）。冒煙：BTC 71/71、SOL 65/65、每日晨報 96/96，`passed=true`、`warnings=[]`、輸出無「億」。
 - 23:02 `uv run pytest` 205 passed（含 backend-quality 的 `test_decisions.py`；前一次跑有一個 decisions 測試失敗，單獨重跑與全套重跑都通過，判斷是對方檔案寫到一半）、`uv run ruff check` 全過。
 
+- Sprint 01.5 已被主管驗收並提交。
+
+## Sprint 01.8（23:05 起，契約 v0.6 §5）
+已完成：
+- market 快照加入 `btc.`／`eth.` 前綴的 cross（`coinbase_premium_pct`、`coinbase_premium_adj_pct`、`usdt_usd`、`okx_binance_spread_pct`）與 options（`dvol`、`put_call_oi_ratio`、`dvol_change_24h`、`dvol_pctl_30d`）。`cross_evidence`／`options_evidence` 新增 `prefix` 參數，label 加幣名，`meta.base` 由 `_tag_base` 補上（coin 快照也有）。`build_market_evidence` 先平行抓 price／deriv／options／market／news／portfolio，再用兩幣最新價平行抓 cross。
+- `deriv.funding_rate_pctl_30d` 的 meta 改為 `samples`、`ties`、`coverage_days`（上限 30）、`method`（原本的 `periods` 已改名為 `samples`）。
+- 爆倉證據 meta：`records`、`coverage_from`、`truncated`（回傳筆數達 `okx.LIQUIDATION_LIMIT`＝100 且最早一筆仍在 24 小時內）；`okx.liquidations` 明確帶 `limit=100`。實測 23:07：BTC、ETH 的 100 筆都只涵蓋到 21:45，`truncated=true`。
+- 測試：`test_liquidation_meta`、`test_liquidation_not_truncated_below_limit`；v0.3 測試改驗 `samples`／`ties`／`coverage_days`；market 快照測試逐項驗兩幣 cross／options 的值、group、`meta.base`，以及沒有未加前綴的 cross／options。
+- `docs/backend/snapshot-and-evidence.md` 已更新（百分位 meta、爆倉 truncated、market 快照內容與抓取順序）。
+- 23:07 重啟 API：scoreboard、decisions、llm/status、system/sources 都回 200。冒煙（真實資料，mock）：每日晨報（agent 1.1.0）113/113、BTC 80/80、SOL 71/71，全部 `passed=true`、`warnings=[]`。
+- `uv run pytest` 207 passed、`uv run ruff check` 全過（23:07）。
+
 進行中：
-- 無。Sprint 01.5（我的範圍：項目 1、2、4）、scoreboard／decisions 註冊、warnings 斷言、重啟皆完成。
+- 無。
+
+更正：我 23:01 回報 cross-market-premium SKILL 第二條也寫反，這是錯的。原始溢價約 0、扣匯差溢價為負時，(1+raw)/u − 1 < 0 代表 u > 1，確實是 USDT 溢價。主管只修正了第一條（1.1.1）。
 
 給研究員／主管的發現：
 - `llm/skills/cross-market-premium/SKILL.md`「原始溢價與扣匯差溢價的差異」第一條方向寫反：原始溢價為負、扣匯差溢價接近零，代表 Binance 的 USDT 報價偏高，也就是 **USDT 兌美元折價**（`cross.usdt_usd` < 1），不是 USDT 溢價；第二條同理應為 USDT 折價掩蓋（不是溢價）。現值 0.99875 正是這個情況。
@@ -49,6 +63,10 @@
 1. 有真實 LLM key 時，用 `SNIFFALPHA_LLM_PROVIDER=gemini` 跑一份 BTC 深度報告，看 `llm_calls` 與 `validation`。
 2. 若想讓前端看得到 mock 的步驟逐一完成，可在 `MockProvider` 加可選的延遲參數（預設 0，建構子仍不可有必填參數）。
 3. 見下方 Sprint 02 建議。
+
+## 所有權（23:05 更新）
+- `models.py`、`migrations/` 回到我手上（backend-quality 已在 `models.py` 末尾加 `Decision`，migration `1f8ab3823784` 已在）。
+- `llm/providers/mock.py` 歸 backend-llm；`llm/validator.py`、`routers/decisions.py` 等歸 backend-quality；`routers/scoreboard.py`、`services/scoreboard.py` 歸 backend-llm。
 
 ## 與 backend-llm 的介面
 - 報告流程透過 `services/reports.py::resolve_report_provider` → `llm.keys.resolve_provider(db, user, provider=body.provider)` 取得 provider；`ProviderError` → 400 `provider_unavailable`。
@@ -66,7 +84,7 @@
 - 檢查器加簡體字偵測與禁用字詞（保證、必漲、必跌）掃描（§0 #9）。
 - 證據 `meta.stale`：來源 `as_of` 與快照時間差過大時標記（陷阱 #9）。
 - 新證據：`rs_btc_30d_pct`（7 日版已在 v0.3 完成）、`price.trend_1w`、`price.ma20_1w`、`price.dist_ath_pct`（近 1000 日高點）；`pos_in_30d_range` 的 meta 附區間寬度。
-- 爆倉資料多來源（目前只有 OKX，且 API 只回最近部分紀錄）。
+- 爆倉資料多來源（目前只有 OKX，且 API 一次最多 100 筆；可考慮用 `after` 分頁補滿 24 小時）。
 - 證據 `meta` 標示來源家族（避免同源指標被當獨立印證）。
 
 ## 重要決策

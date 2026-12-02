@@ -1,6 +1,6 @@
 ---
 name: cross-validation
-version: 1.1.0
+version: 1.1.1
 description: 交叉比對第一階段各 skill 的結論，建立訊號矩陣，找出印證與矛盾（例如槓桿驅動與現貨驅動）
 evidence_groups: [price, deriv, cross, options, market, news]
 inputs_from_skills: [price-structure, derivatives-positioning, cross-market-premium, options-sentiment, news-triage, market-context, portfolio-impact]
@@ -72,7 +72,7 @@ inputs_from_skills: [price-structure, derivatives-positioning, cross-market-prem
 - `confidence`：`agrees` 為 `true` 的列明顯多於 `false`（大約七成以上），且價格與衍生品同向 → `high`；有一個以上 `false` 但不是核心矛盾 → `medium`；價格與衍生品方向相反，或有效資料少 → `low`。
 
 ## market 快照（每日晨報）
-矩陣以 BTC 為主建立（引用 `btc.` 前綴的編號）；ETH 與 BTC 方向相反時，加一列「ETH 相對 BTC」說明。
+矩陣以 BTC 為主建立（引用 `btc.` 前綴的編號）；晨報同樣有 `btc.cross.*`、`btc.options.*` 證據，「美國現貨需求」「選擇權風險定價」兩列照常建立。ETH 與 BTC 方向相反時，加一列「ETH 相對 BTC」說明（可引用 `eth.price.rs_btc_7d_pct`）。
 
 ## 輸出要求
 - `notes` **第一句固定格式**：「主要假說：bullish」或「主要假說：bearish」，接著說明缺了哪些上游或證據。report-writer 依此解讀 `agrees`。

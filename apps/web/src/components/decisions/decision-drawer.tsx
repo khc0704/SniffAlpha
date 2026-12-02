@@ -247,7 +247,7 @@ export function DecisionDrawer({
       <RD.Portal>
         <RD.Overlay className="fixed inset-0 z-50 bg-canvas/70" />
         <RD.Content
-          className="drawer-in fixed top-0 right-0 bottom-0 z-50 flex w-full flex-col border-l border-hairline-strong bg-surface-2 shadow-[var(--shadow-level-3)] sm:w-[min(560px,100vw)]"
+          className="drawer-in fixed top-0 right-0 bottom-0 z-50 flex w-full flex-col border-l border-hairline-strong bg-surface-2 shadow-[var(--shadow-level-3)] max-w-[560px]"
           aria-describedby={undefined}
         >
           <header className="flex items-start gap-md border-b border-hairline px-xl py-lg">

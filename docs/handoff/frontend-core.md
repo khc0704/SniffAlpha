@@ -1,6 +1,6 @@
-# 交接檔：frontend-core（Sprint 01）
+# 交接檔：frontend-core（Sprint 01 → 01.7）
 
-最後更新：2026-12-02 22:56 UTC（frontend-core 已回報主管；下一位接手者從「下一步」開始）
+最後更新：2026-12-02 23:09 UTC（Sprint 01.7 決策紀錄 v0 進行中；Sprint 01 已驗收提交）
 
 ## 範圍
 `apps/web/` 全部，除了 frontend-admin 擁有的 `src/app/(app)/{portfolio,settings,admin}/**`、`src/components/{portfolio,settings,admin}/**`、`docs/frontend/admin-pages.md`。
@@ -33,12 +33,21 @@
 - 主管回饋（22:52）全部處理：側欄改為撐滿文件高度＋sticky nav；`TrendGlyph`（▲▼◆ 縮小對齊）用在 `Change`、`DirectionBadge`、K 線讀數；StatusBar 改 `providers?.find`；四個帶機密的 mutation 加 `gcTime: 0`；側欄加入 `記分板 SCOREBOARD`（`/scoreboard`，頁面由 frontend-admin 做）＋ `IconScoreboard`。
 - e2e 全流程再次跑通（22:53）：登入錯誤、看板、搜尋加入／移除、單幣、快照、深度報告、證據點擊、回饋、每日晨報、stub 狀態。
 
-## 進行中
-- 對照 DESIGN.md 細修三個主頁（看板、單幣、報告）與手機版。
-
-## 下一步（依序）
-1. 收尾：lint、build、完整 e2e、更新本檔。
-2. 有餘裕再做：看板價格閃色的實測截圖、報告頁列印樣式。
+## Sprint 01.7：決策紀錄 v0（截止 00:15 UTC）
+契約 CONTRACTS v0.5 §3.10；視覺 DESIGN.md「Decision Log」；任務單 `docs/sprints/sprint-01.md` 末段。設計與資料流見 `docs/frontend/decisions.md`。
+### 已完成（23:09）
+- `src/lib/types.ts`：`Decision`、`DecisionInput`、`DecisionPatch`、`DecisionAction`、`DecisionStatus`。
+- `src/lib/queries.ts`：`useDecisions`、`useDecision`、`useCreateDecision`、`useUpdateDecision`、`qk.decisions`／`qk.decision`、`DecisionFilters`。
+- `src/components/decisions/`：`decision-meta.tsx`（徽章、REVIEW DUE、權限）、`log-decision.tsx`（LogDecisionButton／Dialog）、`decision-drawer.tsx`（右側抽屜＋PATCH 表單）。
+- `/decisions` 頁（`src/app/(app)/decisions/`）：篩選 symbol／status／mine（URL query）、`?id=` 開抽屜、桌面時間軸表格、手機卡片。
+- 入口：報告頁回饋列右側 primary 按鈕；單幣頁按鈕列 secondary（預帶最新已完成深度報告）；決策頁右上角。researcher 不顯示按鈕。
+- 導覽：`決策 DECISIONS`（`IconDecisions`）放在記分板與持倉之間；手機底部列改為前 4 項＋「更多 MORE」sheet（`IconMore`），決策寫在 `docs/frontend/architecture.md`。
+- `Dialog` 新增選填 `size`（md／lg），既有呼叫不受影響。`globals.css` 新增 `textarea.input`、`drawer-in`、`sheet-in`（reduced motion 關閉）。
+- 後端 `/api/decisions` 已上線，實測：建立（報告頁、單幣頁）、unknown_symbol 422 對應到欄位錯誤、列表批次價格、PATCH closed＋事後備註，全部 OK。
+- lint、build 綠燈（23:08）。e2e 決策流程通過（`SA_ONLY=decisions`）。
+### 下一步
+1. 跑一次 `SA_ONLY=decisions` 取得最終截圖（含 researcher stub `12-decisions-researcher-stub`）並審查。
+2. 回報主管（8 段格式）。
 
 ## 給 frontend-admin
 - 顯示 ▲▼ 請用 `TrendGlyph`（`@/components/ui/primitives`），例如 portfolio 的 NET 磚目前直接寫字元，會偏大。
@@ -47,6 +56,8 @@
 - 需要共用元件或 hook 的變更，寫在 `docs/handoff/frontend-admin.md` 的請求區，我會處理。
 
 ## 重要決策
+- 手機導覽用「更多」sheet 而非合併分頁（每頁都到得了，admin 手機可進使用者）。
+- 新增決策的「動作」不預設，避免被報告方向帶著走；REVIEW DUE 以台北日期 `review_at <= 今天` 判斷，只在 client 計算。
 - 認證：`(app)/layout.tsx` 的 `AppShell` 以 `useMe()` 判斷，401 導向 `/login?next=…`；其他查詢 401 由 `providers.tsx` 的 QueryCache 統一導回登入。
 - 所有資料都在 client 以 TanStack Query 取得（同源 `/api`，cookie 自動帶）。
 - 漲跌色只用 `text-market-up`／`text-market-down`，並一定搭配 ▲▼ 或正負號（`Change` 元件）。
@@ -69,5 +80,7 @@ cd apps/api && SNIFFALPHA_BOOTSTRAP_ADMIN_PASSWORD=admin1234 uv run sniffalpha s
 cd apps/web && npm run dev        # http://127.0.0.1:3000
 cd apps/web && npm run lint && npm run build
 cd apps/web && NODE_PATH=/opt/node-tools/node_modules WEB_URL=http://127.0.0.1:3000 node scripts/e2e-screenshots.cjs
+cd apps/web && SA_ONLY=decisions NODE_PATH=/opt/node-tools/node_modules WEB_URL=http://127.0.0.1:3100 node scripts/e2e-screenshots.cjs   # 只跑決策流程
 ```
+注意：決策不可刪除，每次桌面流程會新增兩筆（標籤 `e2e`、`spot`）。
 截圖輸出在 `apps/web/.screenshots/`（gitignore）。
