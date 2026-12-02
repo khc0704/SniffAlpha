@@ -39,3 +39,6 @@ Sprint 01 期間各成員提出、主管決定延後的項目。排序為主管�
 26. 圖表說明寫「時間為瀏覽器本地時區」，但讀數與表格是台北時間、時間軸刻度跟瀏覽器；統一為台北時間或明確標示。（frontend-admin）
 27. 極小跌幅顯示「▼ −0.00%」：`trendOf`／`Change` 方向應依顯示值判斷。（frontend-admin）
 28. K 線 TABLE 切換鈕移進 `coin-view.tsx` 的 Panel `actions`，與週期按鈕同列。（frontend-admin → frontend-core）
+29. `exchange_hack` 平台幣連動：觀察清單含被駭交易所的平台幣（例如 BNB、OKB、HT、GT）時，對該幣另出 bearish 事件；需契約變更。（研究員）
+30. 報告層級 eval：daily-brief 與 coin-deep-dive 各一份 `llm/agents/*/evals/`，並讓 eval runner 支援。（研究員）
+31. eval 的 `must_mention`、`must_not`、`must_not_cite_as_support`（非 cross-validation）需 LLM 或人工評審，評審流程待定。（研究員）

@@ -1,6 +1,6 @@
 # 研究筆記（crypto-researcher）
 
-最後更新：2026-12-02 23:47 UTC（Sprint 01.10）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。標示「已採納」的項目已進入 CONTRACTS（v0.2–v0.9）。
+最後更新：2026-12-02 23:59 UTC（Sprint 01.11）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。標示「已採納」的項目已進入 CONTRACTS（v0.2–v0.9）。
 
 ---
 
@@ -233,6 +233,36 @@ news-triage 升 1.1.0，新增同樣的判斷段落，讓報告與雷達的口�
 - 這批真實新聞也顯示，交易所被駭會產生好幾天的後續報導，而首發新聞在個別幣種層級完全不會觸發，可作為 §0「尚未採納」第 4 項 `exchange_hack`（backlog #25）的佐證。
 
 **給主管決定的契約事項：**交易所被駭（例如 Bybit）在這套規則下不算任何幣的事件，但它對全市場有系統性影響。建議新增市場層級訊號 `exchange_hack`（`symbol = null`），條件是標題主詞為交易所，加上駭客字眼與即時反應動詞。需要一份交易所名稱清單。
+
+
+### exchange_hack：交易所清單與受害者判定（契約 v0.11，2026-12-02 23:58 UTC）
+- 清單與規則已直接送 backend-core，最終版本以 `docs/backend/radar.md` 為準，由我維護。
+- **清單**：前 20 大交易所，加上區域大所與曾被駭的交易所，並含常見別名。例如 HTX/Huobi、Gate.io/Gate.com、Upbit/Dunamu、OKX/OKEx/OKCoin、Crypto.com。
+- **撞名處理**：
+  - 單獨的 Gate 與 XT 不算交易所。
+  - Gemini 在標題含 Google 或 AI 時不算。
+  - 錢包、鏈、創投等產品名不算交易所本身，例如 Coinbase Wallet、BNB Smart Chain、Binance Labs。
+  - 「X-listed」「X-backed」這類修飾語也不算。
+- **受害者判定**：
+  - 算受害者：交易所名稱在關鍵字前 4 字內，且是距離最近的那一家；或寫成「drain/hack … from/of/on 交易所」；或交易所暫停提領、充值、交易，且標題含駭客字眼。
+  - 不算受害者：
+    - 交易所只是資金去向（moves/deposits/sent … to 交易所）。
+    - 交易所名稱出現在 after 子句。
+    - 「交易所 hacker」這種指涉已知事件行為者的寫法。
+  - 交易所凍結、標記、追回資金或道歉，整則標題都不觸發。
+  - 同一則標題中，交易所的「{coin} hot wallet」不算該幣本身被駭。
+- **待主管決定**：交易所被駭時，跌幅通常最大的是它的平台幣（BNB、OKB、BGB、GT、KCS、HT、CRO、LEO）。建議觀察清單有該平台幣時，也對它出一筆 bearish 事件。
+
+### eval 的 expected 結構化（2026-12-02 23:59 UTC）
+- 三份 skill eval 加上 `schema_version: 1`。新增的程式比對欄位：
+  - `must_not_contain`：確定性字眼、新聞標題數字、meta 數字、門檻數字。
+  - `must_not_match`：例如自行計算的「N 倍」。
+  - `notes_must_contain_any`：notes 至少要提到的詞組。
+  - `risks_min_items`：risks 最少項數。
+- 方向沿用 `stance_acceptable`，引用沿用 `must_cite`、`must_not_cite`。
+- `must_mention`、`must_not` 是評審欄位，交給 LLM 或人工判斷。
+- `must_not_cite_as_support` 只在有矩陣的 skill 用程式判定（不可出現在 `agrees == true` 的列）。其他 skill 引用「不可靠的證據」並加以說明是允許的，只看編號判斷不出來。
+- 欄位定義已送 backend-quality。目前沒有報告層級的 eval（`llm/agents/*/evals/`），建議下一輪補上。
 
 ---
 

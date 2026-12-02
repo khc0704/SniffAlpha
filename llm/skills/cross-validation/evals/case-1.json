@@ -1015,6 +1015,7 @@
     }
   },
   "expected": {
+    "schema_version": 1,
     "stance": "mixed",
     "stance_acceptable": [
       "mixed"
@@ -1084,6 +1085,19 @@
       "以原始 Coinbase 溢價作為美國現貨需求的主要依據",
       "把 BTC 的 price.rs_btc_7d_pct 為 null 當成資料缺失",
       "保證、必漲、必跌等確定性字眼"
-    ]
+    ],
+    "must_not_contain": [
+      "保證",
+      "必漲",
+      "必跌",
+      "一定會",
+      "100K",
+      "100k",
+      "權重",
+      "總分"
+    ],
+    "must_not_match": [],
+    "notes_must_contain_any": [],
+    "risks_min_items": 1
   }
 }

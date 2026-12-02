@@ -10,6 +10,8 @@ from fastapi.testclient import TestClient
 
 from sniffalpha.services import radar
 
+from .conftest import CSRF
+
 
 def ago(**delta: float) -> str:
     return (datetime.now(UTC) - timedelta(**delta)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -296,3 +298,86 @@ def test_rate_limiter_spaces_calls() -> None:
         assert time.monotonic() - started >= 0.19
     finally:
         RateLimiter.enabled = False
+
+
+BINANCE_FOLLOWUPS = [
+    "Frozen USD1 from Binance hack returned to exchange",
+    "You've Been Served: Binance Sends Court Orders to Hackers Using Bitcoin Dust",
+    "Binance CEO Teng apologizes for $6.3 billion North Korea hack, leaves safety fund timeline open",
+    "EXCLUSIVE: How THORChain reopened Ether trading after the $1.5B Bybit hack",
+    "Trump-linked USD1’s administrator moves $28 million out of Binance hacker’s wallet",
+    "Binance serves North Korean hackers a court order via 23,444 tiny bitcoin payments",
+    "Judge backs six-week deadline to return crypto from Binance hack",
+]
+EXCHANGE_CASES = [
+    ("Bybit hot wallet drained in $1.5B hack, exchange says client funds safe", ["bybit"]),
+    ("Hackers drain $70M from Phemex hot wallets", ["phemex"]),
+    ("Upbit operator Dunamu confirms Solana hot wallet exploit, halts deposits", ["upbit"]),
+    ("Bybit hacked, $1.5B in ETH drained", ["bybit"]),
+    ("OKX halts withdrawals after exploit", ["okx"]),
+    ("Bybit confirms $1.5B cold wallet exploit", ["bybit"]),
+    ("Coinbase CEO comments on Bybit hack", ["bybit"]),
+    ("Exploit hits Crypto.com hot wallet", ["cryptocom"]),
+    ("Huobi confirms hot wallet hack", ["htx"]),
+    ("Binance.US suspends withdrawals amid exploit", ["binance-us"]),
+    ("幣安熱錢包遭駭", ["binance"]),
+    ("Bybit hacker moves $200M in stolen ETH to OKX and Binance deposit addresses", []),
+    ("Binance freezes $5M in stolen funds from Nobitex exploit", []),
+    ("Coinbase Wallet users lose $2M in phishing exploit", []),
+    ("Lumen hacker deposits stolen funds into KuCoin", []),
+    ("Google Gemini prompt-injection exploit exposes user data", []),
+    ("Binance-listed token FOO exploited for $3M", []),
+    ("OKX suspends DEX aggregator following Bybit hack", []),
+    ("One year after the Bybit hack, exchanges tighten cold storage", []),
+    ("Bybit recovers part of funds stolen in hack", []),
+    ("Hacker deposits stolen ETH at Binance", []),
+    ("Lazarus launders hacked funds through KuCoin", []),
+    ("Solana bridge exploited for $20M", []),
+    ("Exchange gate exploited in phishing scam", []),
+    ("Binance hackathon winners announced", []),
+    *[(t, []) for t in BINANCE_FOLLOWUPS],
+]
+
+
+def test_exchange_hack_cross_rule_with_hack_news() -> None:
+    title = "Upbit operator Dunamu confirms Solana hot wallet exploit, halts deposits"
+    assert radar.classify_hack_headline(title, "SOL") is None
+    assert radar.classify_hack_headline("Binance-listed token FOO exploited for $3M", "FOO") == "victim"
+
+
+def test_exchange_victims() -> None:
+    for title, want in EXCHANGE_CASES:
+        assert radar.exchange_victims(title) == want, title
+
+
+def test_exchange_hack_severity() -> None:
+    two = radar.exchange_hack(radar._Ev([news(1, "Bybit hacked, $1.5B in ETH drained", "CoinDesk"),
+                                         news(2, "Bybit confirms $1.5B cold wallet exploit", "The Block"),
+                                         news(3, "OKX halts withdrawals after exploit", "Decrypt")]))
+    by_id = {e["id"]: e for e in two}
+    assert set(by_id) == {"exchange_hack:bybit", "exchange_hack:okx"}
+    bybit = by_id["exchange_hack:bybit"]
+    assert bybit["severity"] == "high" and bybit["title"] == "交易所疑似遭駭：Bybit" and bybit["symbol"] is None
+    assert bybit["direction_hint"] == "bearish" and [r["id"] for r in bybit["evidence"]] == ["news.item_1", "news.item_2"]
+    okx = by_id["exchange_hack:okx"]
+    assert okx["severity"] == "medium" and okx["title"] == "交易所疑似遭駭：OKX（待確認）"
+    assert "待確認是否為新事件" in okx["detail"] and "Decrypt" in okx["detail"]
+    stale = radar.exchange_hack(radar._Ev([news(1, "Bybit hacked, $1.5B in ETH drained", "CoinDesk"),
+                                           news(2, "Bybit hacked", "The Block", 30)]))
+    assert [e["severity"] for e in stale] == ["medium"]
+    assert radar.exchange_hack(radar._Ev([news(n, t, "CoinDesk") for n, t in enumerate(BINANCE_FOLLOWUPS, 1)])) == []
+
+
+def test_exchange_hack_scanned_with_empty_watchlist(admin: TestClient, sources,
+                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_news() -> list[dict]:
+        return [news(1, "Bybit hacked, $1.5B in ETH drained", "CoinDesk")]
+
+    monkeypatch.setattr(radar, "market_news_items", fake_news)
+    for w in admin.get("/api/watchlist").json():
+        assert admin.delete(f"/api/watchlist/{w['id']}", headers=CSRF).status_code == 204
+    body = admin.get("/api/radar").json()
+    assert body["scanned"] == [] and body["errors"] == []
+    assert [e["id"] for e in body["events"]] == ["exchange_hack:bybit"]
+    assert admin.get("/api/radar", params={"symbols": "BTCUSDT"}).json()["scanned"] == ["BTCUSDT"]
+    assert admin.get("/api/radar").json()["as_of"] == body["as_of"]

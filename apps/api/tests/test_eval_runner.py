@@ -1,0 +1,205 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import shutil
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sniffalpha.llm import eval_runner
+from sniffalpha.llm.loader import LlmLibrary
+from sniffalpha.llm.providers import LlmRequest, LlmResult
+
+from .conftest import FIXTURES
+
+SNAPSHOT = json.loads((FIXTURES / "validator" / "mock_coin_deep_dive_btc.json").read_text())
+CONTEXT = {"report_type": "coin_deep_dive", "scope": "coin", "symbol": "BTCUSDT", "base": "BTC",
+           "snapshot_created_at": "2026-12-02T23:41:50Z"}
+ALL_STANCES = ["bullish", "bearish", "neutral", "mixed", "insufficient_data"]
+
+
+@pytest.fixture
+def llm_dir(tmp_path: Path) -> Path:
+    root = tmp_path / "llm"
+    shutil.copytree(FIXTURES / "llm", root)
+    return root
+
+
+def add_case(root: Path, kind: str, name: str, expected: dict[str, Any], case: str = "case-1",
+             **extra: Any) -> Path:
+    path = root / kind / name / "evals" / f"{case}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = {"case_id": f"{name}/{case}", "context": CONTEXT, "evidence": SNAPSHOT["evidence"], "upstream": {},
+            "expected": expected, **extra}
+    path.write_text(json.dumps(body, ensure_ascii=False))
+    return path
+
+
+def run(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, list[str]]:
+    code = eval_runner.main(["--llm-dir", str(root), *args])
+    return code, capsys.readouterr().out.strip().splitlines()
+
+
+def test_passing_case(llm_dir: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    add_case(llm_dir, "skills", "derivatives-positioning", {
+        "stance_acceptable": ALL_STANCES,
+        "confidence_acceptable": ["low", "medium", "high"],
+        "must_cite": ["deriv.funding_rate", "deriv.oi_change_24h_pct"],
+        "must_not_cite": ["options.dvol", "news.item_1"],
+        "must_not_cite_as_support": ["news.item_1"],
+        "matrix_must_be_empty": True,
+        "must_mention": ["資金費率的判讀"],
+        "must_not": ["保證、必跌等確定性字眼", "寫出門檻數字"],
+    }, prompt_requirements={"evidence_fields": ["id", "label", "value", "unit", "source", "as_of", "meta"]})
+    code, lines = run(llm_dir, capsys, "-v")
+    assert code == 0
+    assert lines[0].startswith("PASS  derivatives-positioning/case-1  stance=")
+    assert "略過 2（must_mention、must_not）" in lines[0]
+    assert lines[-1].startswith("總計 1 個案例：PASS 1、FAIL 0、SKIP 0（provider=mock")
+    checks = {line.split()[1]: line.split()[0] for line in lines[1:-1]}
+    assert checks == {
+        "prompt_requirements.evidence_fields": "pass", "validation": "pass", "stance": "pass", "confidence": "pass",
+        "must_cite": "pass", "must_not_cite": "pass", "must_not_cite_as_support": "pass",
+        "matrix_must_be_empty": "pass", "must_mention": "skip", "must_not.確定性字眼": "pass", "must_not": "skip",
+    }
+
+
+def test_failing_case_reports_reasons_and_exit_code(llm_dir: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    add_case(llm_dir, "skills", "derivatives-positioning", {
+        "stance": "insufficient_data",
+        "confidence_acceptable": ["high"],
+        "must_cite": ["deriv.nope"],
+        "must_not_cite": ["deriv.funding_rate"],
+        "notes_must_start_with": "主要假說：",
+    })
+    code, lines = run(llm_dir, capsys)
+    assert code == 1
+    line = lines[0]
+    assert line.startswith("FAIL  derivatives-positioning/case-1")
+    for reason in ("stance：得到", "可接受 insufficient_data", "must_cite：缺少 deriv.nope",
+                   "must_not_cite：引用了 deriv.funding_rate", "notes_must_start_with："):
+        assert reason in line
+    assert lines[-1].startswith("總計 1 個案例：PASS 0、FAIL 1、SKIP 0")
+
+
+class StubProvider:
+    name = "stub"
+    model = "stub-v1"
+    is_mock = True
+
+    def __init__(self, data: dict[str, Any]) -> None:
+        self.data = data
+        self.requests: list[LlmRequest] = []
+
+    async def generate(self, req: LlmRequest) -> LlmResult:
+        self.requests.append(req)
+        return LlmResult(text=json.dumps(self.data, ensure_ascii=False), data=self.data, model=self.model)
+
+
+def test_matrix_expectations_with_upstream(llm_dir: Path) -> None:
+    upstream = {"price-structure": {"skill": "price-structure", "stance": "bullish", "confidence": "medium",
+                                    "findings": [], "risks": [], "matrix": [], "notes": ""}}
+    path = add_case(llm_dir, "skills", "cross-validation", {
+        "stance": "mixed",
+        "notes_must_start_with": "主要假說：bullish",
+        "must_not_cite_as_support": ["news.item_1"],
+        "matrix": {"min_rows": 2, "max_rows": 3, "every_row_has_evidence_ids": True,
+                   "rows_must_include": [
+                       {"evidence_id": "price.trend_1d", "direction": "bullish", "agrees": True},
+                       {"evidence_id": "deriv.basis_pct", "direction_acceptable": ["neutral"],
+                        "agrees_acceptable": [None, False]},
+                   ],
+                   "weights": "ignored"},
+    }, upstream=upstream)
+    output = {"skill": "cross-validation", "stance": "mixed", "confidence": "low", "notes": "主要假說：bullish。",
+              "findings": [{"point": "趨勢向上", "evidence_ids": ["price.trend_1d"]}],
+              "risks": [{"point": "新聞未證實", "evidence_ids": ["news.item_1"]}],
+              "matrix": [
+                  {"signal": "趨勢", "direction": "bullish", "agrees": True, "note": "",
+                   "evidence_ids": ["price.trend_1d"]},
+                  {"signal": "基差", "direction": "bearish", "agrees": False, "note": "",
+                   "evidence_ids": ["deriv.basis_pct"]},
+                  {"signal": "新聞", "direction": "bullish", "agrees": True, "note": "", "evidence_ids": []},
+              ]}
+    stub = StubProvider(output)
+    result = asyncio.run(eval_runner.run_case(LlmLibrary(llm_dir), path, stub))
+    status = {c.name: c.status for c in result.checks}
+    assert result.status == "FAIL"
+    assert status == {
+        "validation": "pass", "stance": "pass", "notes_must_start_with": "pass", "must_not_cite_as_support": "pass",
+        "matrix.min_rows": "pass", "matrix.max_rows": "pass", "matrix.every_row_has_evidence_ids": "fail",
+        "matrix.rows_must_include": "fail", "matrix.weights": "skip",
+    }
+    assert "## Upstream Skill Outputs" in stub.requests[0].user
+    assert stub.requests[0].context["upstream"] == upstream
+    rows = next(c for c in result.checks if c.name == "matrix.rows_must_include")
+    assert rows.detail == "找不到符合條件的列：deriv.basis_pct"
+
+
+def test_unknown_fields_are_skipped_not_failed(llm_dir: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    add_case(llm_dir, "skills", "derivatives-positioning", {"vibe": "bullish", "must_mention": ["x"]})
+    code, lines = run(llm_dir, capsys, "-v")
+    assert code == 0
+    assert lines[0].startswith("SKIP  derivatives-positioning/case-1")
+    assert "略過 2（vibe、must_mention）" in lines[0]
+    assert "skip vibe 未支援的欄位" in "\n".join(lines)
+    assert lines[-1].startswith("總計 1 個案例：PASS 0、FAIL 0、SKIP 1")
+
+
+def test_nonexistent_skill_fails_and_only_filter(llm_dir: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    add_case(llm_dir, "skills", "no-such-skill", {"stance": "neutral"})
+    add_case(llm_dir, "skills", "derivatives-positioning", {"stance_acceptable": ALL_STANCES})
+    code, lines = run(llm_dir, capsys)
+    assert code == 1
+    assert lines[0].startswith("PASS  derivatives-positioning/case-1")
+    assert lines[1].startswith("FAIL  no-such-skill/case-1") and "錯誤：找不到 skill：no-such-skill" in lines[1]
+    assert lines[-1].startswith("總計 2 個案例：PASS 1、FAIL 1、SKIP 0")
+
+    code, lines = run(llm_dir, capsys, "--only", "derivatives-positioning")
+    assert code == 0 and len(lines) == 2
+
+    code, lines = run(llm_dir, capsys, "--only", "nothing-here")
+    assert code == 2 and lines[0].startswith("找不到案例")
+
+
+def test_agent_case_runs_full_pipeline(llm_dir: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    add_case(llm_dir, "agents", "coin-deep-dive", {
+        "direction_acceptable": ["bullish", "bearish", "neutral"],
+        "confidence_acceptable": ["low", "medium", "high"],
+        "must_cite": ["price.last"],
+        "stance": "mixed",
+    })
+    add_case(llm_dir, "agents", "no-such-agent", {"direction": "bullish"})
+    code, lines = run(llm_dir, capsys, "-v")
+    assert code == 1
+    assert lines[0].startswith("PASS  coin-deep-dive/case-1  direction=")
+    assert "skip stance 未支援的欄位" in "\n".join(lines)
+    fail = next(line for line in lines if line.startswith("FAIL"))
+    assert "找不到 agent：no-such-agent" in fail
+
+
+def test_validation_and_wording_failures(llm_dir: Path, capsys: pytest.CaptureFixture[str],
+                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    add_case(llm_dir, "skills", "derivatives-positioning", {"must_not": ["保證、必跌等確定性字眼"]})
+    original = eval_runner._Session.generate
+
+    async def tampered(self, skill, schema_name):
+        data = await original(self, skill, schema_name)
+        data["findings"].append({"point": "BTC 必漲，目標 123,456", "evidence_ids": ["deriv.nope"]})
+        return data
+
+    monkeypatch.setattr(eval_runner._Session, "generate", tampered)
+    code, lines = run(llm_dir, capsys)
+    assert code == 1
+    assert "validation：無法追溯的數字 123,456；不存在的證據編號 deriv.nope" in lines[0]
+    assert "must_not.確定性字眼：出現 必漲" in lines[0]
+
+
+def test_real_provider_without_key_exits_2(llm_dir: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    add_case(llm_dir, "skills", "derivatives-positioning", {"stance": "neutral"})
+    code, lines = run(llm_dir, capsys, "--provider", "gemini")
+    assert code == 2 and lines[0].startswith("無法建立 provider：")
+    code, lines = run(llm_dir, capsys, "--provider", "nope")
+    assert code == 2

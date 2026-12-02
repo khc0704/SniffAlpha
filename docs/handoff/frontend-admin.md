@@ -1,8 +1,15 @@
 # 交接檔：frontend-admin
 
-最後更新：2026-12-02 23:50 UTC
+最後更新：2026-12-02 23:59 UTC
 
-## 目前任務：Sprint 01.10 任務 #13 單幣頁 K 線表格檢視（截止 00:25 UTC，23:50 已交付）
+## 目前任務：Sprint 01.11 記分板 v1 定格價格（截止 00:30 UTC）
+- 契約：`docs/CONTRACTS.md` v0.11 §3.9「v1 定格」：`ScoreItem` 新增 `maturity_at`、`price_at_maturity`、`frozen`。backend-llm 平行實作 API。
+- 擁有：`src/components/scoreboard/**`（`ScoreItem` 型別在 `components/scoreboard/types.ts`，`src/lib/types.ts` 沒有這個型別，所以新欄位加在這裡）、`src/app/(app)/scoreboard/**`、`docs/frontend/scoreboard.md`。
+- 要做：已到期且 `frozen` → 「定格價 price_at_maturity」＋`[FROZEN]`；已到期未定格 → `[PENDING]`＋tooltip「到期 K 線尚未收盤或抓取失敗，暫用現價」；未到期 → 「到期 {maturity_at TPE}」；手機維持卡片。
+- 驗收：lint／build；`page.route` 餵三種狀態 fixture 截圖桌面＋手機（`.screenshots/scoreboard-v1-*.png`）。
+- 進度：23:59 開工。
+
+## 前一任務：Sprint 01.10 任務 #13 單幣頁 K 線表格檢視（23:50 已交付，主管已提交；圖表元件已歸還 frontend-core）
 - 任務單：`docs/sprints/sprint-01.md`「Sprint 01.10」第 13 項；`DESIGN.md` Known Gaps「圖表的無障礙替代（表格檢視）」。
 - 本次擁有：`apps/web/src/components/charts/kline-chart.tsx`（向 frontend-core 暫借，只為這次改動）、`apps/web/src/components/charts/kline-table.tsx`（新）、`docs/frontend/architecture.md`「K 線表格檢視」一段。單幣頁其他檔案（`coin-view.tsx` 等）不動。
 - 已完成：

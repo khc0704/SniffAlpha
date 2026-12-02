@@ -1,15 +1,16 @@
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ..adapters import binance_spot
-from ..adapters.http import SourceError, to_float
+from ..adapters.http import SourceError, fetch, to_float
 from ..models import Report
 from ..timeutil import iso, utcnow
 from .indicators import rnd
@@ -18,8 +19,12 @@ HORIZON_HOURS = {"intraday": 24, "swing": 168, "position": 720}
 CONFIDENCE_LEVELS = ("high", "medium", "low")
 DIRECTIONAL = ("bullish", "bearish")
 REPORT_TYPE = "coin_deep_dive"
+FREEZE_BATCH = 20
+FREEZE_CONCURRENCY = 5
+HOUR = timedelta(hours=1)
 
 PriceFetcher = Callable[[list[str]], Awaitable[dict[str, float]]]
+CloseFetcher = Callable[[str, datetime, datetime], Awaitable[float | None]]
 
 
 async def current_prices(symbols: list[str]) -> dict[str, float]:
@@ -35,6 +40,76 @@ async def current_prices(symbols: list[str]) -> dict[str, float]:
         if price is not None:
             prices[symbol] = price
     return prices
+
+
+def _ms(dt: datetime) -> int:
+    return int(dt.replace(tzinfo=UTC).timestamp() * 1000)
+
+
+def hour_open(dt: datetime) -> datetime:
+    return dt.replace(minute=0, second=0, microsecond=0)
+
+
+async def maturity_close(symbol: str, maturity_at: datetime, now: datetime) -> float | None:
+    start = hour_open(maturity_at)
+    if now < start + HOUR:
+        return None
+    try:
+        raw = await fetch(
+            binance_spot.SOURCE,
+            f"{binance_spot.BASE}/api/v3/klines",
+            params={"symbol": symbol, "interval": "1h", "startTime": _ms(start), "limit": 1},
+            ttl=60,
+        )
+        candle = raw[0]
+        open_ms, close_ms, close = int(candle[0]), int(candle[6]), to_float(candle[4])
+    except (SourceError, IndexError, KeyError, TypeError, ValueError):
+        return None
+    if open_ms != _ms(start) or close_ms >= _ms(now) or close is None or close <= 0:
+        return None
+    return close
+
+
+def horizon_hours_of(report: Report) -> int | None:
+    horizon = (report.output or {}).get("horizon")
+    return HORIZON_HOURS.get(horizon) if horizon else None
+
+
+def maturity_at(report: Report) -> datetime | None:
+    hours = horizon_hours_of(report)
+    return report.created_at + timedelta(hours=hours) if hours is not None else None
+
+
+def pending_freeze(reports: Iterable[Report], now: datetime) -> list[Report]:
+    due = [
+        r for r in reports
+        if r.maturity_price is None and r.symbol and (m := maturity_at(r)) is not None and m <= now
+    ]
+    return sorted(due, key=lambda r: (r.created_at, r.id))[:FREEZE_BATCH]
+
+
+async def freeze_matured(db: Session, reports: list[Report], now: datetime, fetch_close: CloseFetcher) -> int:
+    pending = pending_freeze(reports, now)
+    if not pending:
+        return 0
+    gate = asyncio.Semaphore(FREEZE_CONCURRENCY)
+
+    async def one(report: Report) -> float | None:
+        async with gate:
+            try:
+                return await fetch_close(report.symbol or "", maturity_at(report), now)
+            except Exception:
+                return None
+
+    closes = await asyncio.gather(*(one(r) for r in pending))
+    frozen = 0
+    for report, close in zip(pending, closes, strict=True):
+        if close is not None:
+            report.maturity_price = close
+            frozen += 1
+    if frozen:
+        db.commit()
+    return frozen
 
 
 def snapshot_price(report: Report) -> float | None:
@@ -101,10 +176,12 @@ def score_item(report: Report, price_now: float | None, now: datetime) -> dict[s
     output = report.output or {}
     direction = report.direction or output.get("direction")
     horizon = output.get("horizon")
-    horizon_hours = HORIZON_HOURS.get(horizon) if horizon else None
+    horizon_hours = horizon_hours_of(report)
+    due_at = maturity_at(report)
     price_at_report = snapshot_price(report)
-    ret = return_pct(price_at_report, price_now)
-    matured = horizon_hours is not None and now - report.created_at >= timedelta(hours=horizon_hours)
+    frozen = report.maturity_price is not None
+    ret = return_pct(price_at_report, report.maturity_price if frozen else price_now)
+    matured = due_at is not None and now >= due_at
     return {
         "report_id": report.id,
         "symbol": report.symbol,
@@ -121,6 +198,9 @@ def score_item(report: Report, price_now: float | None, now: datetime) -> dict[s
         "ret_since_pct": ret,
         "matured": matured,
         "hit": judge(direction, ret),
+        "maturity_at": iso(due_at),
+        "price_at_maturity": report.maturity_price,
+        "frozen": frozen,
     }
 
 
@@ -151,11 +231,13 @@ async def build_scoreboard(
     include_mock: bool = True,
     now: datetime | None = None,
     fetch_prices: PriceFetcher | None = None,
+    fetch_close: CloseFetcher | None = None,
 ) -> dict[str, Any]:
     now = now or utcnow()
     symbol = symbol.strip().upper() if symbol and symbol.strip() else None
     provider = provider.strip().lower() if provider and provider.strip() else None
     reports = _reports(db, now - timedelta(days=days), symbol, provider, include_mock)
+    await freeze_matured(db, reports, now, fetch_close or maturity_close)
     symbols = sorted({r.symbol for r in reports if r.symbol})
     prices = await (fetch_prices or current_prices)(symbols)
     items = [score_item(r, prices.get(r.symbol or ""), now) for r in reports]

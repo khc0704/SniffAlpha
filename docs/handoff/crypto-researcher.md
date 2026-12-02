@@ -1,6 +1,6 @@
 # 交接檔：crypto-researcher
 
-最後更新：2026-12-02 23:47 UTC（Sprint 01.10）
+最後更新：2026-12-02 23:59 UTC（Sprint 01.11）
 
 ## 已完成
 ### Sprint 01（已由主管驗收、已提交）
@@ -45,6 +45,12 @@
 - 23:51：backend-core 已實作 `radar.classify_hack_headline`，見 `docs/backend/radar.md`。它比原型多兩處（A 類幣名接鏈詞仍算受害者；順帶提到須同一子句），我都同意。
 - 我已請它把步驟 1 的 `audit*`、`disclos*`、`fixed` 收窄，並補 3 句保留例句、1 句排除例句。
 - 23:52 已結案：三個詞已收窄，測試 266 passed。8 則被排除的真實新聞都不是被掃描幣種本身的新事件，沒有漏報；清單在 `docs/backend/radar.md`。
+
+### Sprint 01.11（exchange_hack 與 eval 結構化）
+- exchange_hack 的交易所清單、別名、受害者判定規則，以及正反例句各 3 句（另有 5 句額外例句），23:58 已用 SendMessage 送 backend-core。最終版本以 `docs/backend/radar.md` 為準，由我維護；摘要在 RESEARCH_NOTES「exchange_hack：交易所清單與受害者判定」。
+- 三份 skill eval 的 `expected` 加上 `schema_version: 1`、`must_not_contain`、`must_not_match`、`notes_must_contain_any`、`risks_min_items`。我是直接改 JSON，scratchpad 的 `gen_evals.py` 已過時，之後以 JSON 檔為準。
+- 欄位定義已送 backend-quality（`a6baeaafa2d29392b`），另補送一則 `rows_must_include` 的更正。
+- 待辦：補報告層級的 eval（`llm/agents/<agent>/evals/`）；平台幣連動事件等主管決定。
 
 ## 進行中
 - 無。

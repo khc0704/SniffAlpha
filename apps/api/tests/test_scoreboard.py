@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
@@ -16,6 +16,7 @@ from sniffalpha.timeutil import utcnow
 from .conftest import login
 
 TICKER_URL = "https://data-api.binance.vision/api/v3/ticker/24hr"
+KLINES_URL = "https://data-api.binance.vision/api/v3/klines"
 
 
 @pytest.fixture
@@ -38,13 +39,21 @@ def authed(api: TestClient) -> TestClient:
 
 @pytest.fixture
 def prices(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    state: dict[str, Any] = {"prices": {}, "calls": []}
+    state: dict[str, Any] = {"prices": {}, "calls": [], "closes": {}, "close_calls": []}
 
     async def fake(symbols: list[str]) -> dict[str, float]:
         state["calls"].append(list(symbols))
         return {s: p for s, p in state["prices"].items() if s in symbols}
 
+    async def fake_close(symbol: str, maturity_at: Any, now: Any) -> float | None:
+        state["close_calls"].append(symbol)
+        close = state["closes"].get(symbol)
+        if isinstance(close, Exception):
+            raise close
+        return close
+
     monkeypatch.setattr(sb, "current_prices", fake)
+    monkeypatch.setattr(sb, "maturity_close", fake_close)
     return state
 
 
@@ -186,6 +195,9 @@ def test_hits_misses_maturity_and_summary(authed: TestClient, prices):
         "ret_since_pct",
         "matured",
         "hit",
+        "maturity_at",
+        "price_at_maturity",
+        "frozen",
     }
     assert (a["price_at_report"], a["price_now"], a["ret_since_pct"]) == (100.0, 110.0, 10.0)
     assert (a["horizon_hours"], a["matured"], a["hit"]) == (168, True, True)
@@ -286,6 +298,7 @@ def test_one_batch_ticker_call_and_soft_failure(authed: TestClient):
 
     with respx.mock(assert_all_mocked=True, assert_all_called=False) as mock:
         route = mock.get(TICKER_URL).mock(side_effect=ticker)
+        mock.get(KLINES_URL).respond(status_code=503)
         board = get(authed)
     assert route.call_count == 1
     assert json.loads(route.calls[0].request.url.params["symbols"]) == ["BTCUSDT", "ETHUSDT"]
@@ -297,6 +310,7 @@ def test_one_batch_ticker_call_and_soft_failure(authed: TestClient):
     http.clear_cache()
     with respx.mock(assert_all_mocked=True, assert_all_called=False) as mock:
         mock.get(TICKER_URL).respond(status_code=503)
+        mock.get(KLINES_URL).respond(status_code=503)
         board = get(authed)
     assert all(
         i["price_now"] is None and i["ret_since_pct"] is None and i["hit"] is None for i in board["items"]
@@ -309,3 +323,103 @@ def test_one_batch_ticker_call_and_soft_failure(authed: TestClient):
         None,
         None,
     )
+
+
+def maturity_price_in_db(report_id: int) -> float | None:
+    from sniffalpha.db import SessionLocal
+    from sniffalpha.models import Report
+
+    with SessionLocal() as db:
+        return db.get(Report, report_id).maturity_price
+
+
+class TestFreezing:
+    def test_freeze_writes_close_and_drives_hit(self, authed: TestClient, prices):
+        rid = add_report(direction="bullish", age_hours=200, price=100.0)
+        fresh = add_report(direction="bullish", age_hours=10, price=100.0)
+        prices["prices"] = {"BTCUSDT": 90.0}
+        prices["closes"] = {"BTCUSDT": 130.0}
+        items = by_id(get(authed))
+        item = items[rid]
+        assert (item["frozen"], item["price_at_maturity"], item["price_now"]) == (True, 130.0, 90.0)
+        assert (item["ret_since_pct"], item["hit"], item["matured"]) == (30.0, True, True)
+        created = datetime.fromisoformat(item["created_at"].removesuffix("Z"))
+        assert item["maturity_at"] == sb.iso(created + timedelta(hours=168))
+        assert items[fresh]["frozen"] is False and items[fresh]["hit"] is False
+        assert maturity_price_in_db(rid) == 130.0
+        assert prices["close_calls"] == ["BTCUSDT"]
+
+        board = get(authed)
+        assert prices["close_calls"] == ["BTCUSDT"]
+        assert by_id(board)[rid]["price_at_maturity"] == 130.0
+        s = board["summary"]
+        assert (s["matured"], s["hits"], s["hit_rate"]) == (1, 1, 1.0)
+        assert (s["provisional_hits"], s["provisional_hit_rate"]) == (1, 0.5)
+
+    def test_failed_or_missing_close_stays_unfrozen(self, authed: TestClient, prices):
+        btc = add_report(symbol="BTCUSDT", direction="bullish", age_hours=200, price=100.0)
+        eth = add_report(symbol="ETHUSDT", direction="bullish", age_hours=200, price=100.0)
+        prices["prices"] = {"BTCUSDT": 90.0, "ETHUSDT": 110.0}
+        prices["closes"] = {"BTCUSDT": RuntimeError("boom"), "ETHUSDT": None}
+        items = by_id(get(authed))
+        for rid, hit in ((btc, False), (eth, True)):
+            assert (items[rid]["frozen"], items[rid]["price_at_maturity"], items[rid]["hit"]) == (False, None, hit)
+            assert maturity_price_in_db(rid) is None
+        get(authed)
+        assert sorted(prices["close_calls"]) == ["BTCUSDT", "BTCUSDT", "ETHUSDT", "ETHUSDT"]
+
+    def test_batch_limit_continues_next_request(self, authed: TestClient, prices):
+        ids = [add_report(age_hours=200 + i, price=100.0) for i in range(sb.FREEZE_BATCH + 5)]
+        prices["closes"] = {"BTCUSDT": 120.0}
+        first = by_id(get(authed))
+        assert sum(first[i]["frozen"] for i in ids) == sb.FREEZE_BATCH
+        assert all(first[i]["frozen"] for i in ids[-sb.FREEZE_BATCH:])
+        second = by_id(get(authed))
+        assert all(second[i]["frozen"] for i in ids)
+        assert len(prices["close_calls"]) == len(ids)
+
+
+class TestMaturityClose:
+    NOW = datetime(2026, 12, 3, 0, 30)
+
+    def candle(self, start: datetime, close: str = "61000.5", closed: bool = True) -> list[Any]:
+        open_ms = sb._ms(start)
+        close_ms = open_ms + 3_599_999 if closed else sb._ms(self.NOW) + 1000
+        return [[open_ms, "1", "2", "0.5", close, "10", close_ms, "100", 1, "5", "50", "0"]]
+
+    @pytest.fixture(autouse=True)
+    def _clean_cache(self):
+        from sniffalpha.adapters import http
+
+        http.clear_cache()
+        yield
+        http.clear_cache()
+
+    async def test_closed_candle_returns_close(self):
+        maturity = datetime(2026, 12, 2, 22, 15)
+        with respx.mock(assert_all_mocked=True) as mock:
+            route = mock.get(KLINES_URL).respond(json=self.candle(datetime(2026, 12, 2, 22)))
+            assert await sb.maturity_close("BTCUSDT", maturity, self.NOW) == 61000.5
+        params = route.calls[0].request.url.params
+        assert (params["interval"], params["limit"]) == ("1h", "1")
+        assert int(params["startTime"]) == sb._ms(datetime(2026, 12, 2, 22))
+
+    async def test_candle_not_closed_is_not_frozen(self):
+        with respx.mock(assert_all_mocked=True, assert_all_called=False) as mock:
+            route = mock.get(KLINES_URL).respond(json=self.candle(datetime(2026, 12, 3, 0)))
+            assert await sb.maturity_close("BTCUSDT", datetime(2026, 12, 3, 0, 10), self.NOW) is None
+        assert route.call_count == 0
+        with respx.mock(assert_all_mocked=True) as mock:
+            mock.get(KLINES_URL).respond(json=self.candle(datetime(2026, 12, 2, 23), closed=False))
+            assert await sb.maturity_close("BTCUSDT", datetime(2026, 12, 2, 23, 5), self.NOW) is None
+
+    @pytest.mark.parametrize("response", [{"status_code": 503}, {"json": []}, {"json": [["x"]]}])
+    async def test_fetch_failure_returns_none(self, response):
+        with respx.mock(assert_all_mocked=True) as mock:
+            mock.get(KLINES_URL).respond(**response)
+            assert await sb.maturity_close("BTCUSDT", datetime(2026, 12, 2, 21, 5), self.NOW) is None
+
+    async def test_wrong_candle_is_rejected(self):
+        with respx.mock(assert_all_mocked=True) as mock:
+            mock.get(KLINES_URL).respond(json=self.candle(datetime(2026, 12, 2, 20)))
+            assert await sb.maturity_close("BTCUSDT", datetime(2026, 12, 2, 21, 5), self.NOW) is None

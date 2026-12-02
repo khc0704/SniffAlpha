@@ -3,11 +3,12 @@
 import clsx from "clsx";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { errorMessage } from "@/lib/api";
-import { DASH, fmtCompactUsd, fmtDateTime, fmtPct, fmtPrice } from "@/lib/format";
+import { DASH, fmtCompactUsd, fmtDateTime, fmtPrice, fmtSignedPct, trendOf } from "@/lib/format";
 import { useBoard, useCreateSnapshot, useKlines, useReports } from "@/lib/queries";
 import type { KlineInterval, Snapshot } from "@/lib/types";
+import type { ChartView } from "@/components/charts/kline-chart";
 import {
   Button,
   Caption,
@@ -19,6 +20,7 @@ import {
   Skeleton,
   StatTile,
   TickerChip,
+  TREND_TEXT_COLOR,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { EvidenceRows, groupEvidence, groupLabel } from "@/components/evidence/evidence";
@@ -82,9 +84,8 @@ function HeaderTiles({ symbol }: { symbol: string }) {
             row?.funding_rate_pct == null ? (
               DASH
             ) : (
-              <span className={row.funding_rate_pct > 0 ? "text-market-up" : row.funding_rate_pct < 0 ? "text-market-down" : ""}>
-                {row.funding_rate_pct > 0 ? "+" : ""}
-                {fmtPct(row.funding_rate_pct, 4)}
+              <span className={TREND_TEXT_COLOR[trendOf(row.funding_rate_pct, 4)]}>
+                {fmtSignedPct(row.funding_rate_pct, 4)}
               </span>
             )
           }
@@ -106,20 +107,35 @@ function HeaderTiles({ symbol }: { symbol: string }) {
 
 function ChartPanel({ symbol }: { symbol: string }) {
   const [interval, setInterval] = useState<KlineInterval>("1h");
+  const [view, setView] = useState<ChartView>("chart");
+  const tableId = useId();
   const q = useKlines(symbol, interval);
   const mobile = useIsMobile();
   const height = mobile ? 240 : 420;
+  const tableView = view === "table";
+  const hasData = Boolean(q.data && q.data.length > 0);
   return (
     <Panel
       title="PRICE CHART K 線"
       className="mb-lg"
       actions={
-        <div role="group" aria-label="K 線週期" className="flex gap-xs">
-          {INTERVALS.map((iv) => (
-            <Button key={iv} size="sm" variant="secondary" aria-pressed={iv === interval} onClick={() => setInterval(iv)}>
-              {iv}
-            </Button>
-          ))}
+        <div className="flex flex-wrap items-center gap-xs">
+          <div role="group" aria-label="K 線週期" className="flex gap-xs">
+            {INTERVALS.map((iv) => (
+              <Button key={iv} size="sm" variant="secondary" aria-pressed={iv === interval} onClick={() => setInterval(iv)}>
+                {iv}
+              </Button>
+            ))}
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-pressed={tableView}
+            aria-controls={tableView && hasData ? tableId : undefined}
+            onClick={() => setView(tableView ? "chart" : "table")}
+          >
+            TABLE <span className="zh">表格</span>
+          </Button>
         </div>
       }
     >
@@ -130,9 +146,9 @@ function ChartPanel({ symbol }: { symbol: string }) {
       ) : q.data.length === 0 ? (
         <EmptyState message="沒有 K 線資料" />
       ) : (
-        <KlineChart data={q.data} height={height} />
+        <KlineChart data={q.data} height={height} view={view} tableId={tableId} />
       )}
-      <Caption className="mt-sm">來源 Binance 現貨 · {interval} · 最近 300 根 · 時間為瀏覽器本地時區</Caption>
+      <Caption className="mt-sm">來源 Binance 現貨 · {interval} · 最近 300 根 · 時間為台北時間（TPE）</Caption>
     </Panel>
   );
 }

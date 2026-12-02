@@ -1,6 +1,6 @@
-# 訊號記分板 v0（backend-llm）
+# 訊號記分板 v1（backend-llm）
 
-`GET /api/scoreboard` 回答一個問題：**報告當時判斷的方向，事後有沒有被價格驗證？** 契約見 `docs/CONTRACTS.md` §3.9。這一版不新增資料表，每次請求都由既有的 `reports`、`snapshots` 與即時價格現算。
+`GET /api/scoreboard` 回答一個問題：**報告當時判斷的方向，事後有沒有被價格驗證？** 契約見 `docs/CONTRACTS.md` §3.9（含 v0.11「v1 定格」）。不新增資料表；只在 `reports` 加一個 `maturity_price` 欄位（migration `7c4e2a9d5b10`，接在 `1f8ab3823784_decision_log` 之後），其餘每次請求由 `reports`、`snapshots` 與即時價格現算。
 
 ## 資料流
 ```
@@ -8,9 +8,11 @@ GET /api/scoreboard?days=&symbol=&provider=&include_mock=
   routers/scoreboard.py ─► services/scoreboard.build_scoreboard()
     1. 查 reports：type = coin_deep_dive、status = completed、created_at ≥ now − days
        （可選：symbol、provider、排除 is_mock），新到舊，一併載入 snapshot
-    2. 所有報告的交易對去重 → current_prices(symbols)：一次 Binance 批次 ticker
-    3. 每份報告 score_item() → ScoreItem
-    4. _Tally 彙總 → summary、by_confidence、by_provider
+    2. freeze_matured()：已到期、尚未定格的報告（最舊的先，最多 20 筆）
+       → maturity_close() 抓到期那根 1h K 線收盤價 → 寫入 reports.maturity_price 並 commit
+    3. 所有報告的交易對去重 → current_prices(symbols)：一次 Binance 批次 ticker
+    4. 每份報告 score_item() → ScoreItem
+    5. _Tally 彙總 → summary、by_confidence、by_provider
 ```
 
 ## 欄位來源
@@ -20,9 +22,12 @@ GET /api/scoreboard?days=&symbol=&provider=&include_mock=
 | `horizon` | `reports.output.horizon`；`horizon_hours`：intraday 24、swing 168、position 720 |
 | `price_at_report` | 報告快照中 `price.last` 證據的值 |
 | `price_now` | `adapters/binance_spot.tickers_24h()` 的 `lastPrice` |
+| `maturity_at` | `created_at + horizon_hours`；`horizon_hours` 為 null 時為 null |
+| `price_at_maturity` | `reports.maturity_price`（定格後寫入，之後不變）；未定格為 null |
+| `frozen` | `reports.maturity_price` 不是 null |
 
 ## 判定規則
-- `ret_since_pct = (price_now / price_at_report − 1) × 100`，四捨五入到 2 位。任一價格缺值或 `price_at_report ≤ 0` → `null`。
+- `ret_since_pct = (比較價 / price_at_report − 1) × 100`，四捨五入到 2 位。比較價：`frozen` 時用 `price_at_maturity`，否則用 `price_now`。任一價格缺值或 `price_at_report ≤ 0` → `null`。`price_now` 在定格後仍回傳，只供參考。
 - `matured`：現在距 `created_at` 已滿 `horizon_hours`。只看時間，和價格無關。
 - `hit`：bullish 且漲（> 0）、bearish 且跌（< 0）為 `true`；其他方向性情況為 `false`，**包含剛好 0.00%**（沒動就不算命中）；neutral 或 `ret_since_pct` 為 `null` → `null`。未到期的報告也有 `hit`，代表暫時結果。
 
@@ -43,13 +48,27 @@ GET /api/scoreboard?days=&symbol=&provider=&include_mock=
 - 缺價格的報告不進分母：現價抓不到時，不會把「不知道」算成「沒命中」。這時 `matured` 會是 0，前端會顯示「樣本不足」。
 - `by_confidence` 固定有 high／medium／low 三個 Bucket；`by_provider` 只列出篩選結果中有出現的供應商，依名稱排序。Bucket 的 `matured`、`hits`、`hit_rate` 定義同上。
 
+## 到期定格（v1）
+- **為什麼**：v0 到期後仍用現價，命中率會隨價格每天變動。v1 在到期時把價格定下來，之後的結果就固定了。
+- **用哪個價格**：Binance 現貨「包含 `maturity_at` 的那根 1h K 線」的收盤價。`GET data-api.binance.vision/api/v3/klines?symbol=…&interval=1h&startTime=<該小時開盤 ms>&limit=1`。
+- **什麼時候才定格**：
+  - 現在還沒過那根 K 線的收盤時間（開盤＋1 小時）→ 不打 API，直接視為未定格。
+  - 回傳的 K 線開盤時間和要求的不同、`close_time` 不早於現在、收盤價缺值或 ≤ 0 → 不定格。
+  - HTTP 錯誤、格式錯誤或任何例外 → 不定格，也不讓 API 失敗（`frozen = false`，暫用現價，同 v0）。下次請求會再試。
+- **每次請求最多 20 筆**（`FREEZE_BATCH`），依 `created_at` 由舊到新挑選；並行上限 5。超過的部分下次請求再補，所以累積很多到期報告時，連續幾次請求後才會全部定格。
+- **寫入時機**：在 GET 請求裡寫 DB（同一個 session，最後 commit 一次）。定格後不再抓取，第二次請求不會打 K 線 API。
+- K 線請求走 `adapters/http.fetch`（60 秒 TTL 快取），不改 `binance_spot` adapter。
+- 測試替換 `services.scoreboard.maturity_close`（服務層測試直接用 respx 攔 `/api/v3/klines`）。
+
 ## 現價與失敗處理
 - 一次請求只呼叫一次 `tickers_24h(symbols)`（交易對已去重），不會每份報告各打一次。adapter 有 10 秒 TTL 快取，前端輪詢不會打爆 Binance。
 - `tickers_24h` 的既有行為：批次請求因為某個交易對無效而失敗時，會改成逐一查詢每個**交易對**（不是每份報告）。
 - 抓價失敗（`SourceError`）→ 所有 `price_now` 為 `null`，`ret_since_pct`、`hit` 跟著 `null`，API 照常回 200。
 - 測試用 `monkeypatch` 替換 `services.scoreboard.current_prices`，或用 respx 攔 Binance ticker。
 
-## 已知限制（v0）
-- 只比「報告當下 vs. 現在」，到期後仍用現價，不是用到期當下的價格。到期後價格繼續變動，結果也會跟著變。之後要固定結果，需要在到期時記錄價格（新資料表或排程）。
+## 已知限制
+- 定格只在有人打開記分板（GET）時才發生，沒有排程。到期很久才第一次打開也沒關係，因為抓的是到期那根 K 線，不是當下價格。
+- 永久抓不到的報告（例如交易對下架）每次都會佔用 20 筆額度中的一個，而且因為最舊的先處理，會一直排在前面。量少時影響不大，量大時要加失敗次數或冷卻時間。
+- 定格前 `hit` 仍是用現價算的暫時結果。
 - 只看方向，不考慮幅度、波動或交易成本。
 - 每次請求都重算；報告量大時再考慮快取或落表。

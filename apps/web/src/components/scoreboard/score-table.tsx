@@ -1,11 +1,11 @@
 "use client";
 
-import clsx from "clsx";
+import * as Tooltip from "@radix-ui/react-tooltip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DASH, fmtDateTime, fmtNum, fmtPrice } from "@/lib/format";
 import { Change, ConfidenceBadge, DirectionBadge } from "@/components/ui/primitives";
-import { HORIZON_LABEL, fmtRemaining, remainingHours } from "./format";
+import { HORIZON_LABEL, fmtRemaining, maturityOf, remainingHours } from "./format";
 import type { ScoreItem } from "./types";
 
 function HitMark({ hit }: { hit: boolean | null }) {
@@ -28,14 +28,113 @@ function HitMark({ hit }: { hit: boolean | null }) {
   );
 }
 
-function MaturityTag({ item, asOf, inline = false }: { item: ScoreItem; asOf: string; inline?: boolean }) {
-  if (item.horizon_hours === null) return <span className="t-data-sm text-ink-muted">{DASH}</span>;
-  if (item.matured) return <span className="t-data-sm text-ink">MATURED</span>;
+const PENDING_NOTE = "到期 K 線尚未收盤或抓取失敗，暫用現價";
+const FROZEN_NOTE = "報告後漲跌與命中以到期定格價（包含到期時間那根 1h K 線的收盤價）計算";
+
+function FrozenTag() {
+  return <span className="t-data-sm text-primary">[FROZEN]</span>;
+}
+
+function PendingTag() {
   return (
-    <span className={clsx("flex leading-tight", inline ? "items-baseline gap-sm" : "flex-col")}>
-      <span className="t-data-sm text-accent-yellow">PROVISIONAL</span>
-      <span className="t-caption text-ink-muted">{fmtRemaining(remainingHours(item.created_at, item.horizon_hours, asOf))}</span>
+    <Tooltip.Root delayDuration={120}>
+      <Tooltip.Trigger asChild>
+        <button
+          type="button"
+          className="t-data-sm cursor-help text-accent-yellow underline decoration-dotted underline-offset-2"
+        >
+          [PENDING]
+        </button>
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content
+          side="top"
+          sideOffset={6}
+          collisionPadding={12}
+          className="t-body-sm z-50 max-w-[260px] rounded-sm border border-hairline-strong bg-surface-3 px-md py-sm text-ink shadow-[var(--shadow-level-3)]"
+        >
+          {PENDING_NOTE}
+          <Tooltip.Arrow className="fill-[var(--color-hairline-strong)]" />
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
+
+function PendingText() {
+  return (
+    <span className="t-data-sm text-accent-yellow" title={PENDING_NOTE}>
+      [PENDING]<span className="sr-only">：{PENDING_NOTE}</span>
     </span>
+  );
+}
+
+function StatusCell({ item, asOf }: { item: ScoreItem; asOf: string }) {
+  const due = maturityOf(item);
+  if (!due) return <span className="t-data-sm text-ink-muted">{DASH}</span>;
+  return (
+    <span className="flex flex-col gap-xxs py-xs leading-tight">
+      {item.matured ? (
+        <span className="flex items-baseline gap-sm">
+          <span className="t-data-sm text-ink">MATURED</span>
+          {item.frozen ? <FrozenTag /> : <PendingTag />}
+        </span>
+      ) : (
+        <span className="flex items-baseline gap-sm">
+          <span className="t-data-sm text-accent-yellow">PROVISIONAL</span>
+          <span className="t-caption text-ink-muted">{fmtRemaining(remainingHours(due, asOf))}</span>
+        </span>
+      )}
+      <span className="t-caption text-ink-muted">到期 {fmtDateTime(due)} TPE</span>
+    </span>
+  );
+}
+
+function MobileStatus({ item }: { item: ScoreItem }) {
+  const due = maturityOf(item);
+  if (!due) return <span className="t-data-sm text-ink-muted">{DASH}</span>;
+  if (item.matured) return item.frozen ? <FrozenTag /> : <PendingText />;
+  return (
+    <span className="flex items-baseline gap-sm">
+      <span className="t-data-sm text-accent-yellow">PROVISIONAL</span>
+      <span className="t-caption text-ink-muted">到期 {fmtDateTime(due).slice(5)}</span>
+    </span>
+  );
+}
+
+function PriceCell({ item }: { item: ScoreItem }) {
+  if (!item.frozen) return <>{fmtPrice(item.price_now)}</>;
+  return (
+    <span className="flex flex-col items-end gap-xxs py-xs leading-tight">
+      <span>
+        <span className="t-caption text-ink-muted">定格價 </span>
+        {fmtPrice(item.price_at_maturity)}
+      </span>
+      <span className="t-data-sm text-ink-muted">
+        <span className="t-caption">現價 </span>
+        {fmtPrice(item.price_now)}
+      </span>
+    </span>
+  );
+}
+
+function priceLabel(item: ScoreItem) {
+  return item.frozen
+    ? `定格價 ${fmtPrice(item.price_at_maturity)} USDT，現價 ${fmtPrice(item.price_now)} USDT`
+    : `現價 ${fmtPrice(item.price_now)} USDT`;
+}
+
+function Legend({ items }: { items: ScoreItem[] }) {
+  if (!items.some((it) => it.matured)) return null;
+  return (
+    <p className="t-caption mt-md flex flex-col gap-xxs text-ink-muted md:flex-row md:flex-wrap md:gap-x-lg">
+      <span>
+        <span className="t-data-sm text-primary">[FROZEN]</span> {FROZEN_NOTE}
+      </span>
+      <span>
+        <span className="t-data-sm text-accent-yellow">[PENDING]</span> {PENDING_NOTE}
+      </span>
+    </p>
   );
 }
 
@@ -68,7 +167,7 @@ function DesktopTable({ items, asOf }: { items: ScoreItem[]; asOf: string }) {
             <th scope="col">信心 CONF</th>
             <th scope="col" className="max-xl:hidden">時間尺度 HORIZON</th>
             <th scope="col" className="num">報告時價格</th>
-            <th scope="col" className="num">現價 NOW</th>
+            <th scope="col" className="num">現價／定格價</th>
             <th scope="col" className="num">報告後 RET</th>
             <th scope="col">狀態 STATUS</th>
             <th scope="col" className="pr-lg text-center">命中</th>
@@ -106,8 +205,8 @@ function DesktopTable({ items, asOf }: { items: ScoreItem[]; asOf: string }) {
               <td className="num" aria-label={`報告時價格 ${fmtPrice(it.price_at_report)} USDT`}>
                 {fmtPrice(it.price_at_report)}
               </td>
-              <td className="num" aria-label={`現價 ${fmtPrice(it.price_now)} USDT`}>
-                {fmtPrice(it.price_now)}
+              <td className="num" aria-label={priceLabel(it)}>
+                <PriceCell item={it} />
               </td>
               <td
                 className="num"
@@ -116,7 +215,7 @@ function DesktopTable({ items, asOf }: { items: ScoreItem[]; asOf: string }) {
                 <Change value={it.ret_since_pct} />
               </td>
               <td>
-                <MaturityTag item={it} asOf={asOf} />
+                <StatusCell item={it} asOf={asOf} />
               </td>
               <td className="pr-lg text-center">
                 <HitMark hit={it.hit} />
@@ -129,7 +228,7 @@ function DesktopTable({ items, asOf }: { items: ScoreItem[]; asOf: string }) {
   );
 }
 
-function MobileList({ items, asOf }: { items: ScoreItem[]; asOf: string }) {
+function MobileList({ items }: { items: ScoreItem[] }) {
   return (
     <ul className="-mx-lg border-t border-hairline md:hidden" aria-label="各報告的方向判斷與事後漲跌（新到舊）">
       {items.map((it) => (
@@ -150,12 +249,17 @@ function MobileList({ items, asOf }: { items: ScoreItem[]; asOf: string }) {
                 </span>
               </span>
             </span>
-            <span className="flex items-baseline gap-md">
+            <span className="flex flex-wrap items-baseline gap-x-md gap-y-xxs">
               <span className="t-data">
                 <Change value={it.ret_since_pct} />
               </span>
+              {it.frozen && (
+                <span className="t-caption text-ink-muted">
+                  定格價 <span className="t-data-sm text-ink">{fmtPrice(it.price_at_maturity)}</span>
+                </span>
+              )}
               <span className="ml-auto">
-                <MaturityTag item={it} asOf={asOf} inline />
+                <MobileStatus item={it} />
               </span>
             </span>
           </Link>
@@ -169,7 +273,8 @@ export function ScoreTable({ items, asOf }: { items: ScoreItem[]; asOf: string }
   return (
     <>
       <DesktopTable items={items} asOf={asOf} />
-      <MobileList items={items} asOf={asOf} />
+      <MobileList items={items} />
+      <Legend items={items} />
     </>
   );
 }

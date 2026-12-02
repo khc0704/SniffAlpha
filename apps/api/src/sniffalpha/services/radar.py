@@ -174,12 +174,11 @@ _WORD = r"[\w$€.,%'’]+"
 _GAP = r"(?:[\s/\"“”()]|(?<=\w)[-–](?=\w))+"
 
 
-def classify_hack_headline(title: str, base: str) -> str | None:
+def is_hack_followup(title: str) -> bool:
     i = re.IGNORECASE
-    kw = THRESHOLDS["hack_keywords"]
-    hits = list(re.finditer(kw, title, i))
-    if not hits or not rss.matches_coin({"title": title}, base) or re.search(HACK_RETROSPECTIVE, title, i):
-        return None
+    hits = list(re.finditer(THRESHOLDS["hack_keywords"], title, i))
+    if re.search(HACK_RETROSPECTIVE, title, i):
+        return True
 
     def in_after_clause(m: re.Match[str]) -> bool:
         for a in re.finditer(HACK_AFTER, title[:m.start()], i):
@@ -188,7 +187,13 @@ def classify_hack_headline(title: str, base: str) -> str | None:
                 return True
         return False
 
-    if all(in_after_clause(m) for m in hits) and not re.search(HACK_LIVE_REACTION, title, i):
+    return all(in_after_clause(m) for m in hits) and not re.search(HACK_LIVE_REACTION, title, i)
+
+
+def classify_hack_headline(title: str, base: str) -> str | None:
+    i = re.IGNORECASE
+    kw = THRESHOLDS["hack_keywords"]
+    if not re.search(kw, title, i) or not rss.matches_coin({"title": title}, base) or is_hack_followup(title):
         return None
     major = base.upper() in MAJORS
     names = "|".join(re.escape(n) for n in rss.COIN_NAMES.get(base.upper(), []))
@@ -205,11 +210,14 @@ def classify_hack_headline(title: str, base: str) -> str | None:
         victim += [rf"\b(?P<c>{coin})(?:'s|’s)?(?:{_GAP}{_WORD}){{0,3}}?{_GAP}(?:{kw})",
                    rf"(?P<c>{coin})[^，。；：！？|,;:]{{0,12}}?(?:駭|漏洞)"]
     asset_at = {m.start("c") for p in asset for m in re.finditer(p, title, i)}
-    if any(m.start("c") not in asset_at for p in victim for m in re.finditer(p, title, i)):
+    exchange_hit = bool(exchange_victims(title))
+    exchange_wallet = {m.start("c") for m in re.finditer(rf"\b(?P<c>{coin}){_GAP}(?:(?:hot|cold){_GAP})?wallets?\b",
+                                                         title, i)} if exchange_hit else set()
+    if any(m.start("c") not in asset_at | exchange_wallet for p in victim for m in re.finditer(p, title, i)):
         return "victim"
     if asset_at:
         return "stolen_dump" if not major and re.search(HACK_DUMP, title, i) else None
-    if major:
+    if major or exchange_hit:
         return None
     same_clause = any(re.search(kw, c, i) and rss.matches_coin({"title": c}, base)
                       for c in re.split(HACK_CLAUSE_SPLIT, title))
@@ -241,6 +249,190 @@ def hack_news(symbol: str, base: str, ev: _Ev) -> dict[str, Any] | None:
     who = f"{'、'.join(sources)} 報導" if len(sources) > 1 else f"僅 {sources[0]} 一家媒體報導"
     return _event("hack_news", "疑似駭客或安全事件（待確認）", symbol, "medium", "bearish",
                   f"{who} {base} 相關安全事件，例如 {quote}，待確認是否為新事件", ev, *hits)
+
+
+EXCHANGES: dict[str, tuple[str, list[str]]] = {
+    "binance-us": ("Binance.US", ["Binance.US", "Binance US"]),
+    "binance": ("Binance", ["Binance", "幣安"]),
+    "okx": ("OKX", ["OKX", "OKEx", "OKCoin", "歐易"]),
+    "bybit": ("Bybit", ["Bybit"]),
+    "coinbase": ("Coinbase", ["Coinbase", "Coinbase Exchange", "Coinbase Pro", "Coinbase Prime"]),
+    "bitget": ("Bitget", ["Bitget"]),
+    "upbit": ("Upbit", ["Upbit", "Dunamu", "업비트", "두나무"]),
+    "gate": ("Gate.io", ["Gate.io", "Gate.com", "Gate exchange"]),
+    "mexc": ("MEXC", ["MEXC", "MEXC Global"]),
+    "kucoin": ("KuCoin", ["KuCoin"]),
+    "htx": ("HTX", ["HTX", "Huobi", "Huobi Global", "火幣"]),
+    "cryptocom": ("Crypto.com", ["Crypto.com"]),
+    "kraken": ("Kraken", ["Kraken"]),
+    "bingx": ("BingX", ["BingX"]),
+    "bitfinex": ("Bitfinex", ["Bitfinex"]),
+    "lbank": ("LBank", ["LBank"]),
+    "whitebit": ("WhiteBIT", ["WhiteBIT"]),
+    "bitmart": ("BitMart", ["BitMart"]),
+    "bithumb": ("Bithumb", ["Bithumb", "빗썸"]),
+    "bitstamp": ("Bitstamp", ["Bitstamp"]),
+    "deribit": ("Deribit", ["Deribit"]),
+    "bitmex": ("BitMEX", ["BitMEX"]),
+    "phemex": ("Phemex", ["Phemex"]),
+    "gemini": ("Gemini", ["Gemini"]),
+    "bitflyer": ("bitFlyer", ["bitFlyer"]),
+    "coincheck": ("Coincheck", ["Coincheck"]),
+    "dmm": ("DMM Bitcoin", ["DMM Bitcoin"]),
+    "zaif": ("Zaif", ["Zaif"]),
+    "coinone": ("Coinone", ["Coinone"]),
+    "korbit": ("Korbit", ["Korbit"]),
+    "bitkub": ("Bitkub", ["Bitkub"]),
+    "bitvavo": ("Bitvavo", ["Bitvavo"]),
+    "wazirx": ("WazirX", ["WazirX"]),
+    "coindcx": ("CoinDCX", ["CoinDCX"]),
+    "btcturk": ("BtcTurk", ["BtcTurk"]),
+    "nobitex": ("Nobitex", ["Nobitex"]),
+    "coinex": ("CoinEx", ["CoinEx"]),
+    "poloniex": ("Poloniex", ["Poloniex"]),
+    "bigone": ("BigONE", ["BigONE"]),
+    "toobit": ("Toobit", ["Toobit"]),
+    "coinw": ("CoinW", ["CoinW"]),
+    "xt": ("XT.com", ["XT.com"]),
+    "pionex": ("Pionex", ["Pionex"]),
+    "bitrue": ("Bitrue", ["Bitrue"]),
+    "robinhood": ("Robinhood", ["Robinhood"]),
+}
+GEMINI_NOT_EXCHANGE = r"\b(?:Google|AI|chatbot|model|LLM|app)\b"
+EXCHANGE_FOLLOWUP_VERBS = (r"(?:freez\w*|froze|frozen)(?!\s+(?:withdrawals|deposits|trading)\b)|block\w*|flag\w*|seiz\w*"
+                           r"|recover\w*|track\w*|trac\w*|return\w*|apolog\w*|compensat\w*|reimburs\w*")
+EXCHANGE_FUNDS_TO = r"to|into|onto|via|through|deposit\w*|send\w*|sent|transfer\w*|mov\w*"
+EXCHANGE_FUNDS_MOVE = (r"\b(?:deposit\w*|mov(?:e|es|ed|ing)|transferr?\w*|sen(?:d|ds|t)|launder\w*|cash\w* out|swap\w*"
+                       r"|funnel\w*)\b")
+EXCHANGE_PRODUCT = (r"(?:\s+(?:Wallet|Web3|Smart Chain|Chain|Labs|Ventures|Research|Academy|Launchpad|Launchpool|Pay"
+                    r"|Card)\b|-(?:backed|listed|linked|owned|incubated|supported)\b)")
+EXCHANGE_ACTOR = r"\s+(?:hackers?|exploiter|attacker)\b"
+EXCHANGE_V1_MAX_WORDS = 4
+EXCHANGE_HALT = r"(?:halt\w*|suspend\w*|paus\w*|disabl\w*|stop\w*|freez\w*)(?:\s+\w+){0,2}?\s+(?:withdrawals|deposits|trading)\b"
+CLAUSE_BREAK = r"[;:|—!?]|\.(?:\s|$)|\s[-–]\s"
+
+
+def _alias_pattern(alias: str) -> str:
+    escaped = re.escape(alias)
+    return rf"(?<![\w.]){escaped}(?![\w])" if alias.isascii() else escaped
+
+
+_ALIASES = sorted(((a, slug) for slug, (_, aliases) in EXCHANGES.items() for a in aliases), key=lambda x: -len(x[0]))
+_ALIAS_SLUG = {a.lower(): slug for a, slug in _ALIASES}
+_EXCHANGE_ANY = "(?:" + "|".join(_alias_pattern(a) for a, _ in _ALIASES) + ")"
+
+
+def _mentions(title: str) -> list[tuple[str, int, int]]:
+    i = re.IGNORECASE
+    gemini_ok = not re.search(GEMINI_NOT_EXCHANGE, title, i)
+    out = []
+    for m in re.finditer(_EXCHANGE_ANY, title, i):
+        slug = _ALIAS_SLUG[m.group(0).lower()]
+        if slug != "gemini" or gemini_ok:
+            out.append((slug, m.start(), m.end()))
+    return out
+
+
+def _words_between(title: str, a: int, b: int) -> int | None:
+    gap = title[a:b]
+    return None if re.search(CLAUSE_BREAK, gap) else len(gap.split())
+
+
+def _funds_destination(title: str, start: int) -> bool:
+    i = re.IGNORECASE
+    rest = title[:start]
+    for _ in range(EXCHANGE_V1_MAX_WORDS + 1):
+        rest = rest.rstrip(" ,")
+        if re.search(rf"\b(?:{EXCHANGE_FUNDS_TO})$", rest, i):
+            return True
+        m = re.search(rf"(?:\band|\bor|{_EXCHANGE_ANY})$", rest, i)
+        if not m:
+            break
+        rest = rest[:m.start()]
+    return bool(re.search(rf"{EXCHANGE_FUNDS_MOVE}(?:{_GAP}{_WORD}){{0,4}}?{_GAP}(?:to|into|via|through|onto|at|on|out of)"
+                          rf"{_GAP}(?:the{_GAP})?$", title[:start], i))
+
+
+def _in_after_clause(title: str, start: int) -> bool:
+    for a in re.finditer(HACK_AFTER, title[:start], re.IGNORECASE):
+        n = _words_between(title, a.end(), start)
+        if n is not None and n <= HACK_AFTER_MAX_WORDS:
+            return True
+    return False
+
+
+def exchange_victims(title: str) -> list[str]:
+    i = re.IGNORECASE
+    kw = THRESHOLDS["hack_keywords"]
+    keywords = list(re.finditer(kw, title, i))
+    mentions = _mentions(title)
+    if not keywords or not mentions or is_hack_followup(title):
+        return []
+    for _, _, end in mentions:
+        if re.match(rf"(?:{_GAP}{_WORD}){{0,3}}?{_GAP}(?:{EXCHANGE_FOLLOWUP_VERBS})\b", title[end:], i):
+            return []
+    excluded = {start for _, start, end in mentions
+                if _funds_destination(title, start) or _in_after_clause(title, start)
+                or re.match(EXCHANGE_PRODUCT, title[end:], i) or re.match(EXCHANGE_ACTOR, title[end:], i)}
+    victims: list[str] = []
+
+    def add(slug: str, start: int) -> None:
+        if start not in excluded and slug not in victims:
+            victims.append(slug)
+
+    for k in keywords:
+        before = [m for m in mentions if m[2] <= k.start()]
+        if before:
+            slug, start, end = before[-1]
+            n = _words_between(title, end, k.start())
+            if n is not None and n <= EXCHANGE_V1_MAX_WORDS:
+                add(slug, start)
+    for slug, start, end in mentions:
+        target = rf"(?:{kw})(?:{_GAP}{_WORD}){{0,3}}?{_GAP}(?:of|on|at|against|targets?|hits?|from){_GAP}(?:the{_GAP})?$"
+        if re.search(target, title[:start], i):
+            add(slug, start)
+        if re.match(rf"(?:{_GAP}{_WORD}){{0,3}}?{_GAP}{EXCHANGE_HALT}", title[end:], i):
+            add(slug, start)
+    return victims
+
+
+def _outlet_summary(ev: _Ev, hits: list[str]) -> tuple[list[str], list[str], str]:
+    sources = list(dict.fromkeys(ev.meta(eid).get("source") or "?" for eid in hits))
+    cutoff = datetime.now(UTC) - timedelta(hours=THRESHOLDS["hack_high_within_hours"])
+
+    def fresh(eid: str) -> bool:
+        t = _parse_time(ev.meta(eid).get("published_at"))
+        return t is not None and t >= cutoff
+
+    fresh_sources = [src for src in sources
+                     if all(fresh(eid) for eid in hits if (ev.meta(eid).get("source") or "?") == src)]
+    quote = f"「{ev.v(hits[0])}」（{ev.meta(hits[0]).get('source') or '?'}）"
+    return sources, fresh_sources, quote
+
+
+def exchange_hack(ev: _Ev) -> list[dict[str, Any]]:
+    by_exchange: dict[str, list[str]] = {}
+    for eid, e in ev.by_id.items():
+        if eid.startswith("news.item_") and isinstance(e.get("value"), str):
+            for slug in exchange_victims(e["value"]):
+                by_exchange.setdefault(slug, []).append(eid)
+    events = []
+    for slug, hits in by_exchange.items():
+        hits.sort(key=lambda eid: int(eid.rsplit("_", 1)[1]))
+        name = EXCHANGES[slug][0]
+        sources, fresh_sources, quote = _outlet_summary(ev, hits)
+        high = len(fresh_sources) >= THRESHOLDS["hack_high_sources"]
+        if high:
+            title = f"交易所疑似遭駭：{name}"
+            detail = f"{'、'.join(sources)} 皆報導 {name} 疑似遭駭，例如 {quote}"
+        else:
+            who = f"{'、'.join(sources)} 報導" if len(sources) > 1 else f"僅 {sources[0]} 一家媒體報導"
+            title = f"交易所疑似遭駭：{name}（待確認）"
+            detail = f"{who} {name} 疑似遭駭，例如 {quote}，待確認是否為新事件"
+        event = _event("exchange_hack", title, None, "high" if high else "medium", "bearish", detail, ev, *hits)
+        event["id"] = f"exchange_hack:{slug}"
+        events.append(event)
+    return events
 
 
 def funding_extreme(symbol: str, base: str, ev: _Ev) -> dict[str, Any] | None:
@@ -392,17 +584,35 @@ async def _scan_coin(symbol: str, base: str) -> tuple[list[dict[str, Any]], dict
         return [], {"symbol": symbol, "message": str(exc)[:300] or type(exc).__name__}
 
 
+async def market_news_items() -> list[dict[str, Any]]:
+    items, _ = await rss.all_news()
+    cutoff = utcnow() - timedelta(hours=48)
+    recent = [i for i in items if i["published_at"] is None or i["published_at"] >= cutoff]
+    return [{"id": f"news.item_{n}", "group": "news", "label": f"新聞 {n}（{item['source']}）", "value": item["title"],
+             "unit": "text", "source": "rss", "as_of": iso(item["published_at"]), "observed_at": iso(utcnow()),
+             "meta": {"source": item["source"], "published_at": iso(item["published_at"])}}
+            for n, item in enumerate(recent, start=1)]
+
+
 async def _market_events() -> list[dict[str, Any]]:
-    try:
+    async def depeg() -> list[dict[str, Any]]:
         event = stablecoin_depeg(_Ev((await usdt_evidence()).items))
-    except Exception:
-        log.exception("radar market scan failed")
-        return []
-    return [event] if event else []
+        return [event] if event else []
+
+    async def exchanges() -> list[dict[str, Any]]:
+        return exchange_hack(_Ev(await market_news_items()))
+
+    events: list[dict[str, Any]] = []
+    for result in await asyncio.gather(depeg(), exchanges(), return_exceptions=True):
+        if isinstance(result, BaseException):
+            log.warning("radar market scan failed: %s", result)
+        else:
+            events.extend(result)
+    return events
 
 
-def _sort_key(e: dict[str, Any]) -> tuple[int, str, str]:
-    return SEVERITY_ORDER[e["severity"]], e["symbol"] or "", e["signal"]
+def _sort_key(e: dict[str, Any]) -> tuple[int, str, str, str]:
+    return SEVERITY_ORDER[e["severity"]], e["symbol"] or "", e["signal"], e["id"]
 
 
 async def scan(targets: list[tuple[str, str]], errors: list[dict[str, str]] | None = None) -> dict[str, Any]:

@@ -18,7 +18,7 @@
 - 標題 `RADAR 事件雷達`，右側 `SCANNED n · HH:MM:SS TPE`（`as_of`，台北時間；滑過顯示掃描的幣種清單）。
 - 事件依後端排序顯示（severity 高到低，同級依 symbol）；前端只依 `severity` 決定樣式，不依 `signal` 分支（例如 `stablecoin_depeg` 可能是 high 或 medium）。每列：
   - severity 外框 badge：`HIGH` danger、`MED` accent-yellow、`LOW` ink-muted。
-  - `ticker-chip`：交易對；`symbol = null` 的市場層級事件顯示 `MARKET`。
+  - `ticker-chip`：交易對；`symbol = null` 的市場層級事件顯示 `MARKET`（`stablecoin_depeg`、v0.11 的 `exchange_hack:{交易所 slug}`），不可點。事件以 `id` 為 key，同一交易所只會有一筆。
   - 標題（body）＋ detail（body-sm、ink-muted）。
   - `direction_hint`：小型徽章「▲ 風險方向：偏多／▼ 風險方向：偏空／◆ 風險方向：中性」，market 色＋三角形；null 不顯示。一律帶「風險方向：」前綴，不單獨顯示看多／看空字樣（CONTRACTS v0.9），滑過提示「這類異常通常意味的風險方向，不是交易建議」。
   - 標題與 detail 一律當純文字渲染（React 文字節點，不用 `dangerouslySetInnerHTML`）；`hack_news` 標題可能以「（待確認）」結尾、`range_break` 標題含「盤中」，照原樣顯示。
@@ -45,4 +45,4 @@
 | 有事件 | 事件列表（＋`[ERROR]` 行） | 同左（含市場層級事件） |
 
 ## 測試
-`SA_ONLY=radar node scripts/e2e-screenshots.cjs`：真實狀態截圖 → 以 `page.route` 改寫 `/api/radar` 取得 ALL CLEAR 與 HIGH 兩種狀態（`13-board-radar-*-stub`）→ 桌面滑過證據標籤看 tooltip → 點按（手機用 `tap()`，context 開 `hasTouch`）資金費率標籤，確認內嵌值出現且網址仍是 `/board`（`13-board-radar-chip-tap-stub`）→ 點 ETHUSDT 列確認進入單幣頁 → 單幣頁 stub（`14-coin-radar-stub`）。stub 只用於視覺審查。
+`SA_ONLY=radar node scripts/e2e-screenshots.cjs`：真實狀態截圖 → 以 `page.route` 改寫 `/api/radar` 取得 ALL CLEAR 與 HIGH 兩種狀態（`13-board-radar-*-stub`）→ 桌面滑過證據標籤看 tooltip → 點按（手機用 `tap()`，context 開 `hasTouch`）資金費率標籤，確認內嵌值出現且網址仍是 `/board`（`13-board-radar-chip-tap-stub`）→ 點 ETHUSDT 列確認進入單幣頁 → 單幣頁 stub（`14-coin-radar-stub`）。HIGH stub 含一筆 `exchange_hack:bybit`（MARKET 列，`交易所疑似遭駭：Bybit`），腳本會確認該列顯示 MARKET。stub 只用於視覺審查。

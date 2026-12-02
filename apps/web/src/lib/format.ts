@@ -22,18 +22,23 @@ export function fmtPrice(v: number | null | undefined): string {
 
 export function fmtNum(v: number | null | undefined, digits = 2): string {
   if (!isNum(v)) return DASH;
-  return v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace("-", MINUS);
+  const x = roundsToZero(v, digits) ? 0 : v;
+  return x.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace("-", MINUS);
+}
+
+export function roundsToZero(v: number, digits: number): boolean {
+  return Number(Math.abs(v).toFixed(digits)) === 0;
 }
 
 export function fmtSignedPct(v: number | null | undefined, digits = 2): string {
   if (!isNum(v)) return DASH;
-  const sign = v > 0 ? "+" : v < 0 ? MINUS : "";
+  const sign = roundsToZero(v, digits) ? "" : v > 0 ? "+" : MINUS;
   return `${sign}${Math.abs(v).toFixed(digits)}%`;
 }
 
 export function fmtPct(v: number | null | undefined, digits = 2): string {
   if (!isNum(v)) return DASH;
-  return `${v < 0 ? MINUS : ""}${Math.abs(v).toFixed(digits)}%`;
+  return `${v < 0 && !roundsToZero(v, digits) ? MINUS : ""}${Math.abs(v).toFixed(digits)}%`;
 }
 
 export function fmtCompactUsd(v: number | null | undefined, digits = 2): string {
@@ -54,8 +59,9 @@ export function fmtCompactUsd(v: number | null | undefined, digits = 2): string 
 
 export type Trend = "up" | "down" | "flat";
 
-export function trendOf(v: number | null | undefined): Trend {
-  if (!isNum(v) || v === 0) return "flat";
+export function trendOf(v: number | null | undefined, digits?: number): Trend {
+  if (!isNum(v)) return "flat";
+  if (digits === undefined ? v === 0 : roundsToZero(v, digits)) return "flat";
   return v > 0 ? "up" : "down";
 }
 

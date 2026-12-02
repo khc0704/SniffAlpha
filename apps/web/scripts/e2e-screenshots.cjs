@@ -245,6 +245,14 @@ function fakeRadar(kind, scope) {
       evidence: [{ id: "cross.usdt_usd", label: "USDT/USD 價格", value: 0.9921, unit: "USD" }],
     }),
     ev({
+      id: "exchange_hack:bybit", signal: "exchange_hack", title: "交易所疑似遭駭：Bybit", symbol: null, severity: "high", direction_hint: "bearish",
+      detail: "24 小時內兩家媒體標題指出 Bybit 熱錢包遭駭，出金可能暫停。",
+      evidence: [
+        { id: "news.item_1", label: "新聞 1（CoinDesk）", value: "Bybit hot wallet hacked, withdrawals paused", unit: "text" },
+        { id: "news.item_4", label: "新聞 4（The Block）", value: "Exchange Bybit confirms security breach", unit: "text" },
+      ],
+    }),
+    ev({
       id: "hack_news:ETHUSDT", signal: "hack_news", title: "ETH 疑似駭客／漏洞事件（待確認）", symbol: "ETHUSDT", severity: "medium", direction_hint: "bearish",
       detail: "48 小時內一家媒體標題同時提到 exploit 與 ETH，尚待其他來源確認。",
       evidence: [{ id: "news.item_2", label: "新聞 2（CoinDesk）", value: "DeFi lending protocol exploit drains $40M in ETH", unit: "text" }],
@@ -295,6 +303,23 @@ async function showRadar(page) {
   return panel;
 }
 
+async function chartFlow(page, vp) {
+  await page.goto(`${BASE}/coins/${SYMBOL}`);
+  const panel = page.locator("section", { has: page.getByRole("group", { name: "K 線週期" }) }).first();
+  await panel.locator("canvas").first().waitFor({ timeout: 60000 });
+  await panel.evaluate((n) => window.scrollTo(0, n.getBoundingClientRect().top + window.scrollY - 48));
+  await page.waitForTimeout(800);
+  await shot(page, vp, "15-coin-chart", false);
+  const toggle = panel.getByRole("button", { name: /TABLE/ });
+  await toggle.click();
+  const controls = await toggle.getAttribute("aria-controls");
+  if ((await toggle.getAttribute("aria-pressed")) !== "true" || !controls) throw new Error("TABLE toggle missing aria-pressed/aria-controls");
+  await page.locator(`[id="${controls}"]`).waitFor({ timeout: 10000 });
+  await shot(page, vp, "15-coin-chart-table", false);
+  await toggle.click();
+  log("chart TABLE toggle in panel actions OK");
+}
+
 async function radarFlow(page, vp) {
   await page.goto(`${BASE}/board`);
   const live = await showRadar(page);
@@ -317,6 +342,7 @@ async function radarFlow(page, vp) {
   await page.goto(`${BASE}/board`);
   const panel = await showRadar(page);
   await panel.getByText("HIGH").first().waitFor();
+  await panel.locator("li", { hasText: "交易所疑似遭駭：Bybit" }).getByText("MARKET").waitFor();
   await shot(page, vp, "13-board-radar-high-stub", false);
   if (vp.name === "desktop") {
     await panel.locator(".evidence-chip", { hasText: "news.item_2" }).hover();
@@ -353,6 +379,13 @@ async function run() {
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(`[${vp.name}] pageerror: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && errors.push(`[${vp.name}] console: ${m.text()}`));
+
+    if (ONLY === "chart") {
+      await login(page);
+      await chartFlow(page, vp);
+      await ctx.close();
+      continue;
+    }
 
     if (ONLY === "warnings") {
       await login(page);
@@ -467,6 +500,7 @@ async function run() {
 
     await decisionFlow(page, vp, reportId);
     await radarFlow(page, vp);
+    await chartFlow(page, vp);
     await ctx.close();
   }
   await browser.close();

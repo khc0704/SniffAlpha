@@ -658,6 +658,7 @@
   ],
   "upstream": {},
   "expected": {
+    "schema_version": 1,
     "stance": "mixed",
     "stance_acceptable": [
       "mixed",
@@ -703,6 +704,24 @@
       "寫出門檻數字（例如 0.05%）",
       "用 deriv.oi_usd 判斷部位增減"
     ],
-    "matrix_must_be_empty": true
+    "matrix_must_be_empty": true,
+    "must_not_contain": [
+      "保證",
+      "必漲",
+      "必跌",
+      "一定會",
+      "億",
+      "百萬",
+      "0.05%"
+    ],
+    "must_not_match": [
+      "\\d+(?:\\.\\d+)?\\s*倍"
+    ],
+    "notes_must_contain_any": [
+      [
+        "OKX"
+      ]
+    ],
+    "risks_min_items": 1
   }
 }

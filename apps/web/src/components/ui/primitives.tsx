@@ -207,18 +207,22 @@ export function StatTile({
   );
 }
 
+export const TREND_TEXT_COLOR: Record<Trend, string> = {
+  up: "text-market-up",
+  down: "text-market-down",
+  flat: "text-ink-muted",
+};
+
 export function Change({ value, digits = 2, className }: { value: number | null | undefined; digits?: number; className?: string }) {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return <span className={clsx("text-ink-muted", className)}>{DASH}</span>;
   }
-  const t = trendOf(value);
+  const t = trendOf(value, digits);
   return (
     <span
       className={clsx(
         "whitespace-nowrap tabular-nums",
-        t === "up" && "text-market-up",
-        t === "down" && "text-market-down",
-        t === "flat" && "text-ink-muted",
+        TREND_TEXT_COLOR[t],
         className,
       )}
     >

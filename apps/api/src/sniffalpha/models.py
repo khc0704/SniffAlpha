@@ -114,6 +114,7 @@ class Report(Base):
     title: Mapped[str | None] = mapped_column(String(255), nullable=True)
     direction: Mapped[str | None] = mapped_column(String(16), nullable=True)
     confidence: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    maturity_price: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_by: Mapped[User] = relationship()
     snapshot: Mapped[Snapshot | None] = relationship()
 

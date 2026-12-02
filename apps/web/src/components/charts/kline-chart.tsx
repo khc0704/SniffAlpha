@@ -10,12 +10,13 @@ import {
   type IChartApi,
   type ISeriesApi,
   type MouseEventParams,
+  type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
 import clsx from "clsx";
-import { useEffect, useId, useRef, useState } from "react";
-import { fmtCompactUsd, fmtDateTime, fmtPrice, fmtSignedPct, trendOf } from "@/lib/format";
-import { Button, TrendGlyph } from "@/components/ui/primitives";
+import { useEffect, useRef, useState } from "react";
+import { fmtCompactUsd, fmtDateTime, fmtPrice } from "@/lib/format";
+import { Change } from "@/components/ui/primitives";
 import { KLINE_TABLE_ROWS, KlineTable } from "@/components/charts/kline-table";
 import type { Kline } from "@/lib/types";
 
@@ -30,9 +31,19 @@ function withAlpha(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
-type ChartView = "chart" | "table";
+export type ChartView = "chart" | "table";
 
-let lastView: ChartView = "chart";
+const TPE_OFFSET_S = 8 * 3600;
+
+const toChartTime = (ms: number) => (ms / 1000 + TPE_OFFSET_S) as UTCTimestamp;
+const fromChartTime = (t: number) => (t - TPE_OFFSET_S) * 1000;
+const pad = (n: number) => String(n).padStart(2, "0");
+
+function fmtChartTime(time: Time): string {
+  if (typeof time !== "number") return String(time);
+  const d = new Date(time * 1000);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
 
 interface Readout {
   t: number;
@@ -43,15 +54,23 @@ interface Readout {
   v: number;
 }
 
-export function KlineChart({ data, height }: { data: Kline[]; height: number }) {
+export function KlineChart({
+  data,
+  height,
+  view,
+  tableId,
+}: {
+  data: Kline[];
+  height: number;
+  view: ChartView;
+  tableId: string;
+}) {
   const boxRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const volRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const byTime = useRef(new Map<number, Kline>());
   const [hover, setHover] = useState<Readout | null>(null);
-  const [view, setView] = useState<ChartView>(() => lastView);
-  const tableId = useId();
   const tableView = view === "table";
 
   useEffect(() => {
@@ -79,7 +98,7 @@ export function KlineChart({ data, height }: { data: Kline[]; height: number }) 
       },
       rightPriceScale: { borderColor: token("--color-hairline") },
       timeScale: { borderColor: token("--color-hairline"), timeVisible: true, secondsVisible: false },
-      localization: { priceFormatter: (p: number) => fmtPrice(p) },
+      localization: { priceFormatter: (p: number) => fmtPrice(p), timeFormatter: fmtChartTime },
     });
     const candles = chart.addSeries(CandlestickSeries, {
       upColor: up,
@@ -104,7 +123,7 @@ export function KlineChart({ data, height }: { data: Kline[]; height: number }) 
         setHover(null);
         return;
       }
-      const k = byTime.current.get((param.time as number) * 1000);
+      const k = byTime.current.get(fromChartTime(param.time as number));
       setHover(k ? { ...k } : null);
     };
     chart.subscribeCrosshairMove(onMove);
@@ -127,9 +146,9 @@ export function KlineChart({ data, height }: { data: Kline[]; height: number }) 
     const down = withAlpha(token("--color-market-down"), 0.35);
     const sorted = [...data].sort((a, b) => a.t - b.t);
     byTime.current = new Map(sorted.map((k) => [k.t, k]));
-    candles.setData(sorted.map((k) => ({ time: (k.t / 1000) as UTCTimestamp, open: k.o, high: k.h, low: k.l, close: k.c })));
+    candles.setData(sorted.map((k) => ({ time: toChartTime(k.t), open: k.o, high: k.h, low: k.l, close: k.c })));
     vol.setData(
-      sorted.map((k) => ({ time: (k.t / 1000) as UTCTimestamp, value: k.v, color: k.c >= k.o ? up : down })),
+      sorted.map((k) => ({ time: toChartTime(k.t), value: k.v, color: k.c >= k.o ? up : down })),
     );
   }, [data]);
 
@@ -160,11 +179,7 @@ export function KlineChart({ data, height }: { data: Kline[]; height: number }) 
               <span>
                 C <span className="text-ink">{fmtPrice(shown.c)}</span>
               </span>
-              {chg !== null && (
-                <span className={chg > 0 ? "text-market-up" : chg < 0 ? "text-market-down" : ""}>
-                  <TrendGlyph trend={trendOf(chg)} /> {fmtSignedPct(chg)}
-                </span>
-              )}
+              {chg !== null && <Change value={chg} />}
               <span>
                 VOL <span className="text-ink">{fmtCompactUsd(shown.v).replace("$", "")}</span>
                 <span className="sr-only"> 成交量（幣）</span>
@@ -172,19 +187,6 @@ export function KlineChart({ data, height }: { data: Kline[]; height: number }) 
             </div>
           )
         )}
-        <Button
-          size="sm"
-          variant="secondary"
-          className="ml-auto"
-          aria-pressed={tableView}
-          aria-controls={tableView ? tableId : undefined}
-          onClick={() => {
-            lastView = tableView ? "chart" : "table";
-            setView(lastView);
-          }}
-        >
-          TABLE <span className="zh">表格</span>
-        </Button>
       </div>
       <div
         ref={boxRef}

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { errorMessage } from "@/lib/api";
-import { DASH, fmtAgo, fmtCompactUsd, fmtDateTime, fmtNum, fmtPct, fmtPrice } from "@/lib/format";
+import { DASH, fmtAgo, fmtCompactUsd, fmtDateTime, fmtNum, fmtPct, fmtPrice, fmtSignedPct, trendOf } from "@/lib/format";
 import { useBoard, useOverview, useRemoveWatch, useWatchlist } from "@/lib/queries";
 import type { BoardRow } from "@/lib/types";
 import {
@@ -19,6 +19,7 @@ import {
   StatTile,
   StatusLight,
   Zh,
+  TREND_TEXT_COLOR,
 } from "@/components/ui/primitives";
 
 import { useToast } from "@/components/ui/toast";
@@ -186,9 +187,8 @@ function WatchTable() {
                     {r.funding_rate_pct === null ? (
                       <span className="text-ink-muted">{DASH}</span>
                     ) : (
-                      <span className={r.funding_rate_pct > 0 ? "text-market-up" : r.funding_rate_pct < 0 ? "text-market-down" : ""}>
-                        {r.funding_rate_pct > 0 ? "+" : ""}
-                        {fmtPct(r.funding_rate_pct, 4)}
+                      <span className={TREND_TEXT_COLOR[trendOf(r.funding_rate_pct, 4)]}>
+                        {fmtSignedPct(r.funding_rate_pct, 4)}
                       </span>
                     )}
                   </td>

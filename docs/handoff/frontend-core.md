@@ -1,6 +1,6 @@
-# 交接檔：frontend-core（Sprint 01 → 01.10）
+# 交接檔：frontend-core（Sprint 01 → 01.11）
 
-最後更新：2026-12-02 23:47 UTC（Sprint 01.10 完成，已回報主管；00:25 後主管做最終驗收，不再收變更）
+最後更新：2026-12-03 00:00 UTC（Sprint 01.11 進行中，截止 00:30；之後主管最終驗收）
 
 ## 範圍
 `apps/web/` 全部，除了 frontend-admin 擁有的 `src/app/(app)/{portfolio,settings,admin}/**`、`src/components/{portfolio,settings,admin}/**`、`docs/frontend/admin-pages.md`。
@@ -32,6 +32,18 @@
 - 新聞證據連結只接受 http(s)。
 - 主管回饋（22:52）全部處理：側欄改為撐滿文件高度＋sticky nav；`TrendGlyph`（▲▼◆ 縮小對齊）用在 `Change`、`DirectionBadge`、K 線讀數；StatusBar 改 `providers?.find`；四個帶機密的 mutation 加 `gcTime: 0`；側欄加入 `記分板 SCOREBOARD`（`/scoreboard`，頁面由 frontend-admin 做）＋ `IconScoreboard`。
 - e2e 全流程再次跑通（22:53）：登入錯誤、看板、搜尋加入／移除、單幣、快照、深度報告、證據點擊、回饋、每日晨報、stub 狀態。
+
+## Sprint 01.11（截止 00:30 UTC）
+圖表元件（`components/charts/*`）已從 frontend-admin 收回，背景見 `docs/handoff/frontend-admin.md`。
+### 已完成（00:00）
+- #26：K 線時間餵給圖表前加 8 小時（台北），刻度、十字游標、讀數、表格一致；說明改「時間為台北時間（TPE）」。
+- #27：`roundsToZero`；`fmtSignedPct`／`fmtPct`／`fmtNum` 顯示為 0 時不帶正負號；`trendOf(v, digits)`；`Change` 依顯示位數判斷，持平為 ◆＋ink-muted；資金費率兩處改用同一規則（`TREND_TEXT_COLOR` 匯出在 primitives）。
+- #28：TABLE 鈕移到 `ChartPanel` 的 Panel `actions`（週期按鈕同列），`view`／`tableId` 由 `ChartPanel` 持有；移除模組變數 `lastView`。
+- `exchange_hack`：雷達面板本來就以 severity 與 `symbol=null` 分支，MARKET 列正確；HIGH stub 加入 `exchange_hack:bybit`。
+- e2e：`SA_ONLY=chart`（`15-coin-chart-*`、`15-coin-chart-table-*`，檢查 aria-pressed／aria-controls）；雷達 stub 重拍。
+- 23:57 發現 :3100 dev server 已停止，已重新啟動（log 在 scratchpad `dev.log`）。主管的 `next start` 在 :3000。
+### 注意
+- 23:56 起 `tsc` 會在 frontend-admin 的 `components/scoreboard/score-table.tsx` 報錯（他們正在改 `remainingHours` 簽名），`npm run build` 要等他們改完才會綠；不是本 slot 的檔案。
 
 ## Sprint 01.10（截止 00:25 UTC）
 ### 已完成（23:47）

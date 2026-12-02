@@ -1,5 +1,5 @@
 import { DASH } from "@/lib/format";
-import { MIN_SAMPLE, type Horizon } from "./types";
+import { MIN_SAMPLE, type Horizon, type ScoreItem } from "./types";
 
 export const HORIZON_LABEL: Record<Horizon, { en: string; zh: string }> = {
   intraday: { en: "INTRADAY", zh: "日內" },
@@ -16,11 +16,18 @@ export function isLowSample(denominator: number) {
   return denominator < MIN_SAMPLE;
 }
 
-export function remainingHours(createdAt: string, horizonHours: number, asOf: string): number | null {
-  const created = Date.parse(createdAt);
+export function maturityOf(item: ScoreItem): string | null {
+  if (item.maturity_at) return item.maturity_at;
+  if (item.horizon_hours === null) return null;
+  const created = Date.parse(item.created_at);
+  return Number.isNaN(created) ? null : new Date(created + item.horizon_hours * 3_600_000).toISOString();
+}
+
+export function remainingHours(maturityAt: string, asOf: string): number | null {
+  const due = Date.parse(maturityAt);
   const now = Date.parse(asOf);
-  if (Number.isNaN(created) || Number.isNaN(now)) return null;
-  return Math.max(0, (created + horizonHours * 3_600_000 - now) / 3_600_000);
+  if (Number.isNaN(due) || Number.isNaN(now)) return null;
+  return Math.max(0, (due - now) / 3_600_000);
 }
 
 export function fmtRemaining(hours: number | null): string {

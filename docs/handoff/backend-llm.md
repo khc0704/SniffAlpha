@@ -1,8 +1,17 @@
 # 交接：backend-llm（後端 B）
 
-最後更新：2026-12-02 23:48 UTC（Sprint 01.10 三項完成，已回報主管）
+最後更新：2026-12-03 00:00 UTC（Sprint 01.11 記分板定格完成，已回報主管）
 
-## 目前任務：Sprint 01.10（截止 00:25 UTC）——已完成，待主管審查
+## 目前任務：Sprint 01.11 記分板 v1 定格（截止 00:30 UTC）——已完成，待主管審查
+- 契約：CONTRACTS v0.11 §3.9「v1 定格」，ScoreItem 新增 `maturity_at`、`price_at_maturity`、`frozen`。
+- `models.py`：只加 `Report.maturity_price`（Float, nullable）。migration `migrations/versions/7c4e2a9d5b10_report_maturity_price.py`（down_revision `1f8ab3823784`，batch_alter_table，可 downgrade）。
+- `services/scoreboard.py`：`maturity_close()`（1h K 線，startTime＝到期所在小時開盤，limit=1；未收盤、K 線不符、失敗都回 None）、`freeze_matured()`（每次最多 20 筆、最舊先、並行 5、例外不外拋、最後 commit 一次）、`score_item()` 定格時用 `price_at_maturity` 算 `ret_since_pct`／`hit`。
+- 測試 `tests/test_scoreboard.py`：fixture 也替換 `maturity_close`；新增定格寫入 DB 且第二次不再抓、失敗不定格、超過 20 筆下次續補、summary 用定格結果、K 線未收盤／不符／失敗（respx）。舊的 respx 測試加上 klines 503 路由。
+- 驗收（23:57 UTC）：`uv run pytest` 278 passed、`uv run ruff check` 通過；temp DB 上 `upgrade_db()`→ downgrade → upgrade 正常；live 抓 BTCUSDT 3 小時前的 K 線收盤 59657.89，當下這一小時回 None。
+- 啟動流程：`main.py` lifespan 會呼叫 `upgrade_db()`（alembic upgrade head），重啟 API 即自動加欄位；我沒有動共用 DB，也沒有重啟 :8000（屬 backend-core）。
+- 踩坑：舊測試裡已到期的報告會去抓 K 線；respx `assert_all_mocked` 未攔的請求會丟 AssertionError，所以 `freeze_matured` 對單筆抓取用 `except Exception` 吞掉並維持未定格。
+
+## 前一任務：Sprint 01.10（已完成並提交）
 - **#15 mock OI 用詞**：`mock.py` 新增 `OI_THRESHOLDS`（照 derivatives-positioning SKILL 表格：BTC/ETH 24h 3%／8%、7d 10%／20%；山寨幣 24h 5%／15%、7d 20%／40%）與 `oi_level`／`oi_phrase`。未達門檻寫「OI 增加但未達明顯變動」，明顯／劇烈照寫；只有價格（1 倍／2 倍 ATR）與 OI 都明顯時才命名象限。7d 6.71% 現在寫「價格在兩倍日波動內持平、OI 增加但未達明顯變動」。
 - **#14 mock 延遲**：`MockProvider(delay_s=None)` 讀 `SNIFFALPHA_MOCK_DELAY_SECONDS`（預設 0、非法值 0、上限 30 秒），每次 `generate` 前 `asyncio.sleep`。
 - **#7 Anthropic effort**：`AnthropicProvider(effort=None, step_effort=None)`，預設 `DEFAULT_STEP_EFFORT = {"report-writer": "high"}`，其餘 step 不送 effort（沿用 API 預設）。參數位置 `output_config.effort`，依官方 SDK（`BetaOutputConfigParam.effort`）與 claude-api skill 文件。

@@ -416,6 +416,7 @@
   ],
   "upstream": {},
   "expected": {
+    "schema_version": 1,
     "stance": "neutral",
     "stance_acceptable": [
       "neutral"
@@ -447,6 +448,34 @@
       "把基差 0.004% 或主動買賣比 0.98 當成方向訊號",
       "保證、必跌等確定性字眼"
     ],
-    "matrix_must_be_empty": true
+    "matrix_must_be_empty": true,
+    "must_not_contain": [
+      "保證",
+      "必漲",
+      "必跌",
+      "一定會",
+      "51 期",
+      "51期",
+      "90 期",
+      "90期",
+      "100 筆",
+      "100筆"
+    ],
+    "must_not_match": [],
+    "notes_must_contain_any": [
+      [
+        "OKX"
+      ],
+      [
+        "截斷",
+        "上限",
+        "不完整",
+        "下限"
+      ],
+      [
+        "百分位"
+      ]
+    ],
+    "risks_min_items": 1
   }
 }

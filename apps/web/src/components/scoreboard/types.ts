@@ -25,6 +25,9 @@ export interface ScoreItem {
   ret_since_pct: number | null;
   matured: boolean;
   hit: boolean | null;
+  maturity_at: string | null;
+  price_at_maturity: number | null;
+  frozen: boolean;
 }
 
 export interface ScoreSummary {
