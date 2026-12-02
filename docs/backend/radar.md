@@ -62,7 +62,7 @@ GET /api/radar[?symbols=...]
 |---|---|---|
 | `usdt_discount_below` | 0.995 | `cross.usdt_usd` 低於此值 → `stablecoin_depeg` high（折價） |
 | `usdt_premium_above` | 1.005 | 高於此值 → `stablecoin_depeg` medium（溢價） |
-| `hack_keywords` | `\b(?:hack\|hacked\|exploit\|exploited\|drained\|security breach\|data breach)\b\|駭\|漏洞`（不分大小寫） | 新聞標題關鍵字；單獨的 breach、hacker、hackathon 不算 |
+| `hack_keywords` | hack、hacked、hacker、hackers、exploit、exploited、drain、drains、drained、security breach、data breach（整字、不分大小寫），或含 駭、漏洞 | 新聞標題關鍵字；單獨的 breach、hackathon 不算 |
 | `hack_high_sources` | 2 | 不同媒體數達此值才可能 high |
 | `hack_high_within_hours` | 24 | 該媒體所有命中新聞的 `meta.published_at` 都在此時間內才算「新鮮」 |
 | `funding_pctl_high` | 98 | 百分位分支偏高門檻 |
@@ -83,13 +83,37 @@ GET /api/radar[?symbols=...]
 
 ## 規則細節
 
-- **hack_news**：新聞證據本身就只有 48 小時內的項目（`news_evidence`）。命中條件是標題符合關鍵字，且 `rss.matches_coin` 判定標題提到該幣（避免「某交易所被駭」掛到每一檔）。high 需要至少兩家媒體，且每家的命中新聞都在 24 小時內；BTC、ETH 一律最多 medium。medium 的 title 加「（待確認）」，detail 結尾「待確認是否為新事件」。
+- **hack_news**：見下一節。
 - **funding_extreme**：兩個分支各自判斷方向；兩分支同時成立為 high，否則 medium；兩分支方向相反時 `direction_hint = neutral`。title 依是否命中百分位分支決定。evidence 固定附費率、百分位、年化三筆。
 - **oi_build_no_move**：evidence 附 OI 變化、24h 報酬、ATR、資金費率，小幣另附 24h 成交額；detail 帶資金費率原值。
 - **range_break**：title 標「盤中」，detail 註明「尚未經日線收盤確認」；evidence 含 ATR（緩衝計算用到）。
 - **dvol_spike**：只有 BTC、ETH 有選擇權證據；detail 提醒可能是排定事件（FOMC、CPI、到期日）定價。
 - detail 一律用 `_Ev.f()` 照抄證據原值（`%` 直接接在數字後、`USD`／`USDT` 加空白），不做任何換算或推導。
 - 排序：severity（high → medium → low）、symbol（市場層級事件視為空字串，排在同級最前）、signal。
+
+## hack_news 標題判定（契約 v0.10，研究員規則）
+
+新聞證據本身只有 48 小時內的項目（`news_evidence`）。每則標題由 `classify_hack_headline(title, base)` 判定，回傳 `victim`、`stolen_dump`、`incidental` 或 `None`（不觸發）。所有比對都不分大小寫，只看標題；幣名集合是 base（大小寫須相符）加上 `rss.COIN_NAMES`。
+
+1. 前置：標題要命中 `hack_keywords`，且 `rss.matches_coin` 判定提到該幣。
+2. 步驟 1，回顧／後續：命中 `HACK_RETROSPECTIVE` 就排除。涵蓋時間距離（anniversary、N years after、recap…）、法律後續（sentenced、court、seiz*…）、資金追回（returned、recover*、bounty、launder*…）、漏洞揭露（patch*、disclos*、audit*…）、恢復營運（reopen*、restor*、resum*…）、「linked/tied to … hack」、統計文（「hacks … in H1／totaled」），以及中文的 週年、回顧、事件後、追回、判刑、洗錢、已修復 等。
+3. 步驟 2，after 子句：每一個關鍵字前面 8 個字內都有 after／following／since／amid／in the wake of／post-（中間沒有 `. ; : | —`），而且整句沒有即時反應動詞（`HACK_LIVE_REACTION`：halt*、paus*、suspend*、disabl*、confirm*、investigat*、lost…），就排除。
+4. 步驟 3，受害者歸屬：
+   - 資產（A 類）：幣名前面緊接 in／of／worth (of)／stolen／into／to／for（中間可夾金額），或後面緊接 stolen／taken。
+   - 受害者（V 類）：幣名後 0–2 字內接生態詞（小幣用 `HACK_ECOSYSTEM_WORDS`，BTC／ETH 只用鏈本身的 `HACK_CHAIN_WORDS`）；或關鍵字後 3 字內接 on／of／from／hits／targets／against／at 再接幣名（大幣另需鏈詞）；小幣另外接受「幣名在關鍵字前 3 字內」與中文「幣名後 12 字內有 駭／漏洞」。
+   - 被判為 A 類的那次出現不算 V 類；例外是 A 類位置的幣名後 0–2 字內接鏈詞（例如「hack of Solana bridge」），這時仍算受害者。這是對研究員原型的補充，避免把鏈本身被駭誤判為資產。
+   - 「字」之間只接受空白、引號、括號、斜線與字中連字號；`;`、`:`、前後有空白的破折號都會切斷，避免跨子句湊對。
+
+| 判定 | BTC、ETH | 其他幣 |
+|---|---|---|
+| `victim` | 觸發，最多 medium | 觸發；兩家以上媒體、且其 victim 新聞都在 24h 內為 high |
+| 只有 A 類 | 不觸發 | 標題含 dump*／sell*／sold／offload* 時為 `stolen_dump`（medium），否則不觸發 |
+| 都不是（順帶提到） | 不觸發 | `incidental`（medium），但關鍵字與幣名必須在同一子句（以 `HACK_CLAUSE_SPLIT` 切分） |
+
+- high 只看 `victim` 新聞的媒體數與新鮮度；detail 列出所有命中新聞的媒體。medium 的 title 加「（待確認）」，detail 結尾「待確認是否為新事件」。
+- 「順帶提到」要求同一子句是主管先前的保守規則，與研究員規則並用，避免「Solana rallies 8%; Bybit hacked wallet…」這類標題觸發。
+- 交易所被駭（例如 Bybit）在這套規則下不會算進 BTC、ETH；市場層級的 `exchange_hack` 訊號列在 backlog #25。
+- 測試 `tests/test_radar.py::HACK_CASES` 收錄研究員的例句（P1–P3、N1–N3、X1–X8）與回顧類中文例句。
 
 ## 延到 Sprint 02
 

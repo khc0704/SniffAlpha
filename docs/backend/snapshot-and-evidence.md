@@ -56,7 +56,7 @@ POST /api/snapshots ─► services/snapshot.py
 - OI 24h 變化：OKX OI 歷史（1H）以幣計的 `oiCcy` 比較，避免價格漲跌混入（`meta.basis = coin`）。
 - OI 7 日變化 `oi_change_7d_pct`：OKX OI 歷史 4H × 43 筆，最新一筆與 42 筆前（剛好 7 天）的 `oiCcy` 比較。1H 的 `limit` 上限是 100，涵蓋不到 7 天，所以改用 4H；代價是 `as_of` 最多落後 4 小時。`meta.compared_to` 是比較基準的時間。
 - 主動買賣量比：最近 24 根 1H 的 buyVol 總和 ÷ sellVol 總和。
-- 爆倉：OKX 公開爆倉單一次最多回 100 筆（`okx.LIQUIDATION_LIMIT`），取 24 小時內者，金額 = 張數 × ctVal × 破產價；`posSide=long` 計為多單爆倉。`meta.records` 是 24 小時內的筆數，`meta.coverage_from` 是回傳資料中最早一筆的時間，`meta.truncated` = 回傳筆數達到 100 **且**最早一筆仍在 24 小時內：代表 24 小時內還有更早的爆倉沒拿到，金額只是下限。行情劇烈時 BTC 的 100 筆可能只涵蓋 1–2 小時。
+- 爆倉：OKX 公開爆倉單每頁最多 100 筆（`okx.LIQUIDATION_LIMIT`）。`okx.liquidations(base, since_ms)` 在整頁滿 100 筆且最早一筆仍在 24 小時內時，用 `after=<本頁最早一筆的 ts>` 往回翻頁（OKX 的 `after` 回傳早於該時間的資料，不含該毫秒），最多 3 頁（`okx.LIQUIDATION_MAX_PAGES`）；遇到不滿一頁或已超出 24 小時就停。取 24 小時內者，金額 = 張數 × ctVal × 破產價；`posSide=long` 計為多單爆倉。`meta.records` 是 24 小時內的筆數，`meta.coverage_from` 是所有頁中最早一筆的時間，`meta.truncated` 只在「3 頁都滿而且最早一筆仍在 24 小時內」時為 true，代表還有更早的爆倉沒拿到，金額只是下限。第 2、3 頁請求失敗時保留已取得的頁並標 `truncated=true`；第 1 頁失敗則整筆證據為 null。行情劇烈時 BTC 的 300 筆仍可能只涵蓋 2 小時左右（23:45 實測）。同一毫秒剛好跨頁的紀錄可能少算，影響可忽略。分頁請求走 OKX 公開端點限流（20 次／2 秒）與 120 秒快取。
 - 基差：OKX 永續標記價 ÷ 現貨指數價 − 1。
 - Coinbase 溢價（原始）`coinbase_premium_pct`：Coinbase `{BASE}-USD` 價 ÷ Binance `{BASE}USDT` 價 − 1，未扣 USDT/USD 匯差。
 - USDT/USD `usdt_usd`：Coinbase `USDT-USD` ticker 的 `price`。
