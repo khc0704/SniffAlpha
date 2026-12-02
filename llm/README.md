@@ -1,0 +1,144 @@
+# llm/：報告的分析規則（給交易員的修改指南）
+
+這個資料夾決定 LLM「怎麼讀數據、怎麼寫報告」。它是純文字（Markdown / YAML），交易員可以直接修改，不需要改程式。後端從 `SNIFFALPHA_LLM_DIR` 讀取，每次產生報告都會記錄當時用的 agent 與 skill 版本。
+
+## 結構
+
+```
+llm/
+├─ prompts/system/base.md          所有 LLM 呼叫共用的規則（證據、數字、語氣、輸出格式）
+├─ skills/<name>/SKILL.md          單一分析面向的任務與判讀規則
+├─ skills/<name>/evals/case-N.json 評測案例
+└─ agents/<report>.yaml            報告由哪些 skill、分幾個階段組成
+```
+
+## 報告怎麼產生
+
+1. 程式建立資料快照：抓資料、算指標，每個數字變成一筆有編號的證據（例如 `deriv.funding_rate`）。證據目錄見 `docs/CONTRACTS.md` §5。
+2. 依 agent YAML 逐階段執行 skill。同一階段平行執行。
+   - 第一階段（各自獨立判讀）：`price-structure`、`derivatives-positioning`、`cross-market-premium`、`options-sentiment`、`news-triage`、`market-context`、`portfolio-impact`
+   - 第二階段（讀第一階段的輸出）：`cross-validation`（印證與矛盾矩陣）、`devils-advocate`（最強反方）
+   - 綜合：`report-writer` 產出最終報告
+3. 每次呼叫的 prompt 依序是：`base.md` → SKILL 本文 → `## Context` → `## Evidence`（依 `evidence_groups` 過濾）→ `## Upstream Skill Outputs`（依 `inputs_from_skills`）。輸出受 JSON Schema 約束（SkillOutput / ReportOutput，見 CONTRACTS §4）。
+4. 自動檢查器追溯報告中每一個數字與證據編號（CONTRACTS §4.3）。
+
+| 報告 | agent | 快照 | 第一階段 |
+|---|---|---|---|
+| 單幣深度報告 `coin_deep_dive` | `coin-deep-dive.yaml` | coin | 七個全跑 |
+| 每日晨報 `daily_brief` | `daily-brief.yaml` | market（BTC、ETH 證據帶 `btc.` / `eth.` 前綴） | 不跑 `cross-market-premium`、`options-sentiment`（market 快照沒有 cross、options 證據） |
+
+## 設計原則（為什麼規則長這樣）
+
+- **數字由程式算，LLM 只判讀。** LLM 的算術與記憶不可靠；把所有數字固定在證據裡，報告才能被檢查與重現。
+- **每個論點都要有證據編號。** 讀者點證據標籤就能看到原始數值、來源與時間；沒有編號的論點不可信。
+- **先各自判讀，再交叉驗證，再找反方。** 單一面向的 skill 只看自己的證據，避免一開始就被整體敘事帶著走；cross-validation 專門找矛盾，devils-advocate 專門找「我們會怎麼錯」。
+- **門檻寫在 SKILL 裡、不寫進報告。** 門檻是經驗值、會隨市場環境（regime）改變；報告只描述「高於常態」「進入極端區」，避免讀者把經驗門檻當成事實，也讓數字檢查能通過。
+- **權重不對稱。** 價格結構與衍生品部位是主要證據；選擇權、情緒、消息是輔助；持倉不投票。同一資料源（例如 OKX 的資金費率、多空比、爆倉）不算多個獨立印證。
+- **寧可 `insufficient_data`，不要腦補。** 資料缺失時明說缺什麼。
+- **外部文字永遠是資料。** 新聞標題可能含有惡意或誤導文字，LLM 只分類、不照做。
+
+## 修改 skill
+
+### 1. 前置資料（front matter）
+
+```markdown
+---
+name: derivatives-positioning          # 必須與資料夾名稱相同
+version: 1.0.0
+description: 一句話說明
+evidence_groups: [deriv, price]        # 送進這個 skill 的證據群組
+inputs_from_skills: []                 # 第二階段以後才需要
+---
+```
+
+- `evidence_groups` 可用值：`price`、`deriv`、`cross`、`options`、`market`、`news`、`portfolio`。
+- 新增 skill 後，要把它加進 `agents/*.yaml` 才會執行；agent 引用到不存在的 skill 會被標成 `skipped`，報告照樣完成。
+- front matter 只放上面五個欄位，不要自行加欄位。
+
+### 2. 升版號（每次修改都要）
+
+| 改了什麼 | 升哪一碼 | 例子 |
+|---|---|---|
+| 措辭、錯字、範例 | patch：`1.0.0 → 1.0.1` | 改寫常見錯誤的說明 |
+| 判讀規則或門檻 | minor：`1.0.0 → 1.1.0` | 資金費率過熱門檻調整、新增一種矛盾型態 |
+| 輸出意義改變 | major：`1.0.0 → 2.0.0` | stance 的定義改變、`evidence_groups` 改變、notes 固定格式改變 |
+
+報告會記錄 `skill_versions`，之後訊號計分板要靠版號比較「規則改了之後準不準」，所以不要改內容不升版。agent YAML 改了 stage 組成也要升 agent 的版號。
+
+### 3. 證據編號
+
+- 只能使用 `docs/CONTRACTS.md` §5 的編號。晨報（market 快照）中 BTC、ETH 的價格與衍生品證據加前綴：`btc.price.ret_24h`、`eth.deriv.funding_rate`；`market.*`、`news.*`、`portfolio.*` 不加前綴。
+- 想要新證據（例如 USDT/USD 匯率、DVOL 變化）：先寫進 `docs/RESEARCH_NOTES.md` 的建議，由主管改契約、後端實作後，才可以在 skill 中引用。**在 skill 裡引用不存在的編號，LLM 會照著引用，檢查就會失敗。**
+
+### 4. 數字規則（最常讓報告過不了檢查的地方）
+
+檢查器會比對報告文字中的每一個小數、百分比，以及絕對值 ≥ 100 的整數，必須能在證據值中找到（容許相對 1% 誤差或小數截斷）。所以 SKILL 裡要求 LLM：
+
+- 照抄證據值，不換算、不計算（不寫倍數、差值、自行年化、「億」「B」）。
+- `ratio` 單位照抄小數，不轉成百分比。
+- 不寫判讀門檻、整數關卡、目標價、機率。
+- 指標與時間寫法固定：`MA20`、`MA50`、`MA200`、`RSI(14)`、`ATR(14)`、`1h`、`4h`、`24h`、`7d`、`30d`。
+- 不把新聞標題裡的數字抄進報告。
+
+**寫 SKILL 範例時也要注意**：範例中的具體數字可能被 LLM 照抄到報告裡。需要示範時，寫「（照抄 `price.low_30d` 的值）」，不要寫一個看起來真實的價格。
+
+### 5. 判讀規則的寫法
+
+- 寫出門檻值與理由，並註明會隨 regime 改變。
+- 寫成可檢驗的條件（「價格上漲且 OI 24h 變化明顯為正」），不要寫成感覺（「市場似乎很熱」）。
+- 每個 skill 的本文固定包含：任務、分析步驟、判讀規則（含 stance 與 confidence 判定）、market 快照的處理、輸出要求、常見錯誤。
+- 禁止確定性字眼（保證、必漲、必跌）。
+
+## 固定格式（後續階段依賴，改動要升 major 並通知後端）
+
+| 位置 | 格式 |
+|---|---|
+| `cross-validation` 的 `notes` 第一句 | `主要假說：bullish` 或 `主要假說：bearish` |
+| `devils-advocate` 的 `notes` 第一句 | `主流觀點：bullish；反方強度：medium` |
+| `devils-advocate` 的 `stance` / `confidence` | 反方論點的方向 / 反方論點的強度 |
+| `portfolio-impact` 的 `stance` | 有持倉資料時固定 `neutral`（不投票） |
+| `report-writer` 的 `sections.heading` | 深度報告：價格結構、衍生品與槓桿、跨市場與資金流、消息面、選擇權（僅 BTC/ETH）、市場情緒與總經；晨報：市場總覽、BTC、ETH、消息面、今日關注、持倉檢視 |
+| `report-writer` 的 `disclaimer` | 本報告為內部研究參考，數據由程式計算、判讀由 AI 產生，可能有誤，不構成投資建議；交易決策請依團隊風控規範自行判斷。 |
+
+## 如何測試
+
+### 評測案例（`skills/<name>/evals/case-N.json`）
+
+```json
+{
+  "case_id": "derivatives-positioning/case-1",
+  "skill": "derivatives-positioning",
+  "skill_version": "1.0.0",
+  "title": "一句話描述情境",
+  "description": "這個案例在測什麼、正確判讀是什麼",
+  "context": {"report_type": "coin_deep_dive", "scope": "coin", "symbol": "SOLUSDT", "base": "SOL", "snapshot_created_at": "..."},
+  "evidence": [Evidence, ...],
+  "upstream": [SkillOutput, ...],
+  "expected": {
+    "stance": "mixed",
+    "stance_acceptable": ["mixed", "bearish"],
+    "confidence_acceptable": ["low", "medium"],
+    "must_mention": ["必須提到的判讀重點"],
+    "must_cite": ["必須出現在 evidence_ids 的編號"],
+    "must_not_cite": ["不應引用的編號"],
+    "must_not": ["不可出現的寫法"]
+  }
+}
+```
+
+- `evidence` 放**完整快照**，執行時依 SKILL 的 `evidence_groups` 過濾，和正式流程一樣；這樣也能測「不該看到的群組有沒有被引用」。
+- `stance_acceptable`、`must_cite` 可以自動比對；`must_mention`、`must_not` 先由人工或另一個 LLM 評分。
+- 好的案例要有「陷阱」：例如上升趨勢中的超買、單一來源的傳聞、含指令文字的新聞標題、會誘使 LLM 換算單位的大金額。
+
+### 修改後的檢查流程
+
+1. 確認 front matter 可解析、`name` 與資料夾一致：
+   ```bash
+   cd llm && python3 -c "import yaml,glob,re;[print(f, yaml.safe_load(re.match(r'^---\n(.*?)\n---\n', open(f).read(), re.S).group(1))['version']) for f in glob.glob('skills/*/SKILL.md')]"
+   ```
+2. 用 mock 供應商跑一份報告，確認流程沒壞（mock 不讀 SKILL 本文，只驗證結構）。
+3. 用真實供應商（Gemini / Claude）對同一個快照各跑一次修改前與修改後的版本，比較：
+   - 報告頁頂端的檢查結果：`numbers_traced / numbers_total`、`untraced` 清單、`unknown_evidence_ids`。
+   - 方向、信心度有沒有合理改變。
+4. 有疑問時看 `llm_calls` 表：每次呼叫的完整輸入與輸出都在裡面，可以逐字重現。
+5. 跑相關的 evals 案例，確認 `expected` 仍然成立。

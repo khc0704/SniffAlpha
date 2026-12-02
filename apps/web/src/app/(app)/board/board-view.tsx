@@ -110,7 +110,7 @@ function WatchTable() {
       title={
         <div className="flex flex-wrap items-center gap-md">
           <h2 className="t-label text-ink-muted">
-            <span className="text-primary-dim">//</span> WATCHLIST <span className="zh">觀察清單</span>
+            <span className="text-primary-dim">{"//"}</span> WATCHLIST <span className="zh">觀察清單</span>
           </h2>
           <span className="t-data-sm">
             <StatusLight health={board.isPending ? "unknown" : health} label={board.isPending ? "…" : undefined} />

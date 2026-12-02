@@ -72,7 +72,7 @@ export function LoginForm() {
       <div className="flex flex-col items-center gap-sm">
         <GlitchWordmark />
         <p className="t-label text-ink-muted">
-          <span className="text-primary-dim">//</span> CRYPTO RESEARCH TERMINAL <span className="zh">· 內部研究前台</span>
+          <span className="text-primary-dim">{"//"}</span> CRYPTO RESEARCH TERMINAL <span className="zh">· 內部研究前台</span>
         </p>
       </div>
 
@@ -81,7 +81,7 @@ export function LoginForm() {
         <form className="frame-inner flex flex-col gap-lg p-xl" onSubmit={onSubmit} noValidate>
           <div className="flex items-center justify-between">
             <h2 className="t-label text-ink-muted">
-              <span className="text-primary-dim">//</span> AUTH <span className="zh">登入</span>
+              <span className="text-primary-dim">{"//"}</span> AUTH <span className="zh">登入</span>
             </h2>
             <span className="t-data-sm text-ink-muted">[SECURE SESSION]</span>
           </div>

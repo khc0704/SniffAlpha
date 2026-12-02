@@ -131,7 +131,7 @@ export function SectionLabel({ children, className, as: As = "h2" }: { children:
   return (
     <As className={clsx("t-label text-ink-muted", className)}>
       <span className="text-primary-dim" aria-hidden>
-        //{" "}
+        {"// "}
       </span>
       {children}
     </As>
@@ -313,7 +313,7 @@ export function EmptyState({ message, action }: { message: string; action?: Reac
   return (
     <div className="flex flex-col items-center justify-center gap-md px-lg py-xxl text-center">
       <p className="t-label text-ink-muted">
-        <span className="text-primary-dim">//</span> NO SIGNAL — <span className="zh">{message}</span>
+        <span className="text-primary-dim">{"//"}</span> NO SIGNAL — <span className="zh">{message}</span>
       </p>
       {action}
     </div>

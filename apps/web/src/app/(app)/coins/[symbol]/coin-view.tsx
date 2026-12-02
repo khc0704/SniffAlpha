@@ -142,7 +142,7 @@ function SnapshotPanels({ snapshot }: { snapshot: Snapshot }) {
     <section aria-label="資料快照" className="mb-lg">
       <div className="mb-md flex flex-wrap items-center gap-md">
         <h2 className="t-label text-ink-muted">
-          <span className="text-primary-dim">//</span> SNAPSHOT #{snapshot.id}
+          <span className="text-primary-dim">{"//"}</span> SNAPSHOT #{snapshot.id}
         </h2>
         <span className="t-data-sm text-ink-muted">
           {snapshot.evidence.length} EVIDENCE · {fmtDateTime(snapshot.created_at)} TPE
@@ -261,7 +261,7 @@ export function CoinView({ symbol }: { symbol: string }) {
         <Panel title="SNAPSHOT 資料快照" className="mb-lg">
           <div className={clsx("flex flex-col items-center gap-md py-lg text-center")}>
             <p className="t-label text-ink-muted">
-              <span className="text-primary-dim">//</span> NO SNAPSHOT — <span className="zh">尚未建立快照</span>
+              <span className="text-primary-dim">{"//"}</span> NO SNAPSHOT — <span className="zh">尚未建立快照</span>
             </p>
             <p className="t-body-sm max-w-[520px] text-ink-muted">
               快照會抓取價格結構、衍生品、跨市場、選擇權、市場情緒、新聞與持倉，產生帶編號的證據；報告只能引用快照中的證據。

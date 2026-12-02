@@ -227,7 +227,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-h-dvh items-center justify-center" aria-busy="true">
         <div className="flex w-64 flex-col items-center gap-md">
           <span className="t-label text-ink-muted">
-            <span className="text-primary-dim">//</span> AUTHENTICATING…
+            <span className="text-primary-dim">{"//"}</span> AUTHENTICATING…
           </span>
           <Skeleton className="h-[2px] w-full" />
         </div>
