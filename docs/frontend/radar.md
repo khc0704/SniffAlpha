@@ -16,11 +16,12 @@
 
 ## 面板
 - 標題 `RADAR 事件雷達`，右側 `SCANNED n · HH:MM:SS TPE`（`as_of`，台北時間；滑過顯示掃描的幣種清單）。
-- 事件依後端排序顯示（severity 高到低，同級依 symbol），每列：
+- 事件依後端排序顯示（severity 高到低，同級依 symbol）；前端只依 `severity` 決定樣式，不依 `signal` 分支（例如 `stablecoin_depeg` 可能是 high 或 medium）。每列：
   - severity 外框 badge：`HIGH` danger、`MED` accent-yellow、`LOW` ink-muted。
   - `ticker-chip`：交易對；`symbol = null` 的市場層級事件顯示 `MARKET`。
   - 標題（body）＋ detail（body-sm、ink-muted）。
-  - `direction_hint`：小型徽章「▲ 偏多／▼ 偏空／◆ 中性」，market 色＋三角形；null 不顯示。滑過提示「異常通常意味的風險方向，不是交易建議」。用「偏多／偏空」而不是報告的「看多／看空」，避免看起來像交易訊號。
+  - `direction_hint`：小型徽章「▲ 風險方向：偏多／▼ 風險方向：偏空／◆ 風險方向：中性」，market 色＋三角形；null 不顯示。一律帶「風險方向：」前綴，不單獨顯示看多／看空字樣（CONTRACTS v0.9），滑過提示「這類異常通常意味的風險方向，不是交易建議」。
+  - 標題與 detail 一律當純文字渲染（React 文字節點，不用 `dangerouslySetInnerHTML`）；`hack_news` 標題可能以「（待確認）」結尾、`range_break` 標題含「盤中」，照原樣顯示。
   - 證據標籤（`evidence-chip`），滑過或鍵盤聚焦顯示 label 與值。雷達證據只有 id／label／value／unit，所以不沿用報告頁的 `EvidenceChip`（那個需要完整 `Evidence`）。
 - 桌面一列四欄（severity、交易對、標題＋說明、方向＋證據）；手機改成堆疊：severity＋交易對＋方向一行，下面是標題、說明、證據。
 - 看板上整列可點進單幣頁（`router.push`）；標題本身是 `<Link>`，鍵盤可用。市場層級事件不可點。單幣頁上的列不可點（已在該頁）。

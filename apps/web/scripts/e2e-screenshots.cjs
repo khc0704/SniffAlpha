@@ -219,12 +219,9 @@ function fakeRadar(kind, scope) {
       evidence: [{ id: "cross.usdt_usd", label: "USDT/USD 價格", value: 0.9921, unit: "USD" }],
     }),
     ev({
-      id: "hack_news:ETHUSDT", signal: "hack_news", title: "ETH 疑似駭客／漏洞事件（待確認）", symbol: "ETHUSDT", severity: "high", direction_hint: "bearish",
-      detail: "48 小時內兩家媒體標題同時提到 exploit 與 ETH。",
-      evidence: [
-        { id: "news.item_2", label: "新聞 2（CoinDesk）", value: "DeFi lending protocol exploit drains $40M in ETH", unit: "text" },
-        { id: "news.item_5", label: "新聞 5（The Block）", value: "Attacker drained ETH pools via oracle bug", unit: "text" },
-      ],
+      id: "hack_news:ETHUSDT", signal: "hack_news", title: "ETH 疑似駭客／漏洞事件（待確認）", symbol: "ETHUSDT", severity: "medium", direction_hint: "bearish",
+      detail: "48 小時內一家媒體標題同時提到 exploit 與 ETH，尚待其他來源確認。",
+      evidence: [{ id: "news.item_2", label: "新聞 2（CoinDesk）", value: "DeFi lending protocol exploit drains $40M in ETH", unit: "text" }],
     }),
     ev({
       id: "funding_extreme:BTCUSDT", signal: "funding_extreme", title: "資金費率處於 30 日極端", symbol: "BTCUSDT", severity: "medium", direction_hint: "bearish",
@@ -288,7 +285,7 @@ async function radarFlow(page, vp) {
   await panel.getByText("HIGH").first().waitFor();
   await shot(page, vp, "13-board-radar-high-stub", false);
   if (vp.name === "desktop") {
-    await panel.locator(".evidence-chip").nth(2).hover();
+    await panel.locator(".evidence-chip", { hasText: "news.item_2" }).hover();
     await page.waitForTimeout(400);
     await shot(page, vp, "13-board-radar-tooltip-stub", false);
   }
