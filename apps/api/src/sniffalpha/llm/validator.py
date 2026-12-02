@@ -148,8 +148,13 @@ def _sign_of(value: float) -> int:
     return (value > 0) - (value < 0)
 
 
+def _names(names: Iterable[str], limit: int = 2) -> str:
+    unique = list(dict.fromkeys(names))
+    return "、".join(unique[:limit]) + ("等" if len(unique) > limit else "")
+
+
 def _ids(candidates: list[Candidate]) -> str:
-    return "、".join(dict.fromkeys(c.evidence_id for c in candidates))
+    return _names(c.evidence_id for c in candidates)
 
 
 def _direction_word(text: str, num: NumberToken) -> tuple[str, int] | None:
@@ -185,7 +190,7 @@ def _direction_warning(text: str, num: NumberToken, matches: list[Candidate]) ->
 
 
 def _news_warning(num: NumberToken, sources: list[Candidate]) -> str:
-    where = "、".join(dict.fromkeys(c.label or c.evidence_id for c in sources))
+    where = _names(c.label or c.evidence_id for c in sources)
     return f"「{num.token}」只能在{where}找到，沒有數值證據可對應"
 
 

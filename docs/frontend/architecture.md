@@ -65,13 +65,14 @@ scripts/e2e-screenshots.cjs  Playwright 端到端流程與截圖
 - 角色只影響畫面（例如 USERS 導覽只給 admin）；權限由後端決定。
 
 ## App Shell
+- 鍵盤：第一個 Tab 停在「跳到主要內容」連結（`#main`）。
 - 頂部 2px 品牌漸層線（fixed）。
 - 側欄：≥1280px 240px 完整版；768–1279px 64px 圖示列；<768px 改為底部 5 鍵列（`--size-bottom-nav` 56px）。
 - 狀態列 32px：資料健康燈（全部來源 ok → `[LIVE]`；有 error 或沒有任何 ok → `[STALE]`；全部 error 或查詢失敗 → `[ERROR]`；`unknown` 表示來源尚未被呼叫，不算錯誤）、UTC 與台北時鐘（掛載後才開始走，避免 hydration 不一致）、`/api/llm/status` 的預設供應商（mock 顯示 `[MOCK]`）、使用者與登出。
 - 背景：`body.bg-grid` 40px 網格；`.scanlines` 全頁掃描線，reduced motion 時隱藏。
 
 ## 共用元件（frontend-admin 唯讀使用）
-`components/ui/primitives.tsx`：`Button`（primary／secondary／ghost／danger，`loading` 顯示 `PROCESSING…`＋旋轉方塊，`aria-pressed` 會變成實心）、`ButtonLink`、`Panel`（`title` 字串會自動加 `//`、`raised`、`chamfer`、`hud`）、`HudCorners`、`SectionLabel`、`PageHeader`、`StatTile`、`Change`（▲▼＋正負號＋漲跌色）、`DirectionBadge`、`ConfidenceBadge`、`TickerChip`、`StatusLight`、`Field`、`Input`、`Select`、`EmptyState`（`// NO SIGNAL — …`）、`ErrorState`（`[ERROR]`＋重試＋可展開技術細節）、`Skeleton`、`SkeletonRows`、`Caption`。
+`components/ui/primitives.tsx`：`Zh`（把字串中的中日韓字元包成 `.zh`，讓 label／badge／表頭的字距只作用在拉丁字；`SectionLabel`、`StatTile`、`Field`、`DirectionBadge` 已內建，表頭請用 `<th><Zh>交易對 SYMBOL</Zh></th>`）、`Button`（primary／secondary／ghost／danger，`loading` 顯示 `PROCESSING…`＋旋轉方塊，`aria-pressed` 會變成實心）、`ButtonLink`、`Panel`（`title` 字串會自動加 `//`、`raised`、`chamfer`、`hud`）、`HudCorners`、`SectionLabel`、`PageHeader`、`StatTile`、`Change`（▲▼＋正負號＋漲跌色）、`DirectionBadge`、`ConfidenceBadge`、`TickerChip`、`StatusLight`、`Field`、`Input`、`Select`、`EmptyState`（`// NO SIGNAL — …`）、`ErrorState`（`[ERROR]`＋重試＋可展開技術細節）、`Skeleton`、`SkeletonRows`、`Caption`。
 `components/ui/dialog.tsx`：`Dialog`、`ConfirmDialog`（危險動作確認）。`components/ui/toast.tsx`：`useToast().push({kind,title,body})`，錯誤不自動消失。
 
 ## 頁面

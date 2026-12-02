@@ -484,6 +484,7 @@ SniffAlpha 是公司內部給 quant trader 與研究員使用的加密貨幣投�
 ### Badges & Signals
 - **`badge-bullish` / `badge-bearish` / `badge-neutral`** — 方向徽章，文字固定為 `▲ 看多`、`▼ 看空`、`◆ 中性`。
 - **`badge-confidence-high` / `-medium` / `-low`** — 信心度徽章，文字 `HIGH` / `MED` / `LOW`，外框與文字同色。
+- **角色徽章 `RoleBadge`** — badge 形狀：`ADMIN 管理員` 用 `{colors.accent-violet}`；`TRADER 交易員` 用 `{colors.ink}` 字＋`{colors.hairline-strong}` 框；`RESEARCHER 研究員` 用 `{colors.ink-muted}`。
 - **狀態燈** — 8px 圓點：`[LIVE]` `{colors.semantic-success}` 加呼吸光暈；`[STALE]` `{colors.accent-yellow}`；`[ERROR]` `{colors.semantic-danger}`；`[MOCK]` `{colors.accent-magenta}`（表示目前使用假模型或假資料）。
 
 ### Report Viewer
@@ -492,7 +493,7 @@ SniffAlpha 是公司內部給 quant trader 與研究員使用的加密貨幣投�
 - **反方論點區塊**左側 2px `{colors.accent-magenta}` 直線標記。
 - **交叉驗證矩陣**：表格，每列一個訊號，欄位為「訊號 / 方向 / 是否印證 / 證據」，印證用 `✓`（`{colors.market-up}`），矛盾用 `✕`（`{colors.market-down}`），中性用 `—`。
 - **右側證據欄**：列出本報告引用的所有證據（編號、數值、來源、時間）。
-- **驗證狀態**：報告頂部顯示自動檢查結果，例如 `[VALIDATED] 23/23 numbers traced`；未通過時用 `{colors.semantic-warning}` 標出未追溯到的數字。
+- **驗證狀態**：報告頂部顯示自動檢查結果，例如 `[VALIDATED] 23/23 numbers traced`；未通過時用 `{colors.semantic-warning}` 標出未追溯到的數字。警告（`方向疑慮`、`數字僅見於新聞標題`）也用 `{colors.semantic-warning}` 列出，但不改變 PASSED / FAILED。
 - **生成中**：卡片 magenta glow ＋ 頂部 brand gradient 進度條 ＋ 終端風格的步驟日誌（`> running skill: derivatives-positioning … OK`）。
 - **回饋列**：報告底部三個 `button-secondary`：`有用`、`沒用`、`已採用`。
 
@@ -501,9 +502,13 @@ SniffAlpha 是公司內部給 quant trader 與研究員使用的加密貨幣投�
 - 項目順序：`看板 BOARD`、`報告 REPORTS`、`持倉 PORTFOLIO`、`設定 SETTINGS`、（admin）`使用者 USERS`。
 - **頂部狀態列** `status-bar`：32px，`{typography.data-sm}`，見 Grid & Container。
 
+### Menus
+- **列操作下拉選單**（例如使用者列表的 `MANAGE ▾`）：Level 3 浮層（`{colors.surface-3}`、`{colors.hairline-strong}` 框、`{rounded.sm}`、Level 3 陰影）。項目為 `{typography.body-sm}` 中文＋`{typography.label}` 英文；hover 底色 `{colors.surface-2}`、文字 `{colors.primary}`；危險項目（停用、刪除）文字用 `{colors.semantic-danger}`，執行前一律二次確認。
+
 ### Feedback
 **`toast`** — 右下角，`{colors.surface-2}`，chamfer `{chamfer.sm}`，左側 2px 語意色條。4 秒自動消失，錯誤類不自動消失。
 - **空狀態**：置中的 `{typography.label}` 文字，例如 `// NO SIGNAL — 尚無報告`，下方一個 `button-secondary` 引導動作。
+- **權限不足（403）**：置中 `{typography.data-xl}` 的 `403`（`{colors.semantic-danger}`）＋ `// ACCESS DENIED — …` label ＋ `button-secondary` 回看板；不發出該頁的資料請求。
 - **錯誤狀態**：`[ERROR]` 標籤 ＋ 一句人話說明 ＋ 重試按鈕；技術細節收在可展開的 `{typography.code}` 區塊。
 
 ## Motion

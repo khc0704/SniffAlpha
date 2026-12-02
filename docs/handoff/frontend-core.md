@@ -1,6 +1,6 @@
 # 交接檔：frontend-core（Sprint 01）
 
-最後更新：2026-12-02 22:49 UTC
+最後更新：2026-12-02 22:52 UTC
 
 ## 範圍
 `apps/web/` 全部，除了 frontend-admin 擁有的 `src/app/(app)/{portfolio,settings,admin}/**`、`src/components/{portfolio,settings,admin}/**`、`docs/frontend/admin-pages.md`。
@@ -26,13 +26,17 @@
 - 平板：看板隱藏 24H 高／低欄。報告 404 改成空狀態＋回列表連結。報告列表未完成列的方向欄顯示 `—`。
 - e2e 腳本新增：登入錯誤、觀察清單搜尋加入＋移除、證據標籤點擊→證據欄高亮、檢查警告／生成中／失敗三種 stub 狀態。全部跑通（22:47）。
 - `npm run build` 含 frontend-admin 的三頁一起通過（22:46）。
+- a11y：跳到主要內容連結；Tab 順序檢查；reduced motion 下呼吸燈與掃描線關閉（Playwright `reducedMotion: "reduce"` 驗證）。
+- 中文不加字距：`Zh` 元件（primitives），表頭、標籤、徽章都套用。
+- K 線 OHLC 讀數移到圖表上方（不再疊在 K 線上）。
+- 新聞證據連結只接受 http(s)。
 
 ## 進行中
 - 對照 DESIGN.md 細修三個主頁（看板、單幣、報告）與手機版。
 
 ## 下一步（依序）
-1. 鍵盤焦點與 a11y 細查。
-2. 收尾：lint、build、完整 e2e、更新本檔。
+1. 收尾：lint、build、完整 e2e、更新本檔。
+2. 有餘裕再做：看板價格閃色的實測截圖、報告頁列印樣式。
 
 ## 給 frontend-admin
 - 22:35 分工前，我已在你的目錄寫了初稿：`src/app/(app)/portfolio/portfolio-view.tsx`、`src/app/(app)/settings/settings-view.tsx`（沒有 `page.tsx`，尚未路由）。歸你所有，可直接沿用、修改或整個換掉。`/admin/users` 未開始。

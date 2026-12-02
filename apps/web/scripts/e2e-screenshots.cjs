@@ -160,10 +160,32 @@ async function run() {
       log("evidence chip →", chipId, "highlighted in rail");
       await page.waitForTimeout(500);
       await shot(page, vp, "05-report-chip-click", false);
+      if (vp.name === "desktop") {
+        await page.goto(`${BASE}/reports/${reportId}`);
+        const useful = page.getByRole("button", { name: /有用/ });
+        await useful.click();
+        await page.waitForFunction(() => {
+          const b = [...document.querySelectorAll("button")].find((x) => x.textContent?.includes("有用"));
+          return b?.getAttribute("aria-pressed") === "true";
+        }, null, { timeout: 15000 });
+        log("feedback useful OK");
+      }
       await warningShot(page, vp, reportId);
     }
 
     await stateShots(page, vp);
+
+    if (vp.name === "desktop") {
+      await page.goto(`${BASE}/board`);
+      await page.waitForSelector("table.data-table tbody tr", { timeout: 60000 });
+      await page.getByRole("button", { name: /產生每日晨報/ }).click();
+      await page.waitForURL(/\/reports\/\d+/, { timeout: 60000 });
+      const briefId = page.url().split("/").pop();
+      await waitReport(page, briefId);
+      await page.getByText("每日晨報").first().waitFor();
+      log("daily brief", briefId, "OK");
+      await shot(page, vp, "08-daily-brief");
+    }
 
     await page.goto(`${BASE}/reports`);
     await page.locator("table.data-table tbody tr").or(page.getByText(/NO SIGNAL/)).first().waitFor({ timeout: 30000 });

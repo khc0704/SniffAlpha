@@ -27,7 +27,7 @@ function KeySourceTag({ source }: { source: KeySource }) {
 }
 
 function Availability({ provider, available }: { provider: string; available: boolean }) {
-  if (provider === "mock") return <span className="t-data-sm text-accent-magenta">[OFFLINE]</span>;
+  if (provider === "mock") return <span className="t-data-sm text-accent-magenta">[LOCAL]</span>;
   return available ? (
     <span className="t-data-sm text-semantic-success">✓ [READY]</span>
   ) : (
