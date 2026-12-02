@@ -1,6 +1,17 @@
 # 交接：backend-llm（後端 B）
 
-最後更新：2026-12-02 22:50 UTC（狀態：Sprint 01 範圍全部完成，已回報主管）
+最後更新：2026-12-02 22:56 UTC
+
+## 目前任務：Sprint 01.6 訊號記分板 v0（截止 00:15 UTC）
+- 契約：`docs/CONTRACTS.md` v0.4 §3.9；任務單：`docs/sprints/sprint-01.md` 最後一節。
+- 擁有：`services/scoreboard.py`、`routers/scoreboard.py`、`tests/test_scoreboard.py`、`docs/backend/scoreboard.md`。
+- 已完成：service、router、17 項測試通過（全套 177 通過、ruff 通過）。
+- 進行中：`docs/backend/scoreboard.md`；等 backend-core 在 `main.py` 註冊後，對 127.0.0.1:8000 驗證回應形狀。
+- 定義（契約沒寫死的部分）：`matured`／`hits`／`hit_rate` 只算「方向性、已到期、且能判定 hit」的報告，所以 `hit_rate = hits / matured`（對齊 DESIGN.md）；`provisional_hit_rate` 的分母是能判定 hit 的方向性報告；`ret_since_pct == 0` 算未命中；`by_provider` 只列出有報告的供應商；rate 四捨五入到 4 位。
+- 現價：`adapters/binance_spot.tickers_24h`，所有交易對去重後一次批次呼叫（TTL 10 秒）；`SourceError` → 全部 `price_now = null`。
+- 給 backend-core 的請求：`main.py` 的 `from .routers import (...)` 加 `scoreboard`，並加進 `for r in (...)` tuple。測試在路由未註冊時會自己掛上，不需要先改。
+
+## Sprint 01（LLM 供應商）—已完成並由主管提交
 
 ## 任務範圍
 見 `docs/sprints/sprint-01.md`「人力與檔案擁有權」。只擁有：
