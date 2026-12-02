@@ -31,16 +31,13 @@ PHASE2 = {"cross-validation", "devils-advocate", "report-writer"}
 DISCLAIMER = "本報告為內部研究參考，數據由程式計算、判讀由 AI 產生，可能有誤，不構成投資建議；交易決策請依團隊風控規範自行判斷。"
 
 
-
-
 def _num(v: float | int) -> str:
     if isinstance(v, bool):
         return str(v)
     f = float(v)
     if f.is_integer() and abs(f) < 1e15:
-        return f"{int(f):,}"
-    s = f"{f:,.8f}".rstrip("0").rstrip(".")
-    return s
+        return str(int(f))
+    return f"{f:.8f}".rstrip("0").rstrip(".")
 
 
 class Ev:
@@ -70,8 +67,6 @@ class Ev:
         v, unit = e["value"], e.get("unit")
         if isinstance(v, str):
             return v
-        if unit in ("USD", "USDT") and abs(v) >= 1e8:
-            return f"{v / 1e8:,.2f} 億 {unit}"
         s = _num(v)
         if unit == "%":
             return f"{s}%"
@@ -81,6 +76,10 @@ class Ev:
 
     def ids(self, *eids: str) -> list[str]:
         return [self.id(e) for e in eids if self.id(e) in self.by_id]
+
+    def base(self) -> str:
+        e = self.by_id.get(self.id("price.last")) or {}
+        return str((e.get("meta") or {}).get("base") or self.prefix[:-1]).upper()
 
 
 def _finding(point: str, ids: list[str]) -> dict[str, Any]:
@@ -119,8 +118,6 @@ def _conf(n_signals: int, score: float) -> str:
 
 def _label(ev: Ev) -> str:
     return ev.prefix[:-1].upper() + "：" if ev.prefix else ""
-
-
 
 
 def price_structure(ev: Ev) -> tuple[float, list, list, int]:
@@ -183,6 +180,16 @@ def price_structure(ev: Ev) -> tuple[float, list, list, int]:
             findings.append(_finding(f"{L}24 小時成交額 z 分數 {ev.f('price.volume_zscore_24h')}，量能明顯放大", ev.ids("price.volume_zscore_24h", "price.quote_volume_24h")))
         elif vz <= -1:
             risks.append(_finding(f"{L}24 小時成交額 z 分數 {ev.f('price.volume_zscore_24h')}，量能偏低，價格變動的可信度較弱", ev.ids("price.volume_zscore_24h")))
+    rs = ev.v("price.rs_btc_7d_pct")
+    if rs is not None:
+        mild, strong = (3, 8) if ev.base() == "ETH" else (5, 15)
+        if rs >= mild:
+            what = "相對強勢明顯，需由消息面確認個別需求" if rs < strong else "相對強勢強烈，需由消息面確認個別需求"
+        elif rs <= -mild:
+            what = "相對弱勢，資金未流向本幣"
+        else:
+            what = "大致跟隨 BTC"
+        findings.append(_finding(f"{L}7 日相對 BTC 強弱為 {_num(rs)} 個百分點，{what}", ev.ids("price.rs_btc_7d_pct")))
     atr = ev.v("price.atr14_1d_pct")
     if atr is not None and atr >= 5:
         risks.append(_finding(f"{L}日線 ATR(14) 佔價格 {ev.f('price.atr14_1d_pct')}，波動偏大，停損距離需放寬", ev.ids("price.atr14_1d_pct")))
@@ -196,20 +203,44 @@ def derivatives(ev: Ev) -> tuple[float, list, list, int]:
     fr = ev.v("deriv.funding_rate")
     avg = ev.v("deriv.funding_rate_avg_7d")
     oi_chg = ev.v("deriv.oi_change_24h_pct")
+    pctl = ev.v("deriv.funding_rate_pctl_30d")
     if fr is not None:
         n += 1
         cmp = ""
+        if pctl is not None:
+            cmp = f"，位於近 30 日百分位 {_num(pctl)}"
+            cmp += ("（相對近期明顯升溫）" if pctl >= 90 else "（相對近期明顯降溫）" if pctl <= 10 else "")
         if avg is not None:
-            cmp = "，高於" if fr > avg else "，低於" if fr < avg else "，持平於"
-            cmp += f" 7 日平均 {ev.f('deriv.funding_rate_avg_7d')}"
+            cmp += f"；7 日平均 {ev.f('deriv.funding_rate_avg_7d')}"
         findings.append(_finding(
             f"{L}當期資金費率 {ev.f('deriv.funding_rate')}（年化 {ev.f('deriv.funding_annualized')}）{cmp}",
-            ev.ids("deriv.funding_rate", "deriv.funding_rate_avg_7d", "deriv.funding_annualized")))
+            ev.ids("deriv.funding_rate", "deriv.funding_rate_pctl_30d", "deriv.funding_rate_avg_7d",
+                   "deriv.funding_annualized")))
+        if pctl is not None and pctl >= 95 and fr > 0:
+            risks.append(_finding(
+                f"{L}資金費率位於近 30 日最高區段（百分位 {_num(pctl)}），多方付費意願處於近期高點",
+                ev.ids("deriv.funding_rate_pctl_30d", "deriv.funding_rate")))
     if oi_chg is not None:
         n += 1
         findings.append(_finding(
             f"{L}未平倉量 {ev.f('deriv.oi_usd')}，24 小時變化 {ev.f('deriv.oi_change_24h_pct')}",
             ev.ids("deriv.oi_usd", "deriv.oi_change_24h_pct")))
+    oi7, r7 = ev.v("deriv.oi_change_7d_pct"), ev.v("price.ret_7d")
+    if oi7 is not None:
+        n += 1
+        mild, strong = (10, 20) if ev.base() in ("BTC", "ETH") else (20, 40)
+        size = "劇烈" if abs(oi7) > strong else "明顯" if abs(oi7) > mild else "溫和"
+        combo = ""
+        if r7 is not None and r7 != 0 and oi7 != 0:
+            combo = {
+                (True, True): "，價格與部位同向累積，多方新倉主導",
+                (False, True): "，價格走弱但部位累積，空方加碼",
+                (True, False): "，價格走強但部位縮減，偏空方回補",
+                (False, False): "，價格走弱且部位縮減，多方去槓桿",
+            }[(r7 > 0, oi7 > 0)]
+        findings.append(_finding(
+            f"{L}以幣計未平倉量 7 日變化 {ev.f('deriv.oi_change_7d_pct')}（{size}），同期 7 日報酬 {ev.f('price.ret_7d')}{combo}",
+            ev.ids("deriv.oi_change_7d_pct", "price.ret_7d")))
     if fr is not None and oi_chg is not None:
         if fr >= 0.01 and oi_chg >= 3:
             score -= 1
@@ -260,27 +291,47 @@ def derivatives(ev: Ev) -> tuple[float, list, list, int]:
 def _cross(ev: Ev) -> dict[str, Any]:
     findings, risks = [], []
     score, n = 0.0, 0
-    cb = ev.v("cross.coinbase_premium_pct")
-    if cb is not None:
+    usdt = ev.v("cross.usdt_usd")
+    if usdt is not None:
         n += 1
-        if cb >= 0.05:
-            score += 1
-            findings.append(_finding(f"Coinbase 溢價 {ev.f('cross.coinbase_premium_pct')}，美國現貨買盤較強", ev.ids("cross.coinbase_premium_pct")))
-        elif cb <= -0.05:
+        if usdt < 0.995:
             score -= 1
-            findings.append(_finding(f"Coinbase 溢價 {ev.f('cross.coinbase_premium_pct')}，美國現貨需求偏弱", ev.ids("cross.coinbase_premium_pct")))
+            risks.append(_finding(f"USDT 兌美元 {ev.f('cross.usdt_usd')}，處於穩定幣壓力區，視為系統性風險", ev.ids("cross.usdt_usd")))
+        elif usdt < 0.999:
+            findings.append(_finding(f"USDT 兌美元 {ev.f('cross.usdt_usd')}，USDT 小幅折價，偏 risk-off", ev.ids("cross.usdt_usd")))
+        elif usdt > 1.001:
+            findings.append(_finding(f"USDT 兌美元 {ev.f('cross.usdt_usd')}，USDT 溢價，離岸資金進場需求較強", ev.ids("cross.usdt_usd")))
         else:
-            findings.append(_finding(f"Coinbase 溢價 {ev.f('cross.coinbase_premium_pct')}，美國現貨需求中性", ev.ids("cross.coinbase_premium_pct")))
+            findings.append(_finding(f"USDT 兌美元 {ev.f('cross.usdt_usd')}，維持常態", ev.ids("cross.usdt_usd")))
+    key = "cross.coinbase_premium_adj_pct" if ev.has("cross.coinbase_premium_adj_pct") else "cross.coinbase_premium_pct"
+    prem = ev.v(key)
+    if prem is not None:
+        n += 1
+        thr = 0.05 if ev.base() in ("BTC", "ETH") else 0.1
+        what = "扣除 USDT/USD 匯差後的 Coinbase 溢價" if key.endswith("adj_pct") else "Coinbase 原始溢價（未扣匯差）"
+        if prem >= thr:
+            score += 1
+            findings.append(_finding(f"{what} {ev.f(key)}，美國現貨買盤較強", ev.ids(key)))
+        elif prem <= -thr:
+            score -= 1
+            findings.append(_finding(f"{what} {ev.f(key)}，美國現貨偏賣、離岸市場主導", ev.ids(key)))
+        else:
+            findings.append(_finding(f"{what} {ev.f(key)}，在雜訊範圍內，美國現貨需求中性", ev.ids(key)))
+        raw = ev.v("cross.coinbase_premium_pct")
+        if key.endswith("adj_pct") and raw is not None and (abs(raw) >= thr) != (abs(prem) >= thr):
+            findings.append(_finding(
+                f"原始溢價 {ev.f('cross.coinbase_premium_pct')} 與扣匯差溢價 {ev.f(key)} 判讀不同，差異來自 USDT 兌美元偏離",
+                ev.ids("cross.coinbase_premium_pct", key, "cross.usdt_usd")))
     sp = ev.v("cross.okx_binance_spread_pct")
     if sp is not None:
-        n += 1
         findings.append(_finding(f"OKX 相對 Binance 現貨價差 {ev.f('cross.okx_binance_spread_pct')}，交易所間定價{'一致' if abs(sp) < 0.1 else '出現偏離'}", ev.ids("cross.okx_binance_spread_pct")))
         if abs(sp) >= 0.1:
-            risks.append(_finding(f"交易所間價差 {ev.f('cross.okx_binance_spread_pct')} 偏大，可能有流動性或區域性事件", ev.ids("cross.okx_binance_spread_pct")))
-    if not n:
-        return _out("cross-market-premium", "insufficient_data", "low", [], [], "跨市場價格資料缺漏。")
+            risks.append(_finding(f"交易所間價差 {ev.f('cross.okx_binance_spread_pct')} 偏大，先確認資料品質，再考慮流動性或區域性事件", ev.ids("cross.okx_binance_spread_pct")))
+    if prem is None:
+        return _out("cross-market-premium", "insufficient_data", "low", findings, risks,
+                    "Coinbase 溢價資料缺漏，無法判讀美國現貨需求。")
     return _out("cross-market-premium", _stance_from_score(score), "medium" if abs(score) >= 1 else "low", findings, risks,
-                "以 Coinbase USD 價對 Binance USDT 價衡量美國現貨需求；未扣除 USDT/USD 匯差。")
+                "以扣除 USDT/USD 匯差後的 Coinbase 溢價衡量美國現貨需求；缺少時退回原始溢價。")
 
 
 def _options(ev: Ev) -> dict[str, Any]:
@@ -288,24 +339,52 @@ def _options(ev: Ev) -> dict[str, Any]:
         return _out("options-sentiment", "insufficient_data", "low", [], [], "僅 BTC / ETH 有 Deribit 選擇權資料，本幣種不適用或資料缺漏。")
     findings, risks = [], []
     score = 0.0
-    dvol = ev.v("options.dvol")
+    eth = ev.base() == "ETH"
+    dvol, pctl, chg = ev.v("options.dvol"), ev.v("options.dvol_pctl_30d"), ev.v("options.dvol_change_24h")
     if dvol is not None:
-        lvl = "偏高" if dvol >= 60 else "偏低" if dvol <= 40 else "中等"
-        findings.append(_finding(f"DVOL 隱含波動率指數 {ev.f('options.dvol')}，水準{lvl}", ev.ids("options.dvol")))
-        if dvol >= 60:
-            risks.append(_finding(f"DVOL {ev.f('options.dvol')} 偏高，市場定價大幅波動", ev.ids("options.dvol")))
+        lo, hi = (50, 75) if eth else (40, 60)
+        level = "偏高" if dvol >= hi else "偏低" if dvol < lo else "常態"
+        if pctl is not None:
+            rel = ("近 30 日最高區段" if pctl >= 95 else "相對偏高" if pctl >= 80 else "近 30 日最低區段" if pctl <= 5
+                   else "相對偏低" if pctl <= 20 else "常態範圍")
+            findings.append(_finding(
+                f"DVOL 隱含波動率指數 {ev.f('options.dvol')}，位於近 30 日百分位 {_num(pctl)}（{rel}），絕對水準{level}",
+                ev.ids("options.dvol", "options.dvol_pctl_30d")))
+            if pctl >= 95:
+                risks.append(_finding(f"DVOL 位於近 30 日最高區段（百分位 {_num(pctl)}），市場正在為事件或恐慌付費", ev.ids("options.dvol_pctl_30d")))
+            elif pctl <= 5:
+                risks.append(_finding(f"DVOL 位於近 30 日最低區段（百分位 {_num(pctl)}），波動壓縮後常見擴張，方向不確定", ev.ids("options.dvol_pctl_30d")))
+        else:
+            findings.append(_finding(f"DVOL 隱含波動率指數 {ev.f('options.dvol')}，絕對水準{level}", ev.ids("options.dvol")))
+    if chg is not None:
+        mild, strong = (4, 8) if eth else (3, 6)
+        size = "劇烈" if abs(chg) >= strong else "明顯" if abs(chg) >= mild else "有限"
+        r24 = ev.v("price.ret_24h")
+        combo = ""
+        if abs(chg) >= mild and r24:
+            combo = {
+                (False, True): "，價格走弱同時波動被重新定價，反映恐慌與避險需求",
+                (True, True): "，價格走強同時上行波動被定價，常見於軋空或過熱階段",
+                (False, False): "，價格走弱但市場不恐慌",
+                (True, False): "，價格走強且波動被賣出，留意自滿風險",
+            }[(r24 > 0, chg > 0)]
+        findings.append(_finding(
+            f"DVOL 24 小時變化 {_num(chg)} 點（{size}），同期 24 小時報酬 {ev.f('price.ret_24h')}{combo}",
+            ev.ids("options.dvol_change_24h", "price.ret_24h")))
     pc = ev.v("options.put_call_oi_ratio")
     if pc is not None:
-        if pc >= 1:
+        if pc > 0.9:
             score -= 1
-            findings.append(_finding(f"Put/Call 未平倉比 {ev.f('options.put_call_oi_ratio')}，下檔避險需求較重", ev.ids("options.put_call_oi_ratio")))
-        elif pc <= 0.7:
+            findings.append(_finding(f"Put/Call 未平倉比 {ev.f('options.put_call_oi_ratio')}，下檔避險需求明顯偏高", ev.ids("options.put_call_oi_ratio")))
+        elif pc < 0.45:
             score += 1
-            findings.append(_finding(f"Put/Call 未平倉比 {ev.f('options.put_call_oi_ratio')}，買權部位占優，情緒偏樂觀", ev.ids("options.put_call_oi_ratio")))
+            findings.append(_finding(f"Put/Call 未平倉比 {ev.f('options.put_call_oi_ratio')}，買權明顯偏多，投機情緒濃", ev.ids("options.put_call_oi_ratio")))
+        elif pc > 0.75:
+            findings.append(_finding(f"Put/Call 未平倉比 {ev.f('options.put_call_oi_ratio')}，避險需求略高於常態", ev.ids("options.put_call_oi_ratio")))
         else:
-            findings.append(_finding(f"Put/Call 未平倉比 {ev.f('options.put_call_oi_ratio')}，買賣權部位相對平衡", ev.ids("options.put_call_oi_ratio")))
+            findings.append(_finding(f"Put/Call 未平倉比 {ev.f('options.put_call_oi_ratio')}，位於常態範圍", ev.ids("options.put_call_oi_ratio")))
     return _out("options-sentiment", _stance_from_score(score), "medium" if score else "low", findings, risks,
-                "Put/Call 比為全到期日加總的未平倉口數比。")
+                "DVOL 高低以近 30 日百分位為主、絕對水準為輔；Put/Call 比為全到期日加總的未平倉口數比。")
 
 
 NEWS_CATS = [
@@ -433,8 +512,6 @@ def _scored(skill: str, fn, evs: list[Ev], notes: str) -> dict[str, Any]:
                 findings, risks, notes)
 
 
-
-
 def _norm_dir(stance: str) -> str:
     return stance if stance in ("bullish", "bearish") else "neutral"
 
@@ -511,7 +588,6 @@ def _devils_advocate(up: dict[str, dict[str, Any]]) -> dict[str, Any]:
     risks = [_finding(fail, [])]
     return _out("devils-advocate", opposite if opposite != "neutral" else "mixed", "medium" if len(findings) >= 2 else "low",
                 findings[:6], risks, "反方觀點的目的在於檢查盲點，不代表其可能性高於主流判斷。")
-
 
 
 COIN_SECTIONS = [
@@ -635,8 +711,8 @@ def _headline(pe: Ev, phase1: dict[str, dict[str, Any]]) -> dict[str, Any]:
         tags.append("美國現貨需求偏弱")
     elif c.get("stance") == "bullish":
         tags.append("美國現貨買盤偏強")
-    if pe.has("cross.coinbase_premium_pct"):
-        facts.append(f"Coinbase 溢價 {pe.f('cross.coinbase_premium_pct')}")
+    if pe.has("cross.coinbase_premium_adj_pct"):
+        facts.append(f"扣匯差 Coinbase 溢價 {pe.f('cross.coinbase_premium_adj_pct')}")
     fg = pe.v("market.fear_greed")
     if fg is not None:
         if fg <= 25:
@@ -791,8 +867,6 @@ def _report_writer(ctx: dict[str, Any], ev: Ev) -> dict[str, Any]:
         "sections": sections,
         "disclaimer": DISCLAIMER,
     }
-
-
 
 
 class MockProvider:

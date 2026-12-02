@@ -232,6 +232,7 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 - `hit`：`bullish` 且 `ret_since_pct > 0`，或 `bearish` 且 `ret_since_pct < 0` 為 `true`；方向相反為 `false`；`neutral` 或缺價格為 `null`。未到期的報告也計算 `hit`（即「暫時」結果）。
 - `directional` 只算 bullish / bearish。`hits`、`hit_rate` 只算 `matured` 的；`provisional_*` 算全部 directional。分母為 0 時 rate 為 `null`。rate 為 0–1 的小數。
 - `include_mock=false` 時排除 `is_mock` 報告。`items` 依 `created_at` 新到舊。
+- 實作細節（v0.5 補記）：`matured` 只計「方向性、已到期且能判定 `hit`」的報告，因此 `hit_rate = hits / matured` 恆成立（缺價格的報告不會被算成未命中）；`provisional_hit_rate` 的分母是能判定 `hit` 的方向性報告；漲跌恰為 0.00% 算未命中；rate 四捨五入到小數 4 位；`by_provider` 只列出現過的供應商。已到期報告仍用現價比較，結果會隨價格變動（v1 改為到期時定格價格）。
 
 ### 3.10 決策紀錄（Decision Log v0）
 
