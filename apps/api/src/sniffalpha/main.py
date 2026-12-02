@@ -80,21 +80,23 @@ def create_app() -> FastAPI:
         market,
         portfolio,
         reports,
+        scoreboard,
         snapshots,
         system,
         watchlist,
     )
 
-    for r in (system, auth, admin, instruments, watchlist, market, snapshots, portfolio, llm, reports):
+    routers = [system, auth, admin, instruments, watchlist, market, snapshots, portfolio, llm, reports, scoreboard]
+    for r in routers:
         app.include_router(r.router)
     try:
-        scoreboard = importlib.import_module(f"{__package__}.routers.scoreboard")
+        decisions = importlib.import_module(f"{__package__}.routers.decisions")
     except ModuleNotFoundError as exc:
-        if exc.name != f"{__package__}.routers.scoreboard":
+        if exc.name != f"{__package__}.routers.decisions":
             raise
-        logging.getLogger("sniffalpha").warning("routers.scoreboard not available yet")
+        logging.getLogger("sniffalpha").warning("routers.decisions not available yet")
     else:
-        app.include_router(scoreboard.router)
+        app.include_router(decisions.router)
     return app
 
 
