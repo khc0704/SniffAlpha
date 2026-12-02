@@ -85,8 +85,6 @@ async def _safe(ev: EvidenceSet, source: str, aw: Awaitable[Any], what: str = ""
     return None
 
 
-
-
 DAY_MS = 86_400_000
 
 
@@ -185,16 +183,24 @@ async def price_evidence(symbol: str, base: str, prefix: str = "") -> tuple[Evid
     return ev, last
 
 
+def _funding_rates_since(frh: list[dict[str, Any]] | None, days: int) -> list[float]:
+    cutoff = time.time() * 1000 - days * DAY_MS
+    rates = [to_float(r.get("realizedRate") or r.get("fundingRate")) for r in frh or []
+             if (to_float(r.get("fundingTime")) or 0) >= cutoff]
+    return [r for r in rates if r is not None]
+
+
 async def deriv_evidence(base: str, prefix: str = "") -> tuple[EvidenceSet, dict[str, Any]]:
     ev = EvidenceSet(prefix)
     lp = f"{base} " if prefix else ""
     src = "okx"
     inst_id = okx.swap_id(base)
-    fr, frh, oi, oih, lsr, taker, liq, inst, mark, idx = await asyncio.gather(
+    fr, frh, oi, oih, oih4, lsr, taker, liq, inst, mark, idx = await asyncio.gather(
         _safe(ev, src, okx.funding_rate(base), "funding-rate"),
         _safe(ev, src, okx.funding_history(base), "funding-rate-history"),
         _safe(ev, src, okx.open_interest(base), "open-interest"),
         _safe(ev, src, okx.open_interest_history(base), "open-interest-history"),
+        _safe(ev, src, okx.open_interest_history(base, period="4H", limit=43), "open-interest-history 4H"),
         _safe(ev, src, okx.long_short_account_ratio(base), "long-short-ratio"),
         _safe(ev, src, okx.taker_volume(base), "taker-volume"),
         _safe(ev, src, okx.liquidations(base), "liquidation-orders"),
@@ -212,16 +218,17 @@ async def deriv_evidence(base: str, prefix: str = "") -> tuple[EvidenceSet, dict
     rate = to_float(fr.get("fundingRate")) if fr else None
     add("funding_rate", f"永續資金費率（每 {ih} 小時）", rnd(rate * 100, 4) if rate is not None else None, "%",
         iso_ms(fr.get("ts")) if fr else None, interval_hours=interval_h)
-    avg7 = None
-    if frh:
-        cutoff = time.time() * 1000 - 7 * 86_400_000
-        rates = [to_float(r.get("realizedRate") or r.get("fundingRate")) for r in frh
-                 if (to_float(r.get("fundingTime")) or 0) >= cutoff]
-        rates = [r for r in rates if r is not None]
-        if rates:
-            avg7 = sum(rates) / len(rates) * 100
-    add("funding_rate_avg_7d", "7 日平均資金費率（每期）", rnd(avg7, 4), "%",
-        iso_ms(frh[0].get("fundingTime")) if frh else None, periods=len(frh or []))
+    rates7 = _funding_rates_since(frh, 7)
+    avg7 = sum(rates7) / len(rates7) * 100 if rates7 else None
+    frh_as_of = iso_ms(frh[0].get("fundingTime")) if frh else None
+    add("funding_rate_avg_7d", "7 日平均資金費率（每期）", rnd(avg7, 4), "%", frh_as_of, periods=len(rates7))
+    rates30 = _funding_rates_since(frh, 30)
+    pctl = percentile_rank(rate, rates30) if len(rates30) >= 10 else None
+    oldest = min((to_float(r.get("fundingTime")) or 0 for r in frh or []), default=0)
+    coverage = rnd((time.time() * 1000 - oldest) / DAY_MS, 1) if oldest else None
+    add("funding_rate_pctl_30d", "當期資金費率在近 30 日的百分位", rnd(pctl, 0), "index",
+        iso_ms(fr.get("ts")) if fr else None, periods=len(rates30), coverage_days=rnd(min(coverage, 30), 1) if coverage else None,
+        method="midrank")
     ann = rate * 100 * (24 / interval_h) * 365 if rate is not None else None
     add("funding_annualized", "年化資金費率", rnd(ann, 2), "%", iso_ms(fr.get("ts")) if fr else None,
         source="computed", interval_hours=interval_h)
@@ -232,6 +239,12 @@ async def deriv_evidence(base: str, prefix: str = "") -> tuple[EvidenceSet, dict
         oi_chg = pct_change(to_float(oih[0][2]), to_float(oih[24][2]))
     add("oi_change_24h_pct", "未平倉量 24 小時變化（以幣計）", rnd(oi_chg, 2), "%",
         iso_ms(oih[0][0]) if oih else None, basis="coin")
+    oi7 = None
+    if oih4 and len(oih4) >= 43:
+        oi7 = pct_change(to_float(oih4[0][2]), to_float(oih4[42][2]))
+    add("oi_change_7d_pct", "未平倉量 7 日變化（以幣計）", rnd(oi7, 2), "%",
+        iso_ms(oih4[0][0]) if oih4 else None, basis="coin", period="4H",
+        compared_to=iso_ms(oih4[42][0]) if oih4 and len(oih4) >= 43 else None)
     lsr_v = to_float(lsr[0][1]) if lsr else None
     add("long_short_account_ratio", "多空帳戶比", rnd(lsr_v, 2), "ratio", iso_ms(lsr[0][0]) if lsr else None)
     tbr = None
@@ -269,23 +282,38 @@ async def deriv_evidence(base: str, prefix: str = "") -> tuple[EvidenceSet, dict
     return ev, {"mark": mpx, "index": ipx}
 
 
-
-
 async def cross_evidence(base: str, binance_last: float | None) -> EvidenceSet:
     ev = EvidenceSet()
-    cb, okt = await asyncio.gather(
+    cb, usdt, okt = await asyncio.gather(
         _safe(ev, "coinbase", coinbase.ticker(base), f"{base}-USD ticker"),
+        _safe(ev, "coinbase", coinbase.ticker("USDT"), "USDT-USD ticker"),
         _safe(ev, "okx", okx.spot_ticker(base), f"{base}-USDT ticker"),
     )
     cb_px = to_float(cb.get("price")) if cb else None
+    usdt_px = to_float(usdt.get("price")) if usdt else None
     ok_px = to_float(okt.get("last")) if okt else None
+    cb_as_of = _coinbase_time(cb)
     ev.add("cross.coinbase_premium_pct", "cross", "Coinbase 溢價（USD 對 Binance USDT）",
-           rnd(pct_change(cb_px, binance_last), 4), "%", "coinbase+binance_spot", cb.get("time", "")[:19] + "Z" if cb else None,
+           rnd(pct_change(cb_px, binance_last), 4), "%", "coinbase+binance_spot", cb_as_of,
            {"coinbase_price": cb_px, "binance_price": binance_last})
+    ev.add("cross.usdt_usd", "cross", "USDT 兌美元（Coinbase USDT-USD）", sig(usdt_px), "USD", "coinbase",
+           _coinbase_time(usdt))
+    adj = None
+    if cb_px is not None and binance_last and usdt_px:
+        adj = pct_change(cb_px, binance_last * usdt_px)
+    ev.add("cross.coinbase_premium_adj_pct", "cross", "Coinbase 溢價（扣除 USDT/USD 匯差）", rnd(adj, 4), "%",
+           "coinbase+binance_spot", cb_as_of,
+           {"coinbase_price": cb_px, "binance_price": binance_last, "usdt_usd": usdt_px,
+            "formula": "coinbase_usd / (binance_usdt × usdt_usd) − 1"})
     ev.add("cross.okx_binance_spread_pct", "cross", "OKX 相對 Binance 現貨價差", rnd(pct_change(ok_px, binance_last), 4),
            "%", "okx+binance_spot", iso_ms(okt.get("ts")) if okt else None,
            {"okx_price": ok_px, "binance_price": binance_last})
     return ev
+
+
+def _coinbase_time(row: dict[str, Any] | None) -> str | None:
+    t = row.get("time") if row else None
+    return t[:19] + "Z" if t else None
 
 
 async def options_evidence(base: str) -> EvidenceSet:
@@ -295,8 +323,24 @@ async def options_evidence(base: str) -> EvidenceSet:
         _safe(ev, "deribit", deribit.option_book_summary(base), "book summary"),
     )
     dv_last = dv[-1] if dv else None
+    dv_as_of = iso_ms(dv_last[0]) if dv_last else None
     ev.add("options.dvol", "options", f"{base} DVOL 隱含波動率指數", rnd(dv_last[4], 2) if dv_last else None, "index",
-           "deribit", iso_ms(dv_last[0]) if dv_last else None)
+           "deribit", dv_as_of)
+    change = pctl = None
+    window: list[float] = []
+    if dv_last:
+        by_ts = {int(r[0]): r[4] for r in dv}
+        prev = by_ts.get(int(dv_last[0]) - DAY_MS)
+        if prev is not None:
+            change = rnd(rnd(dv_last[4], 2) - rnd(prev, 2), 2)
+        cutoff = dv_last[0] - 30 * DAY_MS
+        window = [r[4] for r in dv if r[0] > cutoff]
+        if len(window) >= 24 * 20:
+            pctl = percentile_rank(dv_last[4], window)
+    ev.add("options.dvol_change_24h", "options", f"{base} DVOL 24 小時變化", change, "index", "deribit", dv_as_of,
+           {"unit_note": "指數點"})
+    ev.add("options.dvol_pctl_30d", "options", f"{base} DVOL 在近 30 日的百分位", rnd(pctl, 0), "index", "deribit",
+           dv_as_of, {"points": len(window), "resolution": "1h", "method": "midrank"})
     ratio = None
     meta: dict[str, Any] = {}
     if book:
@@ -307,8 +351,6 @@ async def options_evidence(base: str) -> EvidenceSet:
     ev.add("options.put_call_oi_ratio", "options", f"{base} 選擇權 Put/Call 未平倉比", rnd(ratio, 3), "ratio",
            "deribit", None, meta)
     return ev
-
-
 
 
 async def market_evidence() -> EvidenceSet:
@@ -399,8 +441,6 @@ async def portfolio_evidence(db: Session) -> EvidenceSet:
     ev.add("portfolio.gross_exposure_pct", "portfolio", "總曝險（權重絕對值總和）", rnd(gross, 2), "%", "computed", None,
            {"positions": len(positions)})
     return ev
-
-
 
 
 async def build_coin_evidence(db: Session, symbol: str, base: str) -> EvidenceSet:

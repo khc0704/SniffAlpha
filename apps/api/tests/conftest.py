@@ -88,8 +88,6 @@ def _shift_klines(rows: list[list]) -> list[list]:
     return [[r[0] + offset, *r[1:6], r[6] + offset, *r[7:]] for r in rows]
 
 
-
-
 def _fresh_feed(xml: bytes) -> bytes:
     now = datetime.now(UTC)
     counter = iter(range(10_000))
@@ -161,7 +159,11 @@ def sources() -> Iterator[respx.MockRouter]:
         mock.get(f"{okx}/public/funding-rate").mock(side_effect=funding)
         mock.get(f"{okx}/public/funding-rate-history").mock(side_effect=funding_hist)
         mock.get(f"{okx}/public/open-interest").mock(side_effect=open_interest)
-        mock.get(f"{okx}/rubik/stat/contracts/open-interest-history").respond(json=load("okx_oih.json"))
+        mock.get(f"{okx}/rubik/stat/contracts/open-interest-history").mock(
+            side_effect=lambda request: httpx.Response(
+                200, json=load("okx_oih_4h.json" if request.url.params.get("period") == "4H" else "okx_oih.json")
+            )
+        )
         mock.get(f"{okx}/rubik/stat/contracts/long-short-account-ratio-contract").respond(json=load("okx_lsr.json"))
         mock.get(f"{okx}/rubik/stat/taker-volume-contract").respond(json=load("okx_taker.json"))
         mock.get(f"{okx}/public/liquidation-orders").mock(side_effect=liqs)
@@ -169,6 +171,7 @@ def sources() -> Iterator[respx.MockRouter]:
         mock.get(f"{okx}/public/mark-price").respond(json=load("okx_mark.json"))
         mock.get(f"{okx}/market/index-tickers").respond(json=load("okx_idx.json"))
         mock.get(f"{okx}/market/ticker").respond(json=load("okx_ticker.json"))
+        mock.get("https://api.exchange.coinbase.com/products/USDT-USD/ticker").respond(json=load("cb_usdt.json"))
         mock.get(url__regex=r"https://api\.exchange\.coinbase\.com/products/.*/ticker").respond(json=load("cb.json"))
         mock.get("https://www.deribit.com/api/v2/public/get_volatility_index_data").respond(json=load("dvol.json"))
         mock.get("https://www.deribit.com/api/v2/public/get_book_summary_by_currency").respond(

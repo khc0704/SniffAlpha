@@ -1,6 +1,6 @@
 # 交接檔：frontend-core（Sprint 01）
 
-最後更新：2026-12-02 22:56 UTC
+最後更新：2026-12-02 22:56 UTC（frontend-core 已回報主管；下一位接手者從「下一步」開始）
 
 ## 範圍
 `apps/web/` 全部，除了 frontend-admin 擁有的 `src/app/(app)/{portfolio,settings,admin}/**`、`src/components/{portfolio,settings,admin}/**`、`docs/frontend/admin-pages.md`。

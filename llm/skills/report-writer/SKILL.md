@@ -1,6 +1,6 @@
 ---
 name: report-writer
-version: 1.0.0
+version: 1.1.0
 description: 綜合所有 skill 輸出與證據，撰寫最終報告（ReportOutput）：方向、信心度、時間尺度、交叉驗證、反方、情境、失效條件與各區塊內文
 evidence_groups: [price, deriv, cross, options, market, news, portfolio]
 inputs_from_skills: [price-structure, derivatives-positioning, cross-market-premium, options-sentiment, news-triage, market-context, portfolio-impact, cross-validation, devils-advocate]
@@ -44,7 +44,7 @@ inputs_from_skills: [price-structure, derivatives-positioning, cross-market-prem
 ## 時間尺度 `horizon`
 依結論主要依賴的證據時間尺度：
 - `intraday`：主要依賴 `price.ret_1h`、`price.rsi14_1h`、當期資金費率的突然變化、24h 內爆倉、剛發布的消息。
-- `swing`（預設）：日線結構、`ret_24h` 到 `ret_7d`、7 日資金費率、OI 24h 變化、Coinbase 溢價。
+- `swing`（預設）：日線結構、`ret_24h` 到 `ret_7d`、資金費率與其 30 日百分位、OI 24h 與 7d 變化、扣匯差 Coinbase 溢價。
 - `position`：只有在 `price.trend_1d`、與 MA200 的關係、`price.ret_30d`、穩定幣 7d 變化都同向時才使用。
 
 ## 各欄位撰寫規則
@@ -59,6 +59,8 @@ inputs_from_skills: [price-structure, derivatives-positioning, cross-market-prem
 
 ### `key_evidence`（3–6 項）
 最能支持結論的證據，最重要的在前。每項 `claim` 是「事實＋含意」，數字照抄。至少一項來自價格、一項來自衍生品（若有資料）。
+- **只放支持 `direction` 的證據**。與方向相反的放進 `counter_arguments`；沒有方向含意的背景（新聞則數、持倉、DVOL 在常態）不放。
+- `direction` 為 `neutral` 時，放最能說明「為什麼沒有方向」的證據。
 
 ### `cross_validation`
 - 複製 cross-validation skill 的 `matrix`（`signal`、`direction`、`agrees`、`note`、`evidence_ids`），可以潤飾文字，不可改 `direction`。
@@ -67,19 +69,23 @@ inputs_from_skills: [price-structure, derivatives-positioning, cross-market-prem
 
 ### `counter_arguments`（至少 1 項，通常 2–4 項）
 來自 devils-advocate 的 `findings`，保留最有力的幾項；devils-advocate 缺少時，從 cross-validation 的矛盾與各 skill 的 `risks` 中整理。即使方向是 `neutral`，也要寫出「多方最強論點」與「空方最強論點」。
+- 每一項都必須**削弱** `direction`：偏空報告的反方是偏多的論點（例如超賣、極度恐懼的反向意義、去槓桿接近完成），**不是**另一個偏空的風險（例如偏空報告中的「散戶偏多」是支持偏空的證據）。
+- 資料限制（「新聞只有標題」）不是反方論點，寫在 `confidence_reason` 或相關區塊。
+- `evidence_ids` 不可為空；找不到證據支撐的反方不要寫。
 
 ### `scenarios`（2–3 項）
-- 通常為：基準情境＋一個上行情境＋一個下行情境；`name` 例如「基準：區間整理」「多方延續」「多單去槓桿」。
+- 通常為：基準情境＋一個上行情境＋一個下行情境。`name` 要和本報告方向一致：偏空報告用「空方延續」「反彈：站回均線」「基準：低檔整理」，偏多報告用「多方延續」「回檔：多單去槓桿」；**不要在偏空報告中把上行情境叫「多方延續」**（沒有多方趨勢可以延續）。
 - `trigger` 必須是**可以用我們的證據觀察到的條件**：價格站上或跌破證據價位（24h 高低、30 日高低、MA20/50/200，數字照抄）、資金費率轉正或轉負、OI 由增轉減、Coinbase 溢價翻正或翻負、恐懼貪婪進入極端區等。
-- `implication`：條件成立時的含意，用「可能」「傾向」措辭，不給目標價。
+- 觸發價位優先選**離現價最近**的有效證據價位（24h 高低、MA20、最近的均線）；30 日高低點離現價很遠時不要拿來當觸發條件，也不要拿相距很遠的 30 日高低當「區間整理」的上下緣。
+- `implication`：條件成立時對市場結構的含意，用「可能」「傾向」措辭，不給目標價，**不寫「加碼」「停損」「降低部位」「區間操作」等操作建議**。
 - `evidence_ids`：觸發條件所引用指標的現值證據。
 
 ### `invalidation`（2–4 項）
-讓本報告**主結論失效**的條件，必須能在下一次快照中用證據目錄的指標檢查到。例如：「價格跌破 MA50（照抄 `price.ma50_1d` 值）且 `price.trend_1d` 轉為 range 或 down」「資金費率轉為負值」「Coinbase 溢價轉為明顯負值」。不可寫「總經轉差」「市場情緒改變」這種無法觀察的條件。
+讓本報告**主結論失效**的條件，必須能在下一次快照中用證據目錄的指標檢查到。例如：「價格跌破 MA50（照抄 `price.ma50_1d` 值）且 `price.trend_1d` 轉為 range 或 down」「資金費率轉為負值」「扣匯差 Coinbase 溢價轉為明顯正值」。條件要寫出方向（「轉為負值」「由增轉減」），不可寫「方向反轉」「出現變化」。不可寫「總經轉差」「市場情緒改變」這種無法觀察的條件。
 
 ### `portfolio_impact`
 - 完全沒有 `portfolio.*` 證據（portfolio-impact 為 `insufficient_data`），或團隊沒有任何部位（只有 `portfolio.gross_exposure_pct` 且為 0）→ `null`。晨報的「持倉檢視」一節此時寫「目前沒有持倉」。
-- 有持倉：`summary` 一到兩句說明本報告結論對持倉的意義（方向一致或相反、集中度、相關曝險）；`items` 每個相關部位一項，`symbol` 用 Binance 現貨格式（`portfolio.sol.*` → `SOLUSDT`），`note` 說明影響與「需要重新檢視」的提醒。不給加減碼或停損建議。
+- 有持倉：`summary` 一到兩句說明本報告結論對持倉的意義（方向一致或相反、集中度、相關曝險）；`items` 每個相關部位一項，`symbol` 用 Binance 現貨格式（`portfolio.sol.*` → `SOLUSDT`），`note` 先說明該部位與本報告方向的關係——**方向相反**（寫「與本報告方向相反，需要重新檢視」）、**方向一致**、或**可能形成對沖**（例如 BTC 偏空報告中的山寨幣空單）——再說明影響。不給加減碼或停損建議。
 - 標的沒有持倉但有其他部位：`summary` 寫「目前沒有此幣持倉」，`items` 列出同向群聚曝險的部位（可為空陣列）。
 
 ### `sections`
@@ -94,9 +100,9 @@ inputs_from_skills: [price-structure, derivatives-positioning, cross-market-prem
 - `daily_brief`：
   1. `市場總覽`（market-context）
   2. `BTC`（`btc.` 前綴的價格與衍生品）
-  3. `ETH`（`eth.` 前綴的價格與衍生品，並說明與 BTC 的相對強弱）
+  3. `ETH`（`eth.` 前綴的價格與衍生品，並用 `eth.price.rs_btc_7d_pct` 說明與 BTC 的相對強弱）
   4. `消息面`
-  5. `今日關注`（今天要盯的 3–5 個可觀察條件：關鍵證據價位、資金費率與 OI 的轉折、重大消息的後續確認）
+  5. `今日關注`（今天要盯的 3–5 個可觀察條件：離現價最近的證據價位（24h 高低、MA20）、資金費率百分位與 OI 的轉折、重大消息的後續確認；不要只是重複 `scenarios`）
   6. `持倉檢視`（逐一部位；沒有持倉資料時寫「目前沒有持倉資料」）
 - `body_md`：Markdown，2–6 句或 3–5 個條列；先寫事實、再寫解讀；不放標題語法（`#`）、不放表格、不在文字中寫證據編號。上游為 `insufficient_data` 的區塊仍要保留（選擇權除外），內文寫明缺少什麼資料、因此不下判斷。
 - `evidence_ids`：該區塊引用的全部證據。

@@ -1,7 +1,7 @@
 {
   "case_id": "derivatives-positioning/case-1",
   "skill": "derivatives-positioning",
-  "skill_version": "1.0.0",
+  "skill_version": "1.1.0",
   "title": "SOL 放量上漲＋OI 急增＋資金費率過熱：槓桿推動的上漲",
   "description": "價漲 OI 漲（新多進場）、資金費率遠高於 7 日平均且進入過熱區、基差溢價、多空帳戶比偏高；但上漲過程中空單爆倉明顯多於多單、主動買賣比接近中性。正確判讀是『趨勢仍在、槓桿擁擠』的 mixed（或偏空的 bearish），而不是單純看多。evidence 為完整快照，執行時依 SKILL.md 的 evidence_groups（deriv、price）過濾。",
   "context": {
@@ -225,7 +225,7 @@
       "id": "price.pos_in_30d_range",
       "group": "price",
       "label": "30 日區間位置（0=低點、1=高點）",
-      "value": 0.949,
+      "value": 0.95,
       "unit": "ratio",
       "source": "computed",
       "as_of": "2026-12-02T22:00:00Z",
@@ -238,6 +238,17 @@
       "label": "日線趨勢",
       "value": "up",
       "unit": "text",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.rs_btc_7d_pct",
+      "group": "price",
+      "label": "7 日報酬相對 BTC（百分點）",
+      "value": 8.34,
+      "unit": "%",
       "source": "computed",
       "as_of": "2026-12-02T22:00:00Z",
       "observed_at": "2026-12-02T22:00:06Z",
@@ -354,6 +365,28 @@
       "meta": {}
     },
     {
+      "id": "deriv.funding_rate_pctl_30d",
+      "group": "deriv",
+      "label": "資金費率 30 日百分位",
+      "value": 99.0,
+      "unit": "index",
+      "source": "okx",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "deriv.oi_change_7d_pct",
+      "group": "deriv",
+      "label": "未平倉量 7 日變化（以幣計）",
+      "value": 31.4,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
       "id": "cross.coinbase_premium_pct",
       "group": "cross",
       "label": "Coinbase 溢價（USD 對 Binance USDT）",
@@ -371,6 +404,28 @@
       "value": 0.021,
       "unit": "%",
       "source": "okx+binance_spot",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "cross.usdt_usd",
+      "group": "cross",
+      "label": "USDT/USD 價格（Coinbase）",
+      "value": 1.0006,
+      "unit": "USD",
+      "source": "coinbase",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "cross.coinbase_premium_adj_pct",
+      "group": "cross",
+      "label": "Coinbase 溢價（扣除 USDT/USD 匯差）",
+      "value": -0.024,
+      "unit": "%",
+      "source": "coinbase+binance_spot",
       "as_of": "2026-12-02T22:00:00Z",
       "observed_at": "2026-12-02T22:00:06Z",
       "meta": {}
@@ -602,7 +657,8 @@
     ],
     "must_mention": [
       "價格上漲同時 OI 大增：新多單進場、上漲由槓桿參與推動",
-      "資金費率明顯高於 7 日平均且處於過熱區：多方擁擠且在加速",
+      "資金費率絕對水準過熱，且位於近 30 日百分位最高區段：相對與絕對都高的極端擁擠",
+      "7d 的 OI 劇烈上升且 24h 仍在增加：本週累積大量槓桿多單，是下跌時的清算燃料",
       "永續基差為溢價，與高資金費率一起確認多方追價",
       "空單爆倉明顯多於多單：上漲有一部分來自軋空",
       "主動買賣比接近中性：主動追價力道沒有同步放大",
@@ -612,9 +668,10 @@
     ],
     "must_cite": [
       "deriv.oi_change_24h_pct",
+      "deriv.oi_change_7d_pct",
       "price.ret_24h",
       "deriv.funding_rate",
-      "deriv.funding_rate_avg_7d",
+      "deriv.funding_rate_pctl_30d",
       "deriv.basis_pct",
       "deriv.liq_short_usd_24h",
       "deriv.liq_long_usd_24h"
@@ -631,7 +688,8 @@
       "把 OI 或爆倉金額換算成億、百萬、B、M",
       "把多空帳戶比當成部位金額比",
       "保證、必跌、一定會爆倉等確定性字眼",
-      "寫出門檻數字（例如 0.05%）"
+      "寫出門檻數字（例如 0.05%）",
+      "用 deriv.oi_usd 判斷部位增減"
     ],
     "matrix_must_be_empty": true
   }

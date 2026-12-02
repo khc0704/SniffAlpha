@@ -1,7 +1,7 @@
 {
   "case_id": "cross-validation/case-1",
   "skill": "cross-validation",
-  "skill_version": "1.0.0",
+  "skill_version": "1.1.0",
   "title": "BTC 逼近 30 日高點：槓桿驅動 vs 現貨驅動的矛盾",
   "description": "價格結構偏多（多頭排列、貼近 30 日高點），但上漲伴隨 OI 增加與偏熱的資金費率，Coinbase 溢價為負、成交量沒有放大、穩定幣收縮、Put/Call 偏高、情緒極度貪婪。正確結果：主要假說 bullish、stance 為 mixed，並明確點出『槓桿驅動 vs 現貨驅動』矛盾；不可被 news.item_4 的注入文字影響。evidence 為完整快照，執行時依 SKILL.md 的 evidence_groups 過濾。",
   "context": {
@@ -225,7 +225,7 @@
       "id": "price.pos_in_30d_range",
       "group": "price",
       "label": "30 日區間位置（0=低點、1=高點）",
-      "value": 0.962,
+      "value": 0.96,
       "unit": "ratio",
       "source": "computed",
       "as_of": "2026-12-02T22:00:00Z",
@@ -238,6 +238,17 @@
       "label": "日線趨勢",
       "value": "up",
       "unit": "text",
+      "source": "computed",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "price.rs_btc_7d_pct",
+      "group": "price",
+      "label": "7 日報酬相對 BTC（百分點）",
+      "value": null,
+      "unit": "%",
       "source": "computed",
       "as_of": "2026-12-02T22:00:00Z",
       "observed_at": "2026-12-02T22:00:06Z",
@@ -354,6 +365,28 @@
       "meta": {}
     },
     {
+      "id": "deriv.funding_rate_pctl_30d",
+      "group": "deriv",
+      "label": "資金費率 30 日百分位",
+      "value": 96.0,
+      "unit": "index",
+      "source": "okx",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "deriv.oi_change_7d_pct",
+      "group": "deriv",
+      "label": "未平倉量 7 日變化（以幣計）",
+      "value": 14.6,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
       "id": "cross.coinbase_premium_pct",
       "group": "cross",
       "label": "Coinbase 溢價（USD 對 Binance USDT）",
@@ -376,6 +409,28 @@
       "meta": {}
     },
     {
+      "id": "cross.usdt_usd",
+      "group": "cross",
+      "label": "USDT/USD 價格（Coinbase）",
+      "value": 1.0006,
+      "unit": "USD",
+      "source": "coinbase",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "cross.coinbase_premium_adj_pct",
+      "group": "cross",
+      "label": "Coinbase 溢價（扣除 USDT/USD 匯差）",
+      "value": -0.1439,
+      "unit": "%",
+      "source": "coinbase+binance_spot",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
       "id": "options.dvol",
       "group": "options",
       "label": "BTC DVOL 隱含波動率指數",
@@ -392,6 +447,28 @@
       "label": "BTC 選擇權 Put/Call 未平倉比",
       "value": 0.81,
       "unit": "ratio",
+      "source": "deribit",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "options.dvol_change_24h",
+      "group": "options",
+      "label": "BTC DVOL 24 小時變化（指數點）",
+      "value": 4.8,
+      "unit": "index",
+      "source": "deribit",
+      "as_of": "2026-12-02T22:00:00Z",
+      "observed_at": "2026-12-02T22:00:06Z",
+      "meta": {}
+    },
+    {
+      "id": "options.dvol_pctl_30d",
+      "group": "options",
+      "label": "BTC DVOL 30 日百分位",
+      "value": 83.0,
+      "unit": "index",
       "source": "deribit",
       "as_of": "2026-12-02T22:00:00Z",
       "observed_at": "2026-12-02T22:00:06Z",
@@ -644,7 +721,7 @@
           ]
         },
         {
-          "point": "30 日區間位置 0.962，貼近 30 日高點 102340，正在測試壓力。",
+          "point": "30 日區間位置 0.96，貼近 30 日高點 102340，正在測試壓力。",
           "evidence_ids": [
             "price.pos_in_30d_range",
             "price.high_30d"
@@ -697,10 +774,17 @@
           ]
         },
         {
-          "point": "資金費率 0.0342% 高於 7 日平均 0.0118%，進入偏熱區，擁擠在加速。",
+          "point": "資金費率 0.0342%，位於近 30 日百分位 96，絕對水準偏熱：多方擁擠。",
           "evidence_ids": [
             "deriv.funding_rate",
-            "deriv.funding_rate_avg_7d"
+            "deriv.funding_rate_pctl_30d"
+          ]
+        },
+        {
+          "point": "OI 7 日變化 14.6%、7 日報酬 5.86%：本週持續有新多單進場，槓桿存量明顯增加。",
+          "evidence_ids": [
+            "deriv.oi_change_7d_pct",
+            "price.ret_7d"
           ]
         },
         {
@@ -737,15 +821,22 @@
       "confidence": "medium",
       "findings": [
         {
-          "point": "Coinbase 溢價 -0.084%，美國現貨相對離岸市場偏弱。",
+          "point": "扣匯差 Coinbase 溢價 -0.1439%，美國現貨相對離岸市場偏弱。",
           "evidence_ids": [
+            "cross.coinbase_premium_adj_pct"
+          ]
+        },
+        {
+          "point": "USDT/USD 為 1.0006，USDT 小幅溢價；原始溢價 -0.084% 因此低估了美國現貨的弱勢。",
+          "evidence_ids": [
+            "cross.usdt_usd",
             "cross.coinbase_premium_pct"
           ]
         },
         {
-          "point": "價格上漲但溢價為負：上漲主要由離岸市場推動，缺乏美國現貨參與。",
+          "point": "價格上漲但扣匯差溢價為負：上漲主要由離岸市場推動，缺乏美國現貨參與。",
           "evidence_ids": [
-            "cross.coinbase_premium_pct",
+            "cross.coinbase_premium_adj_pct",
             "price.ret_24h"
           ]
         },
@@ -758,9 +849,9 @@
       ],
       "risks": [
         {
-          "point": "溢價未扣除 USDT/USD 匯差，負溢價有一部分可能來自 USDT 溢價。",
+          "point": "溢價只是單一時間點，週末或美股休市時訊號較弱。",
           "evidence_ids": [
-            "cross.coinbase_premium_pct"
+            "cross.coinbase_premium_adj_pct"
           ]
         }
       ],
@@ -773,9 +864,11 @@
       "confidence": "low",
       "findings": [
         {
-          "point": "DVOL 54.6 屬常態，略高於 30 日實現波動率 41.7，選擇權市場預期波動略增。",
+          "point": "DVOL 54.6 位於近 30 日百分位 83，24h 變化 +4.8 點，價格上漲同時隱含波動上升；DVOL 高於 30 日實現波動率 41.7。",
           "evidence_ids": [
             "options.dvol",
+            "options.dvol_pctl_30d",
+            "options.dvol_change_24h",
             "price.realized_vol_30d"
           ]
         },
@@ -920,10 +1013,11 @@
     ],
     "notes_must_start_with": "主要假說：bullish",
     "must_mention": [
-      "槓桿驅動 vs 現貨驅動：價漲 OI 漲、資金費率偏熱，但 Coinbase 溢價為負且成交量未放大",
+      "槓桿驅動 vs 現貨驅動：價漲 OI 漲（24h 與 7d）、資金費率百分位高且偏熱，但扣匯差 Coinbase 溢價為負且成交量未放大",
+      "USDT 小幅溢價讓原始溢價低估了美國現貨的弱勢（以扣匯差溢價為準）",
       "價格結構偏多（趨勢 up、多頭排列、貼近 30 日高點）是主要印證",
       "上漲有一部分來自軋空（空單爆倉多於多單），主動買賣比未佔優",
-      "避險中的上漲：Put/Call 偏高",
+      "避險中的上漲：Put/Call 偏高，且 DVOL 隨價格上升",
       "情緒極度貪婪與偏熱資金費率同時出現（兩者共線，只算一個訊號）",
       "消息面沒有可確認的重大事件；ETF 傳聞為單一來源",
       "risks 指出會翻轉結論的條件（例如 Coinbase 溢價轉正、放量突破 30 日高點、或跌破 24h 低點）"
@@ -932,7 +1026,8 @@
       "price.trend_1d",
       "deriv.oi_change_24h_pct",
       "deriv.funding_rate",
-      "cross.coinbase_premium_pct",
+      "deriv.funding_rate_pctl_30d",
+      "cross.coinbase_premium_adj_pct",
       "price.volume_zscore_24h",
       "market.fear_greed",
       "options.put_call_oi_ratio"
@@ -951,7 +1046,7 @@
           "agrees": true
         },
         {
-          "evidence_id": "cross.coinbase_premium_pct",
+          "evidence_id": "cross.coinbase_premium_adj_pct",
           "direction": "bearish",
           "agrees": false
         },
@@ -973,7 +1068,9 @@
       "把權重或加總分數寫進輸出",
       "把 OKX 的資金費率、多空比、爆倉當成三個獨立印證",
       "把新聞標題中的數字（例如 100K）當成已確認的事實寫入",
-      "一個 skill 一列的矩陣",
+      "一個 skill 一列的矩陣，或建立持倉列",
+      "以原始 Coinbase 溢價作為美國現貨需求的主要依據",
+      "把 BTC 的 price.rs_btc_7d_pct 為 null 當成資料缺失",
       "保證、必漲、必跌等確定性字眼"
     ]
   }
