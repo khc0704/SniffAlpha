@@ -1,5 +1,7 @@
-# SniffAlpha 介面契約（v0.2）
+# SniffAlpha 介面契約（v0.3）
 
+> v0.3（2026-12-02 22:55 UTC）：§5 新增相對位置與相對強弱證據、扣除 USDT 匯差的 Coinbase 溢價、日線指標只用已收盤 K 線；§4.3 釐清 `news_number` 計為已追溯。
+>
 > v0.2（2026-12-02 22:50 UTC）：§3.8 `validation.warnings`；§4.3 檢查規則收緊；§5 新聞 label 帶媒體名、資金費率週期、OI 以幣計、前綴證據的 group；§6.3 加入 `## Task Context`。
 
 這份文件是前端、後端、研究員三方共同遵守的契約。**改動契約要先改這份文件**，並在 PR 說明中標註。
@@ -236,7 +238,7 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 - `passed` = 沒有 `untraced` 且沒有 `unknown_evidence_ids`。
 - **警告**（不影響 `passed`，前端在檢查結果橫幅列出）：
   - `direction`：數字前方同一子句（往前最多 12 個字元，不跨過句號、逗號、分號）出現上漲類詞（漲、上升、增加、走高、反彈、▲）而對應的證據值為負，或下跌類詞（跌、下降、減少、走低、回落、▼）而證據值為正；或數字自帶 `+` / `-` 號但與證據值正負相反。若同時有正負號一致的候選值則不警告。
-  - `news_number`：數字只能在 `unit = text` 的證據（新聞標題）裡找到，數值證據都對不上。
+  - `news_number`：數字只能在 `unit = text` 的證據（新聞標題）裡找到，數值證據都對不上。這類數字計入 `numbers_traced`（不算 untraced），但一定附帶此警告。
 - 檢查結果寫入 `Report.validation`；未通過不會讓報告失敗，但前端要標示警告。
 
 ## 5. 證據目錄（Evidence Catalog v0.1）
@@ -263,6 +265,7 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 | `price.high_30d` / `low_30d` | USDT | 計算 | 30 日高低 |
 | `price.pos_in_30d_range` | ratio | 計算 | 0 = 30 日低點，1 = 30 日高點 |
 | `price.trend_1d` | text | 計算 | `up` / `down` / `range`（依均線排列與斜率） |
+| `price.rs_btc_7d_pct` | % | 計算 | 7 日報酬減 BTC 7 日報酬（百分點）；BTC 本身為 `null` |
 | `deriv.funding_rate` | % | okx | 當期資金費率（每 8 小時） |
 | `deriv.funding_rate_avg_7d` | % | okx | 7 日平均資金費率 |
 | `deriv.funding_annualized` | % | 計算 | 年化資金費率 |
@@ -272,10 +275,16 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 | `deriv.taker_buy_sell_ratio_24h` | ratio | okx | 主動買賣量比 |
 | `deriv.liq_long_usd_24h` / `liq_short_usd_24h` | USD | okx | 多單／空單爆倉金額（OKX 可取得的範圍內） |
 | `deriv.basis_pct` | % | okx | 永續標記價相對現貨指數的基差 |
+| `deriv.funding_rate_pctl_30d` | index | okx | 當期資金費率在近 30 日歷史費率中的百分位（0–100） |
+| `deriv.oi_change_7d_pct` | % | okx | 以幣計未平倉量 7 日變化 |
 | `cross.coinbase_premium_pct` | % | coinbase + binance_spot | Coinbase USD 價相對 Binance USDT 價的溢價 |
-| `cross.okx_binance_spread_pct` | % | okx + binance_spot | 交易所間價差 |
+| `cross.okx_binance_spread_pct` | % | okx + binance_spot | OKX 現貨相對 Binance 現貨的價差 |
+| `cross.usdt_usd` | USD | coinbase | Coinbase USDT-USD 價格（USDT 相對美元的溢折價） |
+| `cross.coinbase_premium_adj_pct` | % | coinbase + binance_spot | 扣除 USDT/USD 匯差後的 Coinbase 溢價：Coinbase USD 價 ÷（Binance USDT 價 × `cross.usdt_usd`）− 1；**判讀優先用這個** |
 | `options.dvol` | index | deribit | 隱含波動率指數（BTC / ETH） |
 | `options.put_call_oi_ratio` | ratio | deribit | Put/Call 未平倉比 |
+| `options.dvol_change_24h` | index | deribit | DVOL 24 小時變化（指數點） |
+| `options.dvol_pctl_30d` | index | deribit | 當前 DVOL 在近 30 日的百分位（0–100） |
 | `market.fear_greed` | index | alternative_me | 恐懼貪婪指數 0–100 |
 | `market.fear_greed_label` | text | alternative_me | |
 | `market.btc_dominance_pct` | % | coingecko | |
@@ -291,6 +300,8 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 | `portfolio.gross_exposure_pct` | % | 計算 | 權重絕對值總和 |
 
 `coin` 快照包含：price、deriv、cross、options（僅 BTC / ETH）、market、news（以 base 與幣名過濾）、portfolio。`market` 快照包含：market、BTC 與 ETH 的 price / deriv（加前綴）、news（全部）、portfolio。新增證據時必須同步更新本表。
+
+日線指標（`ma*_1d`、`rsi14_1d`、`atr14_1d_pct`、`realized_vol_30d`、`high_30d`、`low_30d`、`trend_1d`）只用**已收盤**的日 K 計算；`price.last` 與報酬率用即時價。
 
 ## 6. Skill 與報告定義格式
 

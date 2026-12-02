@@ -106,6 +106,11 @@ async function run() {
     await page.goto(`${BASE}/login`);
     await page.waitForSelector("#login-username");
     await shot(page, vp, "01-login", false);
+    await page.fill("#login-username", USER);
+    await page.fill("#login-password", "wrong-password");
+    await page.click('button[type="submit"]');
+    await page.getByText("[ERROR]").first().waitFor({ timeout: 30000 });
+    await shot(page, vp, "01-login-error", false);
 
     await login(page);
     await page.waitForSelector("table.data-table tbody tr", { timeout: 60000 });

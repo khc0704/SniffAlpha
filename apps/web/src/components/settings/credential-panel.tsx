@@ -92,8 +92,8 @@ function CredentialForm({ scope, existing }: { scope: CredentialScope; existing:
   function submit(e: FormEvent) {
     e.preventDefault();
     const value = secret.trim();
-    if (value.length < 8) {
-      setError("API key 至少 8 個字元");
+    if (value.length < 8 || value.length > 512) {
+      setError("API key 長度需為 8–512 個字元");
       return;
     }
     if (/\s/.test(value)) {

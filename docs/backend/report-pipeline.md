@@ -4,9 +4,8 @@
 ```
 POST /api/reports ─► routers/reports.py
    1. 驗證 type / symbol（coin_deep_dive 需要 symbol）
-   2. resolve_report_provider()：body.provider == mock → MockProvider；
-      其他走 backend-llm 的 llm.keys.resolve_provider(db, user[, provider=])；
-      找不到 key → 400 provider_unavailable
+   2. llm.keys.resolve_provider(db, user, provider=body.provider)（backend-llm）；
+      ProviderError（例如找不到 key）→ 400 provider_unavailable
    3. 讀 agent yaml，預先建立 steps（全部 pending）
    4. 寫入 reports（status=queued）→ asyncio.create_task(run_report) → 回 202
 run_report（services/reports.py，自己的 DB session）

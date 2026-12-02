@@ -102,3 +102,21 @@
 4. `llm/README.md`：給交易員看的 skill 修改指南（升版號、證據編號、數字規則、如何測試）。
 5. 評測案例：`llm/skills/derivatives-positioning/evals/case-1.json`、`llm/skills/cross-validation/evals/case-1.json`（真實感的證據陣列、需要時附上游輸出、`expected`：stance、必須提到的重點、必須引用的證據）。
 6. `docs/RESEARCH_NOTES.md`：(a) 證據目錄評論（強弱、雜訊、缺什麼、可用的免費資料與端點，不確定處要標註）；(b) 未來事件雷達的首批訊號（定義、門檻構想、重要性、誤報風險）；(c) LLM 交易報告的常見陷阱與我們的對策。
+
+---
+
+## Sprint 01.5（22:55 UTC 起，截止 00:15 UTC）：證據目錄 v0.3
+
+backend-core、crypto-researcher 提前交付，追加以下工作。契約見 CONTRACTS v0.3 §5。
+
+**backend-core**
+1. 實作 v0.3 新證據：`price.rs_btc_7d_pct`、`deriv.funding_rate_pctl_30d`、`deriv.oi_change_7d_pct`、`cross.usdt_usd`、`cross.coinbase_premium_adj_pct`、`options.dvol_change_24h`、`options.dvol_pctl_30d`；market 快照的前綴版本一併處理（適用 price / deriv）。
+2. 日線指標只用已收盤日 K。
+3. mock 依 SKILL 規則：大金額照抄原值，不換算成「億」。跨市場判讀改用 `cross.coinbase_premium_adj_pct`；有新證據時 mock 引用它們。
+4. 測試與 fixture 更新；`docs/backend/snapshot-and-evidence.md` 補上新證據的計算方式。
+5. 驗收：`uv run pytest`、`ruff` 全過；BTC、SOL 深度報告與每日晨報的 mock 輸出 `validation.passed = true` 且沒有警告。
+
+**crypto-researcher**
+1. 更新使用新證據的 skill（升版號到 1.1.0）：derivatives-positioning（費率百分位、OI 7 日）、options-sentiment（DVOL 變化與百分位）、cross-market-premium（改以扣匯差溢價為主、`cross.usdt_usd` 的判讀）、price-structure 或 market-context（相對 BTC 強弱）。用百分位取代固定門檻的地方要寫清楚。
+2. 同步 `llm/README.md`、`docs/RESEARCH_NOTES.md`（標註哪些建議已採納）、兩份 evals 若受影響也更新。
+3. 審閱一份 mock 報告（`GET /api/reports/{id}`，API 在 127.0.0.1:8000 執行中，帳號 admin / admin1234），把「交易員讀起來不對勁」的地方寫進交接檔給 backend-core。

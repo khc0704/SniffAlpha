@@ -12,7 +12,7 @@ uv run sniffalpha sync-instruments                                       # 同�
 ```
 啟動時自動執行 `alembic upgrade head`。手動操作 migration：`uv run alembic upgrade head`、`uv run alembic revision --autogenerate -m "..."`。
 
-環境變數見 `.env.example`（也可放在 `apps/api/.env`）。
+環境變數見 `.env.example`（也可放在 `apps/api/.env`）。LLM key 建議在設定頁輸入；環境變數優先序最低（解析順序：使用者 key → 公司 key → 環境變數，見 `docs/backend/llm-providers.md` §6）。
 
 ## 測試
 ```bash

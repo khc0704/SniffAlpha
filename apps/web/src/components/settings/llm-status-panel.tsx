@@ -9,7 +9,7 @@ import { Caption, ErrorState, Panel, SkeletonRows, StatusLight } from "@/compone
 
 type KeySource = LlmStatus["providers"][number]["key_source"];
 
-export const KEY_SOURCE_LABEL: Record<NonNullable<KeySource>, { en: string; zh: string }> = {
+const KEY_SOURCE_LABEL: Record<NonNullable<KeySource>, { en: string; zh: string }> = {
   user: { en: "USER", zh: "個人 key" },
   org: { en: "ORG", zh: "公司 key" },
   env: { en: "ENV", zh: "環境變數" },

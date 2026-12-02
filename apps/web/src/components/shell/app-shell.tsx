@@ -252,6 +252,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const user = me.data;
   return (
     <>
+      <a
+        href="#main"
+        className="t-button sr-only z-50 bg-primary px-lg py-sm text-on-primary no-underline focus:not-sr-only focus:fixed focus:top-sm focus:left-sm"
+      >
+        跳到主要內容
+      </a>
       <div className="brand-line fixed inset-x-0 top-0 z-40" aria-hidden />
       <Sidebar user={user} />
       <StatusBar user={user} />

@@ -124,13 +124,32 @@ export function HudCorners({ chamfer = "sm" }: { chamfer?: "sm" | "md" | "lg" })
   );
 }
 
+const CJK_RUN = /([\u3000-\u303f\u3400-\u9fff\uff00-\uffef]+)/;
+
+export function Zh({ children }: { children: ReactNode }) {
+  if (typeof children !== "string") return <>{children}</>;
+  return (
+    <>
+      {children.split(CJK_RUN).map((part, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className="zh">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
 export function SectionLabel({ children, className, as: As = "h2" }: { children: ReactNode; className?: string; as?: "h1" | "h2" | "h3" | "span" }) {
   return (
     <As className={clsx("t-label text-ink-muted", className)}>
       <span className="text-primary-dim" aria-hidden>
         {"// "}
       </span>
-      {children}
+      <Zh>{children}</Zh>
     </As>
   );
 }
@@ -168,7 +187,9 @@ export function StatTile({
     <div className="frame chamfer-sm hud">
       <HudCorners chamfer="sm" />
       <div className="frame-inner flex min-h-[104px] flex-col justify-between gap-xs px-lg py-md">
-        <div className="t-label text-ink-muted">{label}</div>
+        <div className="t-label text-ink-muted">
+          <Zh>{label}</Zh>
+        </div>
         {loading ? (
           <div className="skeleton h-[31px] w-3/4" />
         ) : (
@@ -210,7 +231,7 @@ export function Change({ value, digits = 2, className }: { value: number | null 
 const DIR_TEXT: Record<Direction, string> = { bullish: "▲ 看多", bearish: "▼ 看空", neutral: "◆ 中性" };
 export function DirectionBadge({ direction }: { direction: Direction | null | undefined }) {
   if (!direction) return null;
-  return <span className={clsx("badge", `badge-${direction}`)}>{DIR_TEXT[direction]}</span>;
+  return <span className={clsx("badge", `badge-${direction}`)}><Zh>{DIR_TEXT[direction]}</Zh></span>;
 }
 
 const CONF_TEXT: Record<Confidence, string> = { high: "HIGH", medium: "MED", low: "LOW" };
@@ -267,7 +288,7 @@ export function Field({
   return (
     <div className="flex flex-col gap-xs">
       <label htmlFor={htmlFor} className="t-label text-ink-muted">
-        {label}
+        <Zh>{label}</Zh>
       </label>
       {children}
       {error ? (

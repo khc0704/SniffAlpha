@@ -21,7 +21,9 @@ import {
   Skeleton,
   StatusLight,
   TickerChip,
+  Zh,
 } from "@/components/ui/primitives";
+
 import { useToast } from "@/components/ui/toast";
 import { EvidenceChips, EvidenceRows, evidenceDomId, groupEvidence, groupLabel } from "@/components/evidence/evidence";
 import { HORIZON_LABEL, REPORT_TYPE_LABEL, ReportStatusTag } from "@/components/report/report-status";
@@ -166,7 +168,7 @@ function ValidationBanner({ report }: { report: Report }) {
 
 function Block({ title, children, accent }: { title: string; children: ReactNode; accent?: "magenta" }) {
   return (
-    <Panel title={title} className={clsx(accent === "magenta" && "[--frame-border:var(--color-hairline)]")}>
+    <Panel title={title}>
       {accent === "magenta" ? (
         <div className="border-l-2 border-accent-magenta pl-lg">{children}</div>
       ) : (
@@ -237,11 +239,11 @@ function ReportBody({ report, onSelect }: { report: Report; onSelect: Select }) 
             <SectionLabel as="span">CONCLUSION 結論</SectionLabel>
             <DirectionBadge direction={out.direction} />
             <ConfidenceBadge confidence={out.confidence} />
-            <span className="badge badge-tag">{HORIZON_LABEL[out.horizon] ?? out.horizon}</span>
+            <span className="badge badge-tag"><Zh>{HORIZON_LABEL[out.horizon] ?? out.horizon}</Zh></span>
           </div>
           <p className="t-headline text-ink">{out.summary}</p>
           <p className="t-body text-ink-muted">
-            <span className="t-label mr-sm text-ink-muted">信心度理由</span>
+            <span className="t-label mr-sm text-ink-muted"><Zh>信心度理由</Zh></span>
             {out.confidence_reason}
           </p>
         </section>
@@ -268,10 +270,10 @@ function ReportBody({ report, onSelect }: { report: Report; onSelect: Select }) 
               <caption className="sr-only">交叉驗證矩陣：訊號、方向、是否印證、證據</caption>
               <thead>
                 <tr>
-                  <th scope="col" className="pl-lg">訊號 SIGNAL</th>
-                  <th scope="col">方向</th>
-                  <th scope="col" className="max-md:pr-lg">印證</th>
-                  <th scope="col" className="pr-lg max-md:hidden">證據 EVIDENCE</th>
+                  <th scope="col" className="pl-lg"><Zh>訊號 SIGNAL</Zh></th>
+                  <th scope="col"><Zh>方向</Zh></th>
+                  <th scope="col" className="max-md:pr-lg"><Zh>印證</Zh></th>
+                  <th scope="col" className="pr-lg max-md:hidden"><Zh>證據 EVIDENCE</Zh></th>
                 </tr>
               </thead>
               <tbody>
@@ -333,7 +335,7 @@ function ReportBody({ report, onSelect }: { report: Report; onSelect: Select }) 
                   {s.trigger}
                 </p>
                 <p className="t-body text-ink-muted">
-                  <span className="t-label mr-sm text-ink-muted">影響</span>
+                  <span className="t-label mr-sm text-ink-muted"><Zh>影響</Zh></span>
                   {s.implication}
                 </p>
                 {s.evidence_ids?.length > 0 && <EvidenceChips ids={s.evidence_ids} index={index} onSelect={onSelect} />}
@@ -573,7 +575,7 @@ export function ReportView({ id }: { id: number }) {
         </Link>
         <div className="flex flex-wrap items-center gap-sm">
           <span className="t-data-sm text-ink-muted">REPORT #{report.id}</span>
-          <span className="badge badge-tag">{REPORT_TYPE_LABEL[report.type] ?? report.type}</span>
+          <span className="badge badge-tag"><Zh>{REPORT_TYPE_LABEL[report.type] ?? report.type}</Zh></span>
           {report.symbol && <TickerChip symbol={report.symbol} href={`/coins/${report.symbol}`} />}
           <ReportStatusTag status={report.status} />
           {report.is_mock && (

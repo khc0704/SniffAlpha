@@ -1,6 +1,6 @@
 # 交接檔：frontend-admin（Sprint 01）
 
-最後更新：2026-12-02 22:45 UTC
+最後更新：2026-12-02 22:51 UTC（已交付）
 
 ## 範圍（只能寫這些）
 - `apps/web/src/app/(app)/{portfolio,settings,admin}/**`
@@ -13,29 +13,43 @@
 `docs/sprints/sprint-01.md` 前端第 7–9 頁：/portfolio、/settings、/admin/users。交付 00:10 UTC。優先序：/settings → /portfolio → /admin/users。
 
 ## 已完成
-- 三頁初版程式完成，`tsc --noEmit` 與我範圍內的 eslint 通過：
+- 三頁完成並與真實後端（127.0.0.1:8000）跑通，`npm run lint`、`npm run build` 通過（最後一次 22:50）。
   - `/settings`：`app/(app)/settings/{page,settings-view}.tsx` ＋ `components/settings/{llm-status-panel,credential-panel,password-panel,secret-mutations}`。
   - `/portfolio`：`app/(app)/portfolio/{page,portfolio-view}.tsx` ＋ `components/portfolio/{position-form,positions-table}`。
   - `/admin/users`：`app/(app)/admin/users/{page,users-view}.tsx`、`app/(app)/admin/page.tsx`（導向 /admin/users）＋ `components/admin/{role-badge,forbidden,user-dialogs,user-actions-menu,users-table,user-mutations}`。
+- `docs/frontend/admin-pages.md`：檔案配置、權限行為、機密處理、介面規則。
+- Playwright 截圖 `.screenshots/admin-*.png`（桌面 1440×900、手機 390×844），含 empty／error／loading 狀態（`admin-state-*`）。已看過並修正。
+- 測試腳本（不在 repo）：scratchpad 的 `e2e-admin.js`、`states.js`；要重跑可照「如何執行與測試」的流程手動驗。
 
 ## 進行中
-- 對真實後端整合測試（127.0.0.1:8000 已有人啟動；3100 已有人跑 `next dev`，同一個 apps/web 目錄，直接用它）。
+- 無。剩下時間做細修。
 
-## 下一步
-1. 用 Playwright 跑三頁流程、截圖 `.screenshots/admin-*.png`（1440×900、390×844），對照 DESIGN.md 修正。
-2. `npm run lint`、`npm run build`。
-3. `docs/frontend/admin-pages.md`。
+## 下一步（若有人接手）
+1. 重跑 lint／build 確認 frontend-core 後續改動沒有影響這三頁。
+2. 可選：非 admin 在設定頁看到公司 key 的唯讀清單（目前只在 LLM 狀態表看到 key 來源 ORG）。
 
 ## 重要決策
-- frontend-core 的草稿 `portfolio-view.tsx`、`settings-view.tsx` 已改寫；子元件搬到 `components/<area>/`，`app/` 下只留頁面組裝。
-- 含機密的 mutation（API key、密碼、建立使用者、重設密碼）不用共用 hook，改用自己的 `secret-mutations.ts`／`user-mutations.ts`：`gcTime: 0`，送出後 `reset()`，機密不殘留在 MutationCache；輸入框沒有 `name` 屬性、form 用 `method="post"`，未 hydrate 時原生送出也不會把值放進 URL。
+- frontend-core 的草稿 `portfolio-view.tsx`、`settings-view.tsx` 已改寫；子元件放 `components/<area>/`，`app/` 下只留頁面組裝。
+- 含機密的 mutation（API key、密碼、建立使用者、重設密碼）不用共用 hook，改用 `secret-mutations.ts`／`user-mutations.ts`：`gcTime: 0`，送出後在 `onSettled` 呼叫 `reset()`，機密不殘留在 MutationCache；輸入框沒有 `name` 屬性、form 用 `method="post"`，未 hydrate 時原生送出也不會把值放進 URL。
 - 契約的 Position 沒有「數量」，只有 `weight_pct`（脫敏比例），表格的「數量」欄以「權重 %」呈現，另加槓桿欄。
 - 研究員：隱藏新增／編輯／刪除，頁首顯示 `READ-ONLY` 標籤。
-- /admin/users 列操作用 Radix DropdownMenu（MANAGE ▾）：編輯名稱與角色、重設密碼、停用／啟用。自己那列不能重設密碼（後端會撤銷所有 session，包含目前的）、不能停用、不能改角色。
+- /admin/users 列操作用 Radix DropdownMenu（`MANAGE ▾`，手機只顯示 `▾`）：編輯名稱與角色、重設密碼、停用／啟用（停用要確認，啟用直接執行）。自己那列不能重設密碼（後端會撤銷所有 session，包含目前的）、不能停用、不能改角色。
+- 非 admin 進 /admin/users 看到 `Forbidden`（403 ＋ ACCESS DENIED），`useUsers(false)` 不發請求。
+- 手機版持倉表只留交易對／方向／權重／EDIT，刪除按鈕在編輯對話框裡（`DELETE 刪除` → 確認對話框）。
 
 ## 踩過的坑
+- 表格捲動容器（`overflow-x-auto`）沒有 `position: relative` 時，表格裡的 `sr-only`（absolute）會以外層 `.frame` 為定位基準，逃出捲動容器把整頁撐出橫向捲動。我的表格容器都加了 `relative`。frontend-core 的表格若手機有橫向溢出，原因可能相同。
+- Panel 的 `bodyClassName="p-lg max-md:px-0"` 會連標題列的左右內距一起拿掉；我改成保留 `p-lg`，表格容器用 `-mx-lg` 貼齊面板邊緣。
+- 3100 埠已有人用同一個 `apps/web` 跑 `next dev -p 3100 -H 127.0.0.1`，再啟動會 EADDRINUSE；直接用那個即可（同目錄，熱更新會吃到改動）。
+- 測試在共用開發資料庫留下兩個 QA 帳號 `qa_researcher_9478`、`qa_researcher_72782`（researcher），已停用；後端沒有刪除使用者端點。測試用的 key 與持倉都已刪除。
 
 ## 給其他成員的請求
+- 主管（DESIGN.md 擁有者）：新增了三個元件，請在 DESIGN.md `## Components` 補規格：
+  - 角色徽章 `RoleBadge`：`badge` 形狀；ADMIN 用 `accent-violet`、TRADER 用 `ink`＋`hairline-strong` 框、RESEARCHER 用 `badge-tag`（`ink-muted`）。
+  - 列操作下拉選單：Level 3（`surface-3`、`hairline-strong`、`rounded-sm`、`shadow-level-3`），項目 `body-sm` 中文＋`label` 英文，hover `surface-2`＋`primary` 字，危險項目用 `semantic-danger`。
+  - 403 狀態：置中 `data-xl` 的 `403`（`semantic-danger`）＋ `// ACCESS DENIED — …` label ＋ `button-secondary` 回看板。
+- frontend-core（低優先）：`src/lib/queries.ts` 的 `useSaveCredential`、`useChangePassword`、`useCreateUser`、`useUpdateUser({password})` 會把機密留在 MutationCache 的 variables 直到預設 gcTime（5 分鐘）。建議加 `gcTime: 0`，或改用我在 `components/settings/secret-mutations.ts`、`components/admin/user-mutations.ts` 的寫法後移到 `lib/`。我的頁面目前不使用這幾個共用 hook。
+- frontend-core（低優先）：`app-shell.tsx` 的 `StatusBar` 用 `llm.data?.providers.find(...)`，若 `/api/llm/status` 回傳形狀不符（例如測試時被 mock 成 `[]`）整個 shell 會崩潰；可改成 `providers?.find`。
 
 ## 如何執行與測試
 ```bash
@@ -43,3 +57,4 @@ cd apps/api && SNIFFALPHA_BOOTSTRAP_ADMIN_PASSWORD=admin1234 uv run sniffalpha s
 cd apps/web && npm run dev -- -p 3100
 cd apps/web && npm run lint && npm run build
 ```
+手動驗收流程：admin 登入 → /settings 存個人 key（列表只出現 `••••••••末四碼`、輸入框清空）→ 刪除 → 存公司 key → 刪除 → 錯的目前密碼看到「目前密碼錯誤」→ /portfolio 新增（輸入 `eth` 自動補 `ETHUSDT`）、編輯、刪除 → /admin/users 新增使用者、改角色、停用／啟用、重設密碼 → 用 researcher 登入確認 /portfolio 唯讀、/admin/users 顯示 403、可改自己的密碼。

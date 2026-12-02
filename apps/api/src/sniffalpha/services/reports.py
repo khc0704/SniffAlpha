@@ -11,9 +11,10 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..db import SessionLocal
+from ..llm.keys import resolve_provider
 from ..llm.loader import Agent, LlmConfigError, LlmLibrary, Skill
 from ..llm.prompt import FALLBACK_WRITER_BODY, build_user_prompt, filter_evidence
-from ..llm.providers import LlmRequest, MockProvider, Provider, ProviderError
+from ..llm.providers import LlmRequest, Provider, ProviderError
 from ..llm.schemas import ReportOutput, SkillOutput, strict_json_schema
 from ..llm.validator import validate_report
 from ..models import LlmCall, Report, ReportFeedback, Snapshot, User
@@ -50,20 +51,7 @@ def initial_steps(agent: Agent | None) -> list[dict[str, Any]]:
 
 
 def resolve_report_provider(db: Session, user: User, requested: str | None) -> Provider:
-    if requested == "mock":
-        return MockProvider()
-    try:
-        from ..llm.keys import resolve_provider
-    except Exception:
-        if requested:
-            raise ProviderError(f"{requested} 供應商尚未就緒") from None
-        return MockProvider()
-    if requested:
-        try:
-            return resolve_provider(db, user, provider=requested)
-        except TypeError:
-            pass
-    return resolve_provider(db, user)
+    return resolve_provider(db, user, provider=requested)
 
 
 def start_report(report_id: int, provider: Provider, lib: LlmLibrary | None = None) -> asyncio.Task:

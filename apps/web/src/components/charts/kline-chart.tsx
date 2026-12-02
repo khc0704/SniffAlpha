@@ -80,7 +80,7 @@ export function KlineChart({ data, height }: { data: Kline[]; height: number }) 
       wickDownColor: withAlpha(down, 0.8),
       priceLineColor: token("--color-primary-dim"),
     });
-    candles.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.26 } });
+    candles.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: 0.26 } });
     const vol = chart.addSeries(HistogramSeries, {
       priceScaleId: "vol",
       priceFormat: { type: "volume" },
@@ -130,7 +130,7 @@ export function KlineChart({ data, height }: { data: Kline[]; height: number }) 
   return (
     <div className="relative">
       {shown && (
-        <div className="t-data-sm pointer-events-none absolute top-0 left-0 z-10 flex flex-wrap gap-x-md gap-y-xxs bg-surface-1/80 pr-sm pb-xxs text-ink-muted">
+        <div className="t-data-sm mb-sm flex min-h-4 flex-wrap gap-x-md gap-y-xxs text-ink-muted" aria-live="off">
           <span>{fmtDateTime(new Date(shown.t).toISOString())}</span>
           <span>
             O <span className="text-ink">{fmtPrice(shown.o)}</span>

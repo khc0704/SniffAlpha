@@ -1,6 +1,6 @@
 # 交接檔：backend-core（後端 A）
 
-最後更新：2026-12-02 22:50 UTC
+最後更新：2026-12-02 22:49 UTC
 
 ## 已完成
 - M1：設定（`config.py`）、模型（`models.py`）、Alembic 初始 migration（`migrations/versions/bc3cf3615401_initial_schema.py`，啟動時自動 `upgrade head`）、argon2 認證、`sa_session` cookie（7 天滑動）、CSRF middleware（`main.py`）、角色、admin 使用者管理、bootstrap admin、`/api/health`、`/api/system/sources`、CLI（`serve`、`create-admin`、`sync-instruments`）。
@@ -9,14 +9,14 @@
 - M4：loader、prompt 組裝、validator、mock provider、報告引擎 `services/reports.py`、`routers/reports.py`。**mock 端到端已通過**（真實資料快照：BTC 深度報告 59/59 數字可追溯、每日晨報 92/92，validation.passed = true）。
 - M5：`tests/test_auth.py`、`test_watchlist.py`、`test_indicators.py`、`test_snapshot.py`、`test_validator.py`、`test_reports.py`，共 31 個測試全過（22:39）。fixture：`tests/fixtures/sources/`（真實錄製回應）、`tests/fixtures/llm/`（測試用 skill／agent，daily-brief 故意含不存在的 `event-radar` 測 skipped）。
 - 文件：`docs/backend/snapshot-and-evidence.md`、`docs/backend/report-pipeline.md`、`apps/api/.env.example`、`apps/api/README.md`。
-- backend-llm 的 `routers/llm.py` 已存在，`main.py` 以 try-import 自動註冊（失敗只記 log，不會讓伺服器起不來）。
+- `main.py` 以一般 import 註冊 backend-llm 的 `routers/llm.py`（22:48 起）。
 - 背景伺服器：`SNIFFALPHA_BOOTSTRAP_ADMIN_PASSWORD=admin1234 uv run sniffalpha serve` 在 127.0.0.1:8000 執行中（給前端整合）。
-
 - 契約 v0.2 對應（22:45）：新聞 label「新聞 N（媒體名）」、`meta.source` 為媒體顯示名（CoinDesk、Cointelegraph、Decrypt、The Block、Bitcoin Magazine）；mock 區塊名「選擇權」只在有 `options.*` 證據時出現；免責聲明改為 report-writer SKILL 原文（mock 與 `schemas.py` 預設）；mock 的方向採 SKILL 的加權規則（price 3、deriv 2、cross 1.5、market/options/news 1、portfolio 0 × 信心度 1/0.7/0.4，門檻為總權重 1/3），信心度依 SKILL 降級規則；summary 只放最多一個數字；不再引用含數字的新聞標題；避開「跌破／減少」等方向詞緊接數字的寫法（不觸發 direction 警告）。
 - 用真實 `llm/` 冒煙（22:44）：BTC 深度報告 67/67、SOL 59/59、每日晨報 93/93，全部 passed。
-
-- 22:49：全部測試 110 passed（含 backend-llm 的測試）、`uv run ruff check` 全過；`/api/llm/*` 已由 main.py 自動註冊並可用。
 - 文件：`docs/backend/auth-and-api.md`、`snapshot-and-evidence.md`、`report-pipeline.md`。
+- 22:48 依主管指示：`main.py` 改為一般 import `routers.llm`；`services/reports.py::resolve_report_provider` 直接呼叫 `llm.keys.resolve_provider(db, user, provider=requested)`（已移除 ImportError／TypeError 後備）；`.env.example` 與 README 加註「LLM key 建議在設定頁輸入；環境變數優先序最低」。
+- RSS 測試 fixture 的 pubDate 會在測試時改寫成最近幾小時（`tests/conftest.py::_fresh_feed`），48 小時新聞視窗不會隨日期過期；K 線、資金費率歷史、爆倉時間戳同樣在 fixture 中平移到現在。
+- 22:48：`uv run pytest` 111 passed、`uv run ruff check` 全過；所有 8 個來源健康狀態 ok。
 
 ## 進行中
 - 無。M1–M5 皆已完成，等主管審查。
@@ -31,20 +31,17 @@
 3. 見下方 Sprint 02 建議。
 
 ## 與 backend-llm 的介面
-- 報告流程透過 `services/reports.py::resolve_report_provider` 取得 provider：
-  - body.provider == "mock" → 直接 `MockProvider()`。
-  - 否則 `from ..llm.keys import resolve_provider`；匯入失敗時退回 `MockProvider()`（指定非 mock 時回 400 provider_unavailable）。
-  - 若 body 指定了 provider，會先嘗試 `resolve_provider(db, user, provider=<name>)`，TypeError 才改呼叫 `resolve_provider(db, user)`。
+- 報告流程透過 `services/reports.py::resolve_report_provider` → `llm.keys.resolve_provider(db, user, provider=body.provider)` 取得 provider；`ProviderError` → 400 `provider_unavailable`。
 - **已搬給 backend-llm 的檔案**：我先前寫的 key 解析程式（`resolve_key`、`key_source`、`effective_default`、`credential_out`）已從 `llm/credentials.py` 原樣搬到 `llm/keys.py`，之後由 backend-llm 接手；我不再修改。`llm/providers/__init__.py` 不再含 factory，只匯出 base 型別與 `MockProvider`。
 - `MockProvider()` 無參數；屬性 `name="mock"`、`model="mock-v1"`、`is_mock=True`；`async generate(LlmRequest) -> LlmResult`。
 - `LlmRequest`（`llm/providers/base.py`）：`step`、`system`（base.md）、`user`（skill 本文＋Task Context＋Evidence＋Upstream）、`schema_name`、`schema`（`llm/schemas.py::strict_json_schema` 產生的內嵌、全 required、additionalProperties=false 的 JSON Schema）、`context`（只給 mock 用，真供應商不要送出）。
 - 真供應商應回 `LlmResult(text, data, model, input_tokens, output_tokens)`；失敗丟 `ProviderError`（訊息可顯示）。
 
 ## 給其他成員的請求
-- backend-llm：`resolve_provider` 請支援可選參數 `provider: str | None = None`（POST /api/reports body 可指定供應商）。
 - backend-quality：契約 §4.3 對 `news_number` 是否算 traced 的寫法有歧義（「必須能對應到數值證據」vs.「警告不影響 passed」）；我的實作是算 traced＋警告，請與主管確認。
 
-## Sprint 02 建議（來自 docs/RESEARCH_NOTES.md §0 與 (a)，非快速修正）
+## Sprint 02 建議（來自 docs/RESEARCH_NOTES.md §0 與 (a)，以及主管指示，非快速修正）
+- Anthropic `output_config.effort` 可設定，report-writer 預設 `high`（主管 22:47 指示，屬 backend-llm 的 provider 檔案＋報告流程需傳遞步驟資訊）。
 - ReportOutput 加 `data_gaps: [str]`（§0 #8）。
 - 檢查器加簡體字偵測與禁用字詞（保證、必漲、必跌）掃描（§0 #9）。
 - 證據 `meta.stale`：來源 `as_of` 與快照時間差過大時標記（陷阱 #9）。

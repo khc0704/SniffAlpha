@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -16,8 +15,6 @@ from .errors import error_response, install_error_handlers
 from .migrate import upgrade_db
 from .security import CSRF_HEADER, CSRF_VALUE, SESSION_COOKIE, SESSION_TTL
 from .services.users import bootstrap_admin
-
-log = logging.getLogger("sniffalpha")
 
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -73,16 +70,21 @@ def create_app() -> FastAPI:
             )
         return response
 
-    from .routers import admin, auth, instruments, market, portfolio, reports, snapshots, system, watchlist
+    from .routers import (
+        admin,
+        auth,
+        instruments,
+        llm,
+        market,
+        portfolio,
+        reports,
+        snapshots,
+        system,
+        watchlist,
+    )
 
-    for r in (system, auth, admin, instruments, watchlist, market, snapshots, portfolio, reports):
+    for r in (system, auth, admin, instruments, watchlist, market, snapshots, portfolio, llm, reports):
         app.include_router(r.router)
-    try:
-        from .routers import llm as llm_router
-    except Exception:
-        log.exception("routers.llm failed to load; /api/llm/* disabled")
-    else:
-        app.include_router(llm_router.router)
     return app
 
 

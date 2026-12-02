@@ -105,9 +105,7 @@ export function PortfolioView() {
         />
       </section>
 
-      <Panel
-        title="POSITIONS 持倉明細"
-      >
+      <Panel title="POSITIONS 持倉明細">
         {q.isPending ? (
           <SkeletonRows rows={4} cols={5} />
         ) : q.isError ? (

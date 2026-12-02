@@ -58,7 +58,8 @@ function metaString(meta: Record<string, unknown>, key: string): string | null {
 
 export function EvidenceValue({ e }: { e: Evidence }) {
   if (e.group === "news" || e.id.includes("news.item_")) {
-    const url = metaString(e.meta, "url");
+    const raw = metaString(e.meta, "url");
+    const url = raw && /^https?:\/\//i.test(raw) ? raw : null;
     const title = typeof e.value === "string" ? e.value : String(e.value ?? "—");
     return url ? (
       <a href={url} target="_blank" rel="noopener noreferrer" className="t-body-sm break-words">

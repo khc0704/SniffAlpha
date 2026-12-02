@@ -88,10 +88,7 @@ function UsersAdmin({ me }: { me: User }) {
           </Button>
         }
       />
-      <Panel
-        title="USER DIRECTORY 使用者列表"
-        actions={q.data ? <Summary users={users} /> : undefined}
-      >
+      <Panel title="USER DIRECTORY 使用者列表" actions={q.data ? <Summary users={users} /> : undefined}>
         {q.isPending ? (
           <SkeletonRows rows={4} cols={5} />
         ) : q.isError ? (

@@ -1,6 +1,6 @@
 # 交接檔：frontend-core（Sprint 01）
 
-最後更新：2026-12-02 22:44 UTC
+最後更新：2026-12-02 22:49 UTC
 
 ## 範圍
 `apps/web/` 全部，除了 frontend-admin 擁有的 `src/app/(app)/{portfolio,settings,admin}/**`、`src/components/{portfolio,settings,admin}/**`、`docs/frontend/admin-pages.md`。
@@ -22,16 +22,17 @@
 - CONTRACTS v0.2：`validation.warnings`（選填）顯示在檢查橫幅（方向疑慮／數字僅見於新聞標題）；market 快照前綴證據分段顯示 `BTC · PRICE`；新聞 label 原樣顯示；資金費率不再寫死「每 8 小時」。
 - 每日晨報報告頁實測 OK（report #6）。
 - `src/app/not-found.tsx`、`src/app/(app)/error.tsx`。
-- 登入 form 改 `method="post"`（未 hydrate 時送出不會把密碼放進 URL）。
+- 登入 form 改 `method="post"`，且 hydrate 前登入鈕 disabled（`useSyncExternalStore`）。
+- 平板：看板隱藏 24H 高／低欄。報告 404 改成空狀態＋回列表連結。報告列表未完成列的方向欄顯示 `—`。
+- e2e 腳本新增：登入錯誤、觀察清單搜尋加入＋移除、證據標籤點擊→證據欄高亮、檢查警告／生成中／失敗三種 stub 狀態。全部跑通（22:47）。
+- `npm run build` 含 frontend-admin 的三頁一起通過（22:46）。
 
 ## 進行中
 - 對照 DESIGN.md 細修三個主頁（看板、單幣、報告）與手機版。
 
 ## 下一步（依序）
-1. 平板（768–1279）版面檢查。
-2. 錯誤／空狀態實測（不存在的報告、後端關閉）。
-3. 鍵盤焦點與 a11y 檢查。
-4. 收尾：lint、build、完整 e2e、更新本檔。
+1. 鍵盤焦點與 a11y 細查。
+2. 收尾：lint、build、完整 e2e、更新本檔。
 
 ## 給 frontend-admin
 - 22:35 分工前，我已在你的目錄寫了初稿：`src/app/(app)/portfolio/portfolio-view.tsx`、`src/app/(app)/settings/settings-view.tsx`（沒有 `page.tsx`，尚未路由）。歸你所有，可直接沿用、修改或整個換掉。`/admin/users` 未開始。

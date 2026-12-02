@@ -18,7 +18,9 @@ import {
   SkeletonRows,
   StatTile,
   StatusLight,
+  Zh,
 } from "@/components/ui/primitives";
+
 import { useToast } from "@/components/ui/toast";
 import { FlashCell } from "@/components/board/flash-cell";
 import { InstrumentSearch } from "@/components/board/instrument-search";
@@ -135,13 +137,13 @@ function WatchTable() {
             <caption className="sr-only">觀察清單即時看板</caption>
             <thead>
               <tr>
-                <th scope="col" className="pl-lg">交易對 SYMBOL</th>
-                <th scope="col" className="num">最新價 LAST</th>
+                <th scope="col" className="pl-lg"><Zh>交易對 SYMBOL</Zh></th>
+                <th scope="col" className="num"><Zh>最新價 LAST</Zh></th>
                 <th scope="col" className="num">24H</th>
-                <th scope="col" className="num max-xl:hidden">24H 高 / 低</th>
-                <th scope="col" className="num max-md:hidden">成交額 VOL</th>
-                <th scope="col" className="num max-md:hidden">資金費率 FUND</th>
-                <th scope="col" className="num max-md:hidden">未平倉 OI</th>
+                <th scope="col" className="num max-xl:hidden"><Zh>24H 高 / 低</Zh></th>
+                <th scope="col" className="num max-md:hidden"><Zh>成交額 VOL</Zh></th>
+                <th scope="col" className="num max-md:hidden"><Zh>資金費率 FUND</Zh></th>
+                <th scope="col" className="num max-md:hidden"><Zh>未平倉 OI</Zh></th>
                 <th scope="col" className="num pr-lg max-md:hidden">
                   <span className="sr-only">操作</span>
                 </th>

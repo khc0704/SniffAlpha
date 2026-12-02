@@ -18,7 +18,9 @@ import {
   Panel,
   Select,
   SkeletonRows,
+  Zh,
 } from "@/components/ui/primitives";
+
 import { REPORT_TYPE_LABEL, ReportStatusTag } from "@/components/report/report-status";
 import { useGenerateReport } from "@/components/report/use-generate-report";
 
@@ -120,13 +122,13 @@ export function ReportsList() {
               <thead>
                 <tr>
                   <th scope="col" className="pl-lg">#</th>
-                  <th scope="col">標題 TITLE</th>
-                  <th scope="col" className="max-md:hidden">類型</th>
-                  <th scope="col">方向</th>
-                  <th scope="col" className="max-md:hidden">信心</th>
-                  <th scope="col" className="max-md:hidden">狀態</th>
-                  <th scope="col" className="max-md:hidden">模型</th>
-                  <th scope="col" className="pr-lg max-md:hidden">時間 TPE</th>
+                  <th scope="col"><Zh>標題 TITLE</Zh></th>
+                  <th scope="col" className="max-md:hidden"><Zh>類型</Zh></th>
+                  <th scope="col"><Zh>方向</Zh></th>
+                  <th scope="col" className="max-md:hidden"><Zh>信心</Zh></th>
+                  <th scope="col" className="max-md:hidden"><Zh>狀態</Zh></th>
+                  <th scope="col" className="max-md:hidden"><Zh>模型</Zh></th>
+                  <th scope="col" className="pr-lg max-md:hidden"><Zh>時間 TPE</Zh></th>
                 </tr>
               </thead>
               <tbody>

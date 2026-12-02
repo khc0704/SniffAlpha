@@ -1,8 +1,9 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { ApiError, errorMessage } from "@/lib/api";
-import { useUpdateUser } from "@/lib/queries";
+import { qk, useUpdateUser } from "@/lib/queries";
 import type { Role, User } from "@/lib/types";
 import { Button, Caption, Field, Input, Select } from "@/components/ui/primitives";
 import { Dialog } from "@/components/ui/dialog";
@@ -121,6 +122,7 @@ export function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpen
 
 function EditUserForm({ user, isSelf, onDone }: { user: User; isSelf: boolean; onDone: () => void }) {
   const update = useUpdateUser();
+  const qc = useQueryClient();
   const toast = useToast();
   const [displayName, setDisplayName] = useState(user.display_name);
   const [role, setRole] = useState<Role>(user.role);
@@ -144,6 +146,7 @@ function EditUserForm({ user, isSelf, onDone }: { user: User; isSelf: boolean; o
       { id: user.id, body },
       {
         onSuccess: (u) => {
+          if (isSelf) qc.invalidateQueries({ queryKey: qk.me });
           toast.push({
             kind: "success",
             title: `已更新 ${u.username}`,
