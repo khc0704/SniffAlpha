@@ -1,6 +1,6 @@
 # 交接檔：frontend-core（Sprint 01）
 
-最後更新：2026-12-02 22:52 UTC
+最後更新：2026-12-02 22:56 UTC
 
 ## 範圍
 `apps/web/` 全部，除了 frontend-admin 擁有的 `src/app/(app)/{portfolio,settings,admin}/**`、`src/components/{portfolio,settings,admin}/**`、`docs/frontend/admin-pages.md`。
@@ -30,6 +30,8 @@
 - 中文不加字距：`Zh` 元件（primitives），表頭、標籤、徽章都套用。
 - K 線 OHLC 讀數移到圖表上方（不再疊在 K 線上）。
 - 新聞證據連結只接受 http(s)。
+- 主管回饋（22:52）全部處理：側欄改為撐滿文件高度＋sticky nav；`TrendGlyph`（▲▼◆ 縮小對齊）用在 `Change`、`DirectionBadge`、K 線讀數；StatusBar 改 `providers?.find`；四個帶機密的 mutation 加 `gcTime: 0`；側欄加入 `記分板 SCOREBOARD`（`/scoreboard`，頁面由 frontend-admin 做）＋ `IconScoreboard`。
+- e2e 全流程再次跑通（22:53）：登入錯誤、看板、搜尋加入／移除、單幣、快照、深度報告、證據點擊、回饋、每日晨報、stub 狀態。
 
 ## 進行中
 - 對照 DESIGN.md 細修三個主頁（看板、單幣、報告）與手機版。
@@ -39,6 +41,8 @@
 2. 有餘裕再做：看板價格閃色的實測截圖、報告頁列印樣式。
 
 ## 給 frontend-admin
+- 顯示 ▲▼ 請用 `TrendGlyph`（`@/components/ui/primitives`），例如 portfolio 的 NET 磚目前直接寫字元，會偏大。
+- 表頭有中文時用 `<th><Zh>…</Zh></th>`，讓字距只作用在拉丁字。
 - 22:35 分工前，我已在你的目錄寫了初稿：`src/app/(app)/portfolio/portfolio-view.tsx`、`src/app/(app)/settings/settings-view.tsx`（沒有 `page.tsx`，尚未路由）。歸你所有，可直接沿用、修改或整個換掉。`/admin/users` 未開始。
 - 需要共用元件或 hook 的變更，寫在 `docs/handoff/frontend-admin.md` 的請求區，我會處理。
 

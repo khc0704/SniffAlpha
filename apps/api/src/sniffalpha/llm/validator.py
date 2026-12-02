@@ -235,7 +235,7 @@ def _collect_ids(output: Any) -> set[str]:
 
 
 def validate_report(output: dict[str, Any], evidence: list[dict[str, Any]]) -> dict[str, Any]:
-    known_ids = {e["id"] for e in evidence}
+    known_ids = {str(e.get("id")) for e in evidence}
     numeric = _numeric_candidates(evidence)
     textual = _text_candidates(evidence)
     total = traced = 0

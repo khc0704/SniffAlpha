@@ -18,9 +18,9 @@ def _check(value: Any) -> None:
         raise ValueError(f"deribit error: {err}")
 
 
-async def dvol(currency: str) -> list[list[float]]:
+async def dvol(currency: str, days: int = 31) -> list[list[float]]:
     end = int(time.time() // 3600 * 3600 * 1000) + 3_600_000
-    start = end - 2 * 86_400_000
+    start = end - days * 86_400_000
     data = await fetch(
         SOURCE,
         f"{BASE}/public/get_volatility_index_data",

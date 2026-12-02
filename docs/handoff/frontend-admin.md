@@ -1,4 +1,22 @@
-# 交接檔：frontend-admin（Sprint 01）
+# 交接檔：frontend-admin
+
+最後更新：2026-12-02 22:55 UTC
+
+## 目前任務：Sprint 01.6 訊號記分板前端 `/scoreboard`（截止 00:15 UTC）
+- 任務單：`docs/sprints/sprint-01.md` 最後的「Sprint 01.6」；契約 `docs/CONTRACTS.md` v0.4 §3.9；視覺 `DESIGN.md` › Components › Scoreboard。
+- 擁有：`apps/web/src/app/(app)/scoreboard/**`、`apps/web/src/components/scoreboard/**`（型別與 hook 也放這裡）、`docs/frontend/scoreboard.md`。
+- 側欄入口由 frontend-core 加；`/api/scoreboard` 由 backend-llm 平行開發，未上線前用 Playwright `page.route` 餵 fixture（fixture 只放 scratchpad，不進 repo）。
+- 必要狀態：空、錯誤、載入骨架、樣本不足提示。驗收：lint／build、`.screenshots/scoreboard-*.png`（1440×900、390×844）。
+
+### 記分板進度
+- 已完成：（開工中）
+- 進行中：型別、hook、頁面骨架。
+- 下一步：數據磚 → 分組表 → 明細表 → 篩選 → 截圖 → 文件。
+
+---
+
+# Sprint 01 管理頁（已交付、已由主管提交）
+
 
 最後更新：2026-12-02 22:51 UTC（已交付）
 

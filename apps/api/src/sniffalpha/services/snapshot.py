@@ -24,7 +24,7 @@ from ..adapters.http import SourceError, to_float
 from ..models import Position
 from ..models import Snapshot as SnapshotRow
 from ..timeutil import iso, iso_ms, utcnow
-from .indicators import atr, pct_change, realized_vol, rnd, rsi, sig, sma, trend, zscore
+from .indicators import atr, pct_change, percentile_rank, realized_vol, rnd, rsi, sig, sma, trend, zscore
 
 log = logging.getLogger("sniffalpha.snapshot")
 
@@ -87,13 +87,31 @@ async def _safe(ev: EvidenceSet, source: str, aw: Awaitable[Any], what: str = ""
 
 
 
+DAY_MS = 86_400_000
+
+
+def closed_daily(d1: list[dict[str, Any]] | None, now_ms: int | None = None) -> list[dict[str, Any]]:
+    now_ms = now_ms if now_ms is not None else int(time.time() * 1000)
+    return [k for k in d1 or [] if k["t"] + DAY_MS <= now_ms]
+
+
+def _ret_hours(last: float | None, h1: list[dict[str, Any]] | None, hours: int) -> float | None:
+    if last is None or not h1 or len(h1) <= hours:
+        return None
+    return pct_change(last, h1[-1 - hours]["c"])
+
+
 async def price_evidence(symbol: str, base: str, prefix: str = "") -> tuple[EvidenceSet, float | None]:
     ev = EvidenceSet(prefix)
     lp = f"{base} " if prefix else ""
-    ticker, d1, h1 = await asyncio.gather(
+    is_btc = base.upper() == "BTC"
+    ticker, d1, h1, btc_ticker, btc_h1 = await asyncio.gather(
         _safe(ev, "binance_spot", binance_spot.ticker_24h(symbol), "ticker"),
         _safe(ev, "binance_spot", binance_spot.klines(symbol, "1d", 260), "klines 1d"),
         _safe(ev, "binance_spot", binance_spot.klines(symbol, "1h", 721), "klines 1h"),
+        _empty_value() if is_btc else _safe(ev, "binance_spot", binance_spot.ticker_24h("BTCUSDT"), "BTC ticker"),
+        _empty_value() if is_btc else _safe(ev, "binance_spot", binance_spot.klines("BTCUSDT", "1h", 721),
+                                            "BTC klines 1h"),
     )
     src = "binance_spot"
     last = to_float(ticker.get("lastPrice")) if ticker else None
@@ -110,56 +128,61 @@ async def price_evidence(symbol: str, base: str, prefix: str = "") -> tuple[Evid
     h1_closes = [k["c"] for k in h1] if h1 else []
     h1_as_of = iso_ms(h1[-1]["close_time"]) if h1 else None
 
-    def ret_hours(hours: int) -> float | None:
-        if not h1_closes or len(h1_closes) <= hours or last is None:
-            return None
-        return pct_change(last, h1_closes[-1 - hours])
-
-    add("ret_1h", "1 小時報酬率", rnd(ret_hours(1), 2), "%", as_of=h1_as_of)
-    ret24 = to_float(ticker.get("priceChangePercent")) if ticker else ret_hours(24)
+    add("ret_1h", "1 小時報酬率", rnd(_ret_hours(last, h1, 1), 2), "%", as_of=h1_as_of)
+    ret24 = to_float(ticker.get("priceChangePercent")) if ticker else _ret_hours(last, h1, 24)
     add("ret_24h", "24 小時報酬率", rnd(ret24, 2), "%")
-    add("ret_7d", "7 日報酬率", rnd(ret_hours(168), 2), "%", as_of=h1_as_of)
-    add("ret_30d", "30 日報酬率", rnd(ret_hours(720), 2), "%", as_of=h1_as_of)
+    ret7 = rnd(_ret_hours(last, h1, 168), 2)
+    add("ret_7d", "7 日報酬率", ret7, "%", as_of=h1_as_of)
+    add("ret_30d", "30 日報酬率", rnd(_ret_hours(last, h1, 720), 2), "%", as_of=h1_as_of)
     add("high_24h", "24 小時最高價", sig(to_float(ticker.get("highPrice")) if ticker else None), "USDT")
     add("low_24h", "24 小時最低價", sig(to_float(ticker.get("lowPrice")) if ticker else None), "USDT")
     qv24 = to_float(ticker.get("quoteVolume")) if ticker else None
     add("quote_volume_24h", "24 小時成交額", rnd(qv24, 0), "USDT")
 
-    closes = [k["c"] for k in d1] if d1 else []
-    d_as_of = iso_ms(d1[-1]["close_time"]) if d1 else None
+    daily = closed_daily(d1)
+    closes = [k["c"] for k in daily]
+    d_last = closes[-1] if closes else None
+    d_as_of = iso_ms(daily[-1]["close_time"]) if daily else None
+    d_meta = {"candles": "closed"}
     vz = None
-    if d1 and qv24 is not None and len(d1) >= 31:
-        hist = [k["qv"] for k in d1[-31:-1] if k["qv"] is not None]
-        vz = zscore(qv24, hist)
+    if qv24 is not None and len(daily) >= 30:
+        vz = zscore(qv24, [k["qv"] for k in daily[-30:] if k["qv"] is not None])
     add("volume_zscore_24h", "24 小時成交額 z 分數（相對前 30 日）", rnd(vz, 2), "z", as_of=d_as_of, window_days=30)
     ma20, ma50, ma200 = sma(closes, 20), sma(closes, 50), sma(closes, 200)
-    add("ma20_1d", "20 日均線", sig(ma20), "USDT", as_of=d_as_of)
-    add("ma50_1d", "50 日均線", sig(ma50), "USDT", as_of=d_as_of)
-    add("ma200_1d", "200 日均線", sig(ma200), "USDT", as_of=d_as_of)
+    add("ma20_1d", "20 日均線", sig(ma20), "USDT", as_of=d_as_of, **d_meta)
+    add("ma50_1d", "50 日均線", sig(ma50), "USDT", as_of=d_as_of, **d_meta)
+    add("ma200_1d", "200 日均線", sig(ma200), "USDT", as_of=d_as_of, **d_meta)
     dist = pct_change(last, ma200) if ma200 else None
     add("dist_ma200_pct", "與 200 日均線距離", rnd(dist, 2), "%", source="computed", as_of=d_as_of)
-    add("rsi14_1d", "日線 RSI(14)", rnd(rsi(closes, 14), 1), "index", source="computed", as_of=d_as_of)
+    add("rsi14_1d", "日線 RSI(14)", rnd(rsi(closes, 14), 1), "index", source="computed", as_of=d_as_of, **d_meta)
     add("rsi14_1h", "1 小時 RSI(14)", rnd(rsi(h1_closes, 14), 1), "index", source="computed", as_of=h1_as_of)
-    a = atr([k["h"] for k in d1], [k["l"] for k in d1], closes, 14) if d1 else None
-    add("atr14_1d_pct", "日線 ATR(14) 佔價格比", rnd(a / last * 100, 2) if a and last else None, "%",
-        source="computed", as_of=d_as_of)
+    a = atr([k["h"] for k in daily], [k["l"] for k in daily], closes, 14) if daily else None
+    add("atr14_1d_pct", "日線 ATR(14) 佔價格比", rnd(a / d_last * 100, 2) if a and d_last else None, "%",
+        source="computed", as_of=d_as_of, **d_meta)
     add("realized_vol_30d", "30 日年化實現波動率", rnd(realized_vol(closes, 30), 2), "%", source="computed",
-        as_of=d_as_of)
-    hi30 = max(k["h"] for k in d1[-30:]) if d1 else None
-    lo30 = min(k["l"] for k in d1[-30:]) if d1 else None
-    add("high_30d", "30 日最高價", sig(hi30), "USDT", source="computed", as_of=d_as_of)
-    add("low_30d", "30 日最低價", sig(lo30), "USDT", source="computed", as_of=d_as_of)
+        as_of=d_as_of, **d_meta)
+    hi30 = max(k["h"] for k in daily[-30:]) if daily else None
+    lo30 = min(k["l"] for k in daily[-30:]) if daily else None
+    add("high_30d", "30 日最高價", sig(hi30), "USDT", source="computed", as_of=d_as_of, **d_meta)
+    add("low_30d", "30 日最低價", sig(lo30), "USDT", source="computed", as_of=d_as_of, **d_meta)
     pos = None
     if hi30 is not None and lo30 is not None and last is not None and hi30 > lo30:
         pos = min(max((last - lo30) / (hi30 - lo30), 0.0), 1.0)
     width = rnd((hi30 - lo30) / lo30 * 100, 2) if hi30 is not None and lo30 else None
     add("pos_in_30d_range", "30 日區間位置（0=低點、1=高點）", rnd(pos, 2), "ratio", source="computed", as_of=d_as_of,
         range_width_pct=width)
-    tr, tmeta = trend(closes, last) if closes and last else (None, {})
-    add("trend_1d", "日線趨勢", tr, "text", source="computed", as_of=d_as_of, **tmeta)
+    tr, tmeta = trend(closes, d_last) if closes and d_last else (None, {})
+    add("trend_1d", "日線趨勢", tr, "text", source="computed", as_of=d_as_of, **tmeta, **d_meta)
+
+    rs = btc7 = None
+    if not is_btc:
+        btc_last = to_float(btc_ticker.get("lastPrice")) if btc_ticker else None
+        btc7 = rnd(_ret_hours(btc_last, btc_h1, 168), 2)
+        if ret7 is not None and btc7 is not None:
+            rs = rnd(ret7 - btc7, 2)
+    add("rs_btc_7d_pct", "相對 BTC 7 日強弱（百分點）", rs, "%", source="computed", as_of=h1_as_of,
+        btc_ret_7d_pct=btc7, ret_7d_pct=ret7)
     return ev, last
-
-
 
 
 async def deriv_evidence(base: str, prefix: str = "") -> tuple[EvidenceSet, dict[str, Any]]:
@@ -414,6 +437,10 @@ async def build_market_evidence(db: Session) -> EvidenceSet:
 
 async def _empty() -> EvidenceSet:
     return EvidenceSet()
+
+
+async def _empty_value() -> None:
+    return None
 
 
 async def create_snapshot(

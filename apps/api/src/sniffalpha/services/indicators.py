@@ -106,3 +106,11 @@ def trend(closes: Sequence[float], last: float) -> tuple[str | None, dict]:
     if last < ma20 < ma50 and slope < 0:
         return "down", meta
     return "range", meta
+
+
+def percentile_rank(value: float | None, history: Sequence[float]) -> float | None:
+    if value is None or not history:
+        return None
+    below = sum(1 for h in history if h < value)
+    equal = sum(1 for h in history if h == value)
+    return (below + 0.5 * equal) / len(history) * 100

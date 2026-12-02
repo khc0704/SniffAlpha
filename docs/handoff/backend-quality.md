@@ -1,35 +1,47 @@
 # 交接檔：backend-quality（後端 C）
 
-最後更新：2026-12-02 22:50 UTC
+最後更新：2026-12-02 22:54 UTC
 
 ## 範圍
 - 擁有：`apps/api/src/sniffalpha/llm/validator.py`、`apps/api/tests/test_validator.py`、`docs/backend/validator.md`。
-- 任務：依 CONTRACTS v0.2 §4.3 收緊數字檢查（移除截斷比對）、加 `warnings`（`direction`、`news_number`），並保證 mock 報告仍 `passed=True`。
+- 任務：依 CONTRACTS §4.3（v0.2 規則；v0.3 裁定 `news_number` 算入 `numbers_traced` 但一定帶警告）審查並強化 backend-core 22:42 交接的 validator，補 warnings 測試，保證 mock 報告 `passed=True` 且 0 警告。
 
 ## 已完成
-- 讀完 CONTRACTS v0.2、sprint-01 擁有權、RESEARCH_NOTES §0 #10。
-- 接手時 validator.py 已有一版未提交的改動（22:42，疑為 backend-core 在移交前所做）：截斷比對已移除、已有 warnings 雛形。以此為基礎繼續。
-
-- M1（22:48）：`validator.py` 依 §4.3 v0.2 重寫完成並通過 ruff：
-  - 比對只剩三種：完全相等、證據值在「數字自己的單位」（億/萬/K/M/B/bp）四捨五入（ROUND_HALF_UP、Decimal）到數字的小數位後相等、相對誤差 ≤ 1%。截斷已移除。
-  - 候選值保留來源：`Candidate(value, evidence_id, unit, label)`；數值證據與文字證據分開收集。
-  - `warnings`：`direction`（子句 12 字元、方向詞、明確正負號）與 `news_number`；同一筆警告去重。
-  - 公開介面：`validate_report`、`find_numbers`、`extract_numbers`、`evidence_numbers`（回到 HEAD 版的相容簽名）。
-- mock 相容性（22:49）：scratchpad 腳本 `mock_compat.py` 用 eval case 與真實 API 快照（BTC/ETH/SOL 深度、晨報）跑 MockProvider，全部 `passed=True`、0 警告。
+- 接手基礎：backend-core 22:42 版（已移除截斷、已有 warnings 雛形）。保留其結構（`find_numbers`、`NumberToken`、`_text_fields`、`validate_report`），在上面強化：
+  1. 子句分隔加入換行（`\n`、`\r`）：`body_md` 是條列，舊版會把上一行的「下跌」帶到下一行的數字。
+  2. 方向詞取最靠近數字的一個（舊版只要視窗內出現就算，「反彈後再度下跌 3.12%」會誤報）。
+  3. 中性複合詞 `漲跌 升跌 增減 看漲 看跌` 先遮掉（舊版「漲跌幅 5.4%」誤報）。
+  4. 方向詞與數字之間有價位標記（至 到 破 穿 於 在 回 向 往 站 守）或其他數字時不判方向（舊版「跌破 MA200（94,500）」「回落至 57.3%」「下跌 3.12% 至 94,500」誤報）。
+  5. 方向詞只比對 `%`、`z` 單位的候選值；價格、金額、指數、比率永遠為正，不據此判方向。
+  6. 數字自帶正負號時只看正負號；區間連字號（`3%-5.4%`）不當負號（舊版誤報「帶負號」）。
+  7. 四捨五入改在數字自己的單位（億/萬/K/M/B/bp）以 Decimal ROUND_HALF_UP 做（舊版 `1.2B` 對 1.234e9、`12 億` 對 12.34 億 會被判 untraced）。
+  8. 候選值保留來源 `Candidate(value, evidence_id, unit, label)`；警告訊息帶證據編號或新聞 label（最多兩個，超過加「等」）；相同警告去重。
+  9. 收緊抽數字：`2,050`（有千分位）不再當年份；`100 million` 的 m 不再當分鐘；有小數的倍數（`2.3 倍`）要追溯；日期 regex 的 `\b` 改 `(?<!\d)`（中文字後面的日期也能辨認）；支援全形 `％`、`－`、`＋`。
+  10. 恢復 HEAD 版公開函式 `evidence_numbers(evidence) -> list[float]`（舊版被移除；目前沒有其他模組使用，保留相容）。
+- `tests/test_validator.py`：52 個測試（三個漏洞、正確寫法不誤報 17 例、子句邊界 7 例、方向警告 7 例、news_number、去重、相容函式）。
+- `docs/backend/validator.md`：概念、抽數字規則、比對規則、警告規則、已知限制。
+- mock 相容性（22:49）：scratchpad 腳本用 `llm/skills/*/evals/case-*.json` 與真實 API 快照（BTC/ETH/SOL 深度、晨報）跑 MockProvider → 全部 `passed=True`、0 警告。另把 127.0.0.1:8000 上 #2–#18 份報告的 output＋evidence 重跑：全部 passed；#14–#18（目前 mock）0 警告；#2–#13 是舊版 mock（會引用帶數字的新聞標題），出現 `news_number`，屬正確警告。
+- 全套 `uv run pytest`：160 passed（22:53）；`ruff check` 通過。
+- 交件前最後一次 mock 相容性檢查（22:53，mock.py 最後修改 22:44）：eval case 66/66、70/70；真實快照 BTC 65/65、ETH 67/67、SOL 57/57、晨報 93/93，全部 passed、0 警告。
 
 ## 進行中
-- 補 `tests/test_validator.py`、寫 `docs/backend/validator.md`。
+- 無（已交件）。
 
-## 下一步
-1. 補測試：三個漏洞、正確寫法不誤報、子句邊界、news_number。
-2. 跑 `uv run pytest` 全套並記錄。
+## 下一步（給接手者）
+- 127.0.0.1:8000 的背景伺服器是舊程式碼；重啟後新 validator 才會生效。
+- 若要進一步降低方向誤報：`%` 單位的水準值（市占率、實現波動率、權重）可考慮在證據 meta 標記 `signed: false`，需先改契約。
 
 ## 給其他成員的請求
-（無）
+- backend-core：`tests/test_reports.py` 的兩個 mock 端到端測試建議加 `assert report["validation"]["warnings"] == []`，讓 mock 寫法退化（例如又引用帶數字的新聞標題、或寫出「上漲 -x%」）時 CI 會擋下。
 
 ## 重要決策
+- 方向檢查在契約字面規則上加了三個降誤報的限制（最近方向詞、價位標記、只比 `%`/`z`），理由寫在 `docs/backend/validator.md` §5.1。
+- `news_number` 算入 `numbers_traced`（契約 v0.3 裁定）。
+- 計數標記（根、筆、則、倍…）只對整數略過；契約只列時間標記，但整數計數（`300 根 K 線`）不是證據值，沿用 backend-core 的做法。
 
 ## 踩過的坑
+- Python `round()` 是對二進位值做 half-even，`Decimal(repr(x))` + `ROUND_HALF_UP` 才是交易員預期的四捨五入。
+- ratio ×100 用 float 會得到 `96.19999…`，改用 Decimal 相乘。
 
 ## 如何執行與測試
 ```bash
@@ -37,4 +49,7 @@ cd apps/api
 uv run pytest tests/test_validator.py
 uv run ruff check src/sniffalpha/llm/validator.py tests/test_validator.py
 uv run pytest tests/test_reports.py   # mock 端到端，validation.passed 必須為 true
+# mock 相容性（eval case；加 --live 會打真實 API 建 BTC/ETH/SOL/晨報快照）
+uv run python /tmp/claude-0/-home-user-SniffAlpha/d7117ae4-2aca-550a-b156-afcef3c348e5/scratchpad/mock_compat.py --live
 ```
+scratchpad 可能被清掉；腳本做的事：用真實 `llm/` 的 agent 定義，依 stage 逐一以 `MockProvider.generate` 跑 skill（`filter_evidence`＋`build_user_prompt`，context 同 `services/reports.py::_Runner.request`），最後跑 report-writer，再 `validate_report(output, evidence)`，要求 `passed=True` 且 `warnings == []`。

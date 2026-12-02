@@ -1,0 +1,184 @@
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable, Iterable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from ..adapters import binance_spot
+from ..adapters.http import SourceError, to_float
+from ..models import Report
+from ..timeutil import iso, utcnow
+from .indicators import rnd
+
+HORIZON_HOURS = {"intraday": 24, "swing": 168, "position": 720}
+CONFIDENCE_LEVELS = ("high", "medium", "low")
+DIRECTIONAL = ("bullish", "bearish")
+REPORT_TYPE = "coin_deep_dive"
+
+PriceFetcher = Callable[[list[str]], Awaitable[dict[str, float]]]
+
+
+async def current_prices(symbols: list[str]) -> dict[str, float]:
+    if not symbols:
+        return {}
+    try:
+        tickers = await binance_spot.tickers_24h(symbols)
+    except SourceError:
+        return {}
+    prices = {}
+    for symbol, ticker in tickers.items():
+        price = to_float(ticker.get("lastPrice"))
+        if price is not None:
+            prices[symbol] = price
+    return prices
+
+
+def snapshot_price(report: Report) -> float | None:
+    evidence = report.snapshot.evidence if report.snapshot else None
+    for item in evidence or []:
+        if item.get("id") == "price.last":
+            return to_float(item.get("value"))
+    return None
+
+
+def return_pct(price_at_report: float | None, price_now: float | None) -> float | None:
+    if price_at_report is None or price_now is None or price_at_report <= 0:
+        return None
+    return rnd((price_now / price_at_report - 1) * 100, 2)
+
+
+def judge(direction: str | None, ret_since_pct: float | None) -> bool | None:
+    if direction not in DIRECTIONAL or ret_since_pct is None:
+        return None
+    return ret_since_pct > 0 if direction == "bullish" else ret_since_pct < 0
+
+
+def rate(hits: int, total: int) -> float | None:
+    return round(hits / total, 4) if total else None
+
+
+@dataclass
+class _Tally:
+    directional: int = 0
+    matured: int = 0
+    hits: int = 0
+    scored: int = 0
+    provisional_hits: int = 0
+
+    def add(self, item: dict[str, Any]) -> None:
+        if item["direction"] not in DIRECTIONAL:
+            return
+        self.directional += 1
+        if item["hit"] is None:
+            return
+        self.scored += 1
+        self.provisional_hits += item["hit"]
+        if item["matured"]:
+            self.matured += 1
+            self.hits += item["hit"]
+
+    def bucket(self) -> dict[str, Any]:
+        return {
+            "directional": self.directional,
+            "matured": self.matured,
+            "hits": self.hits,
+            "hit_rate": rate(self.hits, self.matured),
+        }
+
+
+def _tally(items: Iterable[dict[str, Any]]) -> _Tally:
+    t = _Tally()
+    for item in items:
+        t.add(item)
+    return t
+
+
+def score_item(report: Report, price_now: float | None, now: datetime) -> dict[str, Any]:
+    output = report.output or {}
+    direction = report.direction or output.get("direction")
+    horizon = output.get("horizon")
+    horizon_hours = HORIZON_HOURS.get(horizon) if horizon else None
+    price_at_report = snapshot_price(report)
+    ret = return_pct(price_at_report, price_now)
+    matured = horizon_hours is not None and now - report.created_at >= timedelta(hours=horizon_hours)
+    return {
+        "report_id": report.id,
+        "symbol": report.symbol,
+        "created_at": iso(report.created_at),
+        "provider": report.provider,
+        "model": report.model,
+        "is_mock": report.is_mock,
+        "direction": direction,
+        "confidence": report.confidence or output.get("confidence"),
+        "horizon": horizon,
+        "horizon_hours": horizon_hours,
+        "price_at_report": price_at_report,
+        "price_now": price_now,
+        "ret_since_pct": ret,
+        "matured": matured,
+        "hit": judge(direction, ret),
+    }
+
+
+def _reports(
+    db: Session, since: datetime, symbol: str | None, provider: str | None, include_mock: bool
+) -> list[Report]:
+    q = (
+        select(Report)
+        .options(selectinload(Report.snapshot))
+        .where(Report.type == REPORT_TYPE, Report.status == "completed", Report.created_at >= since)
+        .order_by(Report.created_at.desc(), Report.id.desc())
+    )
+    if symbol:
+        q = q.where(Report.symbol == symbol)
+    if provider:
+        q = q.where(Report.provider == provider)
+    if not include_mock:
+        q = q.where(Report.is_mock.is_(False))
+    return list(db.scalars(q))
+
+
+async def build_scoreboard(
+    db: Session,
+    *,
+    days: int = 30,
+    symbol: str | None = None,
+    provider: str | None = None,
+    include_mock: bool = True,
+    now: datetime | None = None,
+    fetch_prices: PriceFetcher | None = None,
+) -> dict[str, Any]:
+    now = now or utcnow()
+    symbol = symbol.strip().upper() if symbol and symbol.strip() else None
+    provider = provider.strip().lower() if provider and provider.strip() else None
+    reports = _reports(db, now - timedelta(days=days), symbol, provider, include_mock)
+    symbols = sorted({r.symbol for r in reports if r.symbol})
+    prices = await (fetch_prices or current_prices)(symbols)
+    items = [score_item(r, prices.get(r.symbol or ""), now) for r in reports]
+
+    total = _tally(items)
+    by_provider: dict[str, list[dict[str, Any]]] = {}
+    for item in items:
+        by_provider.setdefault(item["provider"], []).append(item)
+    return {
+        "as_of": iso(now),
+        "summary": {
+            "total": len(items),
+            "directional": total.directional,
+            "matured": total.matured,
+            "hits": total.hits,
+            "hit_rate": rate(total.hits, total.matured),
+            "provisional_hits": total.provisional_hits,
+            "provisional_hit_rate": rate(total.provisional_hits, total.scored),
+            "by_confidence": {
+                level: _tally(i for i in items if i["confidence"] == level).bucket()
+                for level in CONFIDENCE_LEVELS
+            },
+            "by_provider": {name: _tally(group).bucket() for name, group in sorted(by_provider.items())},
+        },
+        "items": items,
+    }

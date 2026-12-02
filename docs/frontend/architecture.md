@@ -56,6 +56,7 @@ scripts/e2e-screenshots.cjs  Playwright 端到端流程與截圖
 - `lib/queries.ts`：每個端點一個 hook，query key 集中在 `qk`。輪詢：
   - 看板 `useBoard` 每 10 秒；市場總覽 60 秒；資料來源 30 秒；K 線 30 秒。
   - 報告 `useReport` 在 `queued`／`running` 時每 1.5 秒，完成後停止；報告列表有未完成項目時每 3 秒。
+- 會帶機密的 mutation（`useSaveCredential`、`useChangePassword`、`useCreateUser`、`useUpdateUser`）設 `gcTime: 0`，送出的值不留在 MutationCache。
 - Mutation 成功後以 `invalidateQueries` 更新相關查詢（例如加入觀察清單會刷新 watchlist 與 board）。
 
 ## 認證
@@ -67,12 +68,13 @@ scripts/e2e-screenshots.cjs  Playwright 端到端流程與截圖
 ## App Shell
 - 鍵盤：第一個 Tab 停在「跳到主要內容」連結（`#main`）。
 - 頂部 2px 品牌漸層線（fixed）。
-- 側欄：≥1280px 240px 完整版；768–1279px 64px 圖示列；<768px 改為底部 5 鍵列（`--size-bottom-nav` 56px）。
+- 側欄：≥1280px 240px 完整版；768–1279px 64px 圖示列；<768px 改為底部 5 鍵列（`--size-bottom-nav` 56px）。項目順序依 DESIGN.md：看板、報告、記分板、持倉、設定、（admin）使用者；手機底部列只放前 5 個，所以 admin 在手機上看不到「使用者」。
+- 側欄結構：外層 `absolute inset-y-0` 欄位撐滿整個文件高度（長頁面與整頁截圖時底色不會斷），內層 `<nav>` 為 `sticky` 且高度 `100dvh`。
 - 狀態列 32px：資料健康燈（全部來源 ok → `[LIVE]`；有 error 或沒有任何 ok → `[STALE]`；全部 error 或查詢失敗 → `[ERROR]`；`unknown` 表示來源尚未被呼叫，不算錯誤）、UTC 與台北時鐘（掛載後才開始走，避免 hydration 不一致）、`/api/llm/status` 的預設供應商（mock 顯示 `[MOCK]`）、使用者與登出。
 - 背景：`body.bg-grid` 40px 網格；`.scanlines` 全頁掃描線，reduced motion 時隱藏。
 
 ## 共用元件（frontend-admin 唯讀使用）
-`components/ui/primitives.tsx`：`Zh`（把字串中的中日韓字元包成 `.zh`，讓 label／badge／表頭的字距只作用在拉丁字；`SectionLabel`、`StatTile`、`Field`、`DirectionBadge` 已內建，表頭請用 `<th><Zh>交易對 SYMBOL</Zh></th>`）、`Button`（primary／secondary／ghost／danger，`loading` 顯示 `PROCESSING…`＋旋轉方塊，`aria-pressed` 會變成實心）、`ButtonLink`、`Panel`（`title` 字串會自動加 `//`、`raised`、`chamfer`、`hud`）、`HudCorners`、`SectionLabel`、`PageHeader`、`StatTile`、`Change`（▲▼＋正負號＋漲跌色）、`DirectionBadge`、`ConfidenceBadge`、`TickerChip`、`StatusLight`、`Field`、`Input`、`Select`、`EmptyState`（`// NO SIGNAL — …`）、`ErrorState`（`[ERROR]`＋重試＋可展開技術細節）、`Skeleton`、`SkeletonRows`、`Caption`。
+`components/ui/primitives.tsx`：`Zh`（把字串中的中日韓字元包成 `.zh`，讓 label／badge／表頭的字距只作用在拉丁字；`SectionLabel`、`StatTile`、`Field`、`DirectionBadge` 已內建，表頭請用 `<th><Zh>交易對 SYMBOL</Zh></th>`）、`TrendGlyph`（▲▼◆ 統一縮到 0.72em、用 body 字體並微調基線；JetBrains Mono 沒有這些字形，直接寫字元會以全形大小 fallback。`Change`、`DirectionBadge`、K 線讀數已使用，其他頁面顯示漲跌符號請用它）、`Button`（primary／secondary／ghost／danger，`loading` 顯示 `PROCESSING…`＋旋轉方塊，`aria-pressed` 會變成實心）、`ButtonLink`、`Panel`（`title` 字串會自動加 `//`、`raised`、`chamfer`、`hud`）、`HudCorners`、`SectionLabel`、`PageHeader`、`StatTile`、`Change`（▲▼＋正負號＋漲跌色）、`DirectionBadge`、`ConfidenceBadge`、`TickerChip`、`StatusLight`、`Field`、`Input`、`Select`、`EmptyState`（`// NO SIGNAL — …`）、`ErrorState`（`[ERROR]`＋重試＋可展開技術細節）、`Skeleton`、`SkeletonRows`、`Caption`。
 `components/ui/dialog.tsx`：`Dialog`、`ConfirmDialog`（危險動作確認）。`components/ui/toast.tsx`：`useToast().push({kind,title,body})`，錯誤不自動消失。
 
 ## 頁面

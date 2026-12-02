@@ -222,7 +222,7 @@ export function Change({ value, digits = 2, className }: { value: number | null 
         className,
       )}
     >
-      <TrendGlyph trend={t} /> 
+      <TrendGlyph trend={t} />{" "}
       {fmtSignedPct(value, digits)}
     </span>
   );

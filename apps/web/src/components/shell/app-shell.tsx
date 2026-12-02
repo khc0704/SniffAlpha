@@ -9,11 +9,12 @@ import { fmtClock } from "@/lib/format";
 import { useLlmStatus, useLogout, useMe, useSources } from "@/lib/queries";
 import type { SourceHealth, User } from "@/lib/types";
 import { StatusLight, type Health, ErrorState, Skeleton } from "@/components/ui/primitives";
-import { IconBoard, IconLogout, IconPortfolio, IconReports, IconSettings, IconUsers } from "./icons";
+import { IconBoard, IconLogout, IconPortfolio, IconReports, IconScoreboard, IconSettings, IconUsers } from "./icons";
 
 const NAV = [
   { href: "/board", zh: "看板", en: "BOARD", icon: IconBoard },
   { href: "/reports", zh: "報告", en: "REPORTS", icon: IconReports },
+  { href: "/scoreboard", zh: "記分板", en: "SCOREBOARD", icon: IconScoreboard },
   { href: "/portfolio", zh: "持倉", en: "PORTFOLIO", icon: IconPortfolio },
   { href: "/settings", zh: "設定", en: "SETTINGS", icon: IconSettings },
   { href: "/admin/users", zh: "使用者", en: "USERS", icon: IconUsers, admin: true },

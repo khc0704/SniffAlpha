@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -85,6 +87,14 @@ def create_app() -> FastAPI:
 
     for r in (system, auth, admin, instruments, watchlist, market, snapshots, portfolio, llm, reports):
         app.include_router(r.router)
+    try:
+        scoreboard = importlib.import_module(f"{__package__}.routers.scoreboard")
+    except ModuleNotFoundError as exc:
+        if exc.name != f"{__package__}.routers.scoreboard":
+            raise
+        logging.getLogger("sniffalpha").warning("routers.scoreboard not available yet")
+    else:
+        app.include_router(scoreboard.router)
     return app
 
 
