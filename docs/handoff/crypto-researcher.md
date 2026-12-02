@@ -1,6 +1,6 @@
 # 交接檔：crypto-researcher
 
-最後更新：2026-12-02 23:34 UTC（Sprint 01.9，含主管決定）
+最後更新：2026-12-02 23:47 UTC（Sprint 01.10）
 
 ## 已完成
 ### Sprint 01（已由主管驗收、已提交）
@@ -36,6 +36,12 @@
 - 門檻建議已用 SendMessage 直接送 backend-core（agent `a278ff4afe256fe54`），共 8 項：funding 百分位分支加絕對值確認、年化分支小幣 100、OI 價格條件 0.5 倍日 ATR 與小幣 `price.quote_volume_24h` ≥ 2000 萬（原本寫 oi_usd，發現雷達 light 模式不抓 OI 後已更正並補送）、range_break 加 0.25 倍 ATR 突破幅度、溢價與價差小幣門檻放寬、DVOL 24h 變化 BTC ≥ 3 / ETH ≥ 4、hack_news 關鍵字與 24h 時間窗。stablecoin_depeg 門檻不變。
 - RESEARCH_NOTES §0：meta 進 prompt 移到「已採納」（v0.7）；清掉一段重複的舊表格。
 - 主管決定（契約 v0.9 §3.11）：只用現有證據的門檻與文字建議全部採納，加上 stablecoin severity 依方向分、hack_news 24h 與 BTC/ETH 最多 medium；中價與 `as_of`、`first_seen_at`、上下架公告、結算週期換算分別移到 `docs/sprints/sprint-02-backlog.md` #18–#21；stablecoin 過時資料抑制本輪不做。已記錄在 RESEARCH_NOTES §0「已採納」與「給主管決定的契約事項」表。
+
+### Sprint 01.10（backlog #22 hack_news 回顧報導誤判）
+- 規則與測試例句（3 句保留、3 句排除，另有 8 句額外例句）已用 SendMessage 送 backend-core（`a278ff4afe256fe54`）。
+- 規則的 regex 原型：`/tmp/claude-0/-home-user-SniffAlpha/d7117ae4-2aca-550a-b156-afcef3c348e5/scratchpad/hack_rules.py`（scratchpad 可能被清掉；規則本身完整記在 RESEARCH_NOTES「hack_news：新事件與後續報導」）。執行方式：`python3 -I <該檔>`，14 句都符合預期。
+- `news-triage` 升 1.1.0：新增「駭客新聞：新事件或後續報導」段落；步驟 2 與常見錯誤同步。`llm/README.md` 版本紀錄加一列。後端 `parse_skill` 解析為 1.1.0。
+- RESEARCH_NOTES：新增上述段落；§0「尚未採納」加第 4 項市場層級 `exchange_hack`。
 
 ## 進行中
 - 無。

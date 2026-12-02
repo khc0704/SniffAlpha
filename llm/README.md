@@ -165,5 +165,6 @@ inputs_from_skills: []                 # 第二階段以後才需要
 | 2026-12-02 | derivatives-positioning | 1.2.0 | 依 `meta.samples` / `meta.ties` / `meta.coverage_days` 判斷資金費率百分位可信度；`meta.truncated` 時爆倉降級為「最近一段時間」且不作為組合的必要條件；`meta` 數字不寫進輸出。 |
 | 2026-12-02 | report-writer | 1.2.0 | 晨報「市場總覽」「BTC」「ETH」三節的內容與順序納入跨市場與選擇權。 |
 | 2026-12-02 | cross-validation | 1.1.1 | 晨報的矩陣同樣建立「美國現貨需求」「選擇權」列。 |
+| 2026-12-02 | news-triage | 1.1.0 | 新增「駭客新聞：新事件或後續報導」：回顧、法律、追回、恢復營運等後續報導不作為 `stance` 依據；after 子句判斷；受害者必須是本幣的鏈、代幣或其鏈上協議（BTC、ETH 只認鏈本身）；贓款換成本幣屬於資金流，不是安全事件。與雷達 `hack_news` 的規則（backlog #22）一致。 |
 | 2026-12-02 | base.md | 1.0.1 | `meta` 是資料、可以判讀，但 `meta` 裡的數字不可寫進輸出。 |
 

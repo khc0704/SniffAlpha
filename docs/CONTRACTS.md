@@ -1,6 +1,6 @@
 # SniffAlpha 介面契約（v0.10）
 
-> v0.10（2026-12-02 23:45 UTC）：§3.8 / §4.3 新增 `wording` 警告（簡體字、確定性語氣禁用詞）。
+> v0.10（2026-12-02 23:45 UTC）：§3.8 / §4.3 新增 `wording` 警告（簡體字、確定性語氣禁用詞）；§3.11 `hack_news` 關鍵字加 hacker(s)、drain(s)，排除回顧報導與贓款流向。
 > v0.9（2026-12-02 23:40 UTC）：§3.11 採納研究員雷達 v0 審閱的門檻與文字規則（大小幣分級、絕對值確認、ATR 緩衝、穩定幣依方向分級、hack 關鍵字整字比對）。
 > v0.8（2026-12-02 23:30 UTC）：新增 §3.11 事件雷達 `/api/radar`。
 >
@@ -302,7 +302,7 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 | signal | 條件 | severity | direction_hint |
 |---|---|---|---|
 | `stablecoin_depeg` | `cross.usdt_usd` < 0.995 或 > 1.005（市場層級，`symbol = null`） | 折價 high；溢價 medium | null |
-| `hack_news` | 48h 內新聞標題提到該幣，且英文關鍵字整字命中 hack / hacked / exploit / exploited / drained / security breach / data breach，或含 駭 / 漏洞（單獨的 breach 不算）。high：兩家以上媒體且 `meta.published_at` 都在 24h 內；其餘 medium，title 加「（待確認）」。BTC、ETH 最多 medium | high / medium | bearish |
+| `hack_news` | 48h 內新聞標題提到該幣，且英文關鍵字整字命中 hack / hacked / hacker / hackers / exploit / exploited / drain / drains / drained / security breach / data breach（v0.10 加入 hacker(s)、drain(s)；回顧與後續報導、該幣只是贓款流向時排除，規則見 `docs/RESEARCH_NOTES.md`「hack_news：新事件與後續報導」），或含 駭 / 漏洞（單獨的 breach 不算）。high：兩家以上媒體且 `meta.published_at` 都在 24h 內；其餘 medium，title 加「（待確認）」。BTC、ETH 最多 medium | high / medium | bearish |
 | `funding_extreme` | 百分位分支：`deriv.funding_rate_pctl_30d` ≥ 98 且 `deriv.funding_annualized` ≥ 20，或 ≤ 2 且 `deriv.funding_rate` < 0；兩者都需 `meta.ties / meta.samples` < 0.3、`meta.coverage_days` ≥ 20。年化分支：`abs(deriv.funding_annualized)` ≥ 50（大幣）／ ≥ 100（小幣） | medium（兩分支同時成立為 high） | 偏高 → bearish；偏低 → bullish |
 | `oi_build_no_move` | 以幣計 `deriv.oi_change_24h_pct` ≥ 8（大幣）／ ≥ 15（小幣，另需 `price.quote_volume_24h` ≥ 20,000,000），且 `abs(price.ret_24h)` < 0.5 × `price.atr14_1d_pct`；evidence 附 `deriv.funding_rate` | medium | neutral |
 | `range_break` | `price.last` > `price.high_30d` × (1 + 0.25 × `price.atr14_1d_pct` / 100)，或 < `price.low_30d` × (1 − 0.25 × `price.atr14_1d_pct` / 100)，且 `price.volume_zscore_24h` ≥ 2；title 標「盤中」，detail 註明尚未經日線收盤確認 | medium | 突破 → bullish；跌破 → bearish |

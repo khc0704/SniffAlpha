@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from sniffalpha.llm.validator import evidence_numbers, extract_numbers, validate_report
+
+from .conftest import FIXTURES
 
 EVIDENCE = [
     {"id": "price.last", "label": "最新價", "value": 97123.5, "unit": "USDT"},
@@ -190,3 +194,53 @@ def test_evidence_numbers_keeps_backward_compatible_shape() -> None:
     nums = evidence_numbers(EVIDENCE)
     assert 97123.5 in nums and 96.2 in nums and 294.0 in nums
     assert 100000.0 in nums and 60000.0 in nums
+
+
+def _wording(result: dict) -> list[str]:
+    return [w["token"] for w in result["warnings"] if w["kind"] == "wording"]
+
+
+@pytest.mark.parametrize("name", ["mock_coin_deep_dive_btc", "mock_daily_brief"])
+def test_traditional_mock_report_has_no_warnings(name: str) -> None:
+    case = json.loads((FIXTURES / "validator" / f"{name}.json").read_text())
+    result = validate_report(case["output"], case["evidence"])
+    assert result["passed"] is True, result["untraced"]
+    assert result["warnings"] == []
+
+
+def test_simplified_characters_are_warned_once_each() -> None:
+    output = _report("这个价格还会继续涨，资金费率偏高")
+    output["sections"] = [{"heading": "价格", "body_md": "这里的价格", "evidence_ids": ["price.last"]}]
+    result = validate_report(output, EVIDENCE)
+    assert result["passed"] is True
+    assert _wording(result) == ["这", "价", "还", "会", "继", "续", "涨", "资", "费"]
+    assert all(w["message"] == f"「{w['token']}」是簡體字，請改用繁體" for w in result["warnings"])
+
+
+def test_contract_example_characters_are_simplified_only() -> None:
+    result = _check("这们对产价币汇发经过进还时实点")
+    assert _wording(result) == list("这们对产价币汇发经过进还时实点")
+
+
+@pytest.mark.parametrize("text", [
+    "這個價格還會繼續漲，資金費率偏高，後續觀察發展與經過",
+    "對於產業與幣價的匯率時點實際上沒有影響",
+    "保證金不足時容易被清算",
+    "資金費率年化值仍低於無風險利率",
+    "不保證、未必漲、不一定會跌、並非無風險、無法保證",
+])
+def test_traditional_text_and_exempt_phrases_are_not_warned(text: str) -> None:
+    assert _wording(_check(text)) == []
+
+
+def test_certainty_words_are_warned() -> None:
+    result = _check("BTC 必漲、ETH 必跌，保證穩賺、穩賠，這是無風險機會，一定會漲也一定會跌")
+    assert result["passed"] is True
+    assert _wording(result) == ["必漲", "必跌", "保證", "穩賺", "穩賠", "無風險", "一定會漲", "一定會跌"]
+    assert result["warnings"][0]["message"] == "「必漲」是確定性語氣，報告不應使用"
+
+
+def test_repeated_wording_tokens_are_deduplicated() -> None:
+    output = _report("必漲！必漲！这这这")
+    output["key_evidence"] = [{"claim": "必漲，这", "evidence_ids": ["price.last"]}]
+    assert _wording(validate_report(output, EVIDENCE)) == ["必漲", "这"]

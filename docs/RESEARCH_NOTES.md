@@ -1,6 +1,6 @@
 # 研究筆記（crypto-researcher）
 
-最後更新：2026-12-02 23:34 UTC（Sprint 01.9）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。標示「已採納」的項目已進入 CONTRACTS（v0.2–v0.9）。
+最後更新：2026-12-02 23:47 UTC（Sprint 01.10）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。標示「已採納」的項目已進入 CONTRACTS（v0.2–v0.9）。
 
 ---
 
@@ -35,6 +35,7 @@
 | 1 | ReportOutput 加 `data_gaps: [str]`（v0.4 之後的版本） | 讓「缺什麼資料」成為結構化欄位。 |
 | 2 | 檢查器加簡體字偵測與禁用字詞（保證、必漲、必跌）掃描 | 部分模型會混入簡體字或確定性語氣。 |
 | 3 | 證據目錄其餘建議（交割合約年化基差、25-delta skew、期限結構、韓國溢價、一手公告來源等），見下方 (a) | 價值高但需要新的端點或收集器。 |
+| 4 | 雷達新增市場層級 `exchange_hack`（`symbol = null`） | 依 #22 的受害者歸屬規則，交易所被駭不算任何幣的事件，但它有系統性影響；見「hack_news：新事件與後續報導」。 |
 
 
 ---
@@ -198,6 +199,30 @@
 
 在中價與 `as_of` 檢查（#18）上線前，`stablecoin_depeg`、`coinbase_premium_extreme`、`exchange_spread` 仍可能因單筆成交或抓價時間差誤報；看到這三個事件時先對照來源價格再判斷。
 
+
+
+### hack_news：新事件與後續報導（backlog #22）
+起因：Cointelegraph「EXCLUSIVE: How THORChain reopened Ether trading after the $1.5B Bybit hack」觸發 ETH medium。這則標題講的是事件之後的恢復營運，駭客字眼只出現在 after 子句，而 Ether 只是順帶提到。
+
+規則已直接送 backend-core（regex 原型與 14 句測試在我的 scratchpad，函式 `classify`）。判斷順序：
+1. **回顧／後續字詞**命中就排除，包括：
+   - 時間距離（anniversary、months after）。
+   - 法律程序（sentenced、arrested）。
+   - 資金追回或洗錢（returned、recovered、bounty、laundered）。
+   - 漏洞揭露（patched、bug bounty）。
+   - 恢復營運（reopen、resume、restore）。
+   - 「linked to … hack」與統計文（hacks totaled … in H1）。
+2. **after 子句**：每個駭客字眼都在 after / following / since 子句內，且主句沒有即時反應動詞（halt、pause、suspend、freeze withdrawals、confirm、investigate、warn、lost），就排除。
+3. **受害者歸屬**：本幣必須是被攻擊方，也就是鏈、代幣、基金會、金庫，或寫明在本幣鏈上的協議、跨鏈橋。
+   - 本幣只以贓款資產或換入目標出現時（「$1.5B in ETH」「swaps stolen funds into ETH」），屬於資金流，不是本幣的安全事件。
+   - BTC、ETH 只認鏈本身，單一 DeFi 協議被駭不算。
+   - 小幣若標題寫到拋售被盜代幣，保留為 medium，因為那是真實賣壓。
+
+理由：對交易而言，駭客事件的價格衝擊集中在**受害者**的代幣，以及被拋售的被盜資產。「贓款換成 ETH」對 ETH 的買賣壓相對流動性可以忽略。後續報導在新聞量上常比首發多，不排除的話會讓同一事件連續出現好幾天。
+
+news-triage 升 1.1.0，新增同樣的判斷段落，讓報告與雷達的口徑一致。
+
+**給主管決定的契約事項：**交易所被駭（例如 Bybit）在這套規則下不算任何幣的事件，但它對全市場有系統性影響。建議新增市場層級訊號 `exchange_hack`（`symbol = null`），條件是標題主詞為交易所，加上駭客字眼與即時反應動詞。需要一份交易所名稱清單。
 
 ---
 

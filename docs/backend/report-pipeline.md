@@ -39,7 +39,7 @@ mock 是沒有 API key 時的示範與測試用模型。它不呼叫任何 LLM�
 
 **第一階段 skill 如何模仿規則**
 - price-structure：「多頭排列」只在 MA20 > MA50 > MA200、「空頭排列」只在 MA20 < MA50 < MA200；價格跌破各均線但 MA50 仍在 MA200 之上時寫「均線尚未形成空頭排列」。另列最近的壓力與支撐（從 24h 高低點、各均線、30 日高低點中取離現價最近者）。RSI 超買超賣只列為風險，不當反轉訊號。
-- derivatives-positioning（1.2.0）：價格×OI 四象限（24h 以 1 倍 ATR、7d 以 2 倍 ATR 判定價格持平；OI 門檻 BTC/ETH 3%／10%、其他 5%／20%）是第一條 finding；資金費率用「絕對水準 × 30 日百分位」，並依 `meta.samples`、`meta.ties`、`meta.coverage_days` 判斷百分位可信度（低：不用百分位，只看絕對水準；中：只用極端區）；爆倉在 `meta.truncated` 時只寫「最近一段時間」，不作組合的必要條件；實作「多頭尚未投降」「去槓桿接近完成」「槓桿推動的上漲」組合，以及「多單爆倉為主＋負基差 → 偏空」。risks 一定寫哪一邊的連環清算風險較高與觸發價位。衍生品信心度最多 medium。
+- derivatives-positioning（1.2.0）：價格×OI 四象限（24h 以 1 倍 ATR、7d 以 2 倍 ATR 判定價格持平；OI 門檻照 SKILL 表格放在 `OI_THRESHOLDS`：BTC/ETH 24h 3%／8%、7d 10%／20%，山寨幣 24h 5%／15%、7d 20%／40%，分「未達明顯／明顯／劇烈」三級，未達門檻寫「增加但未達明顯變動」，只有價格與 OI 都明顯時才命名象限）是第一條 finding；資金費率用「絕對水準 × 30 日百分位」，並依 `meta.samples`、`meta.ties`、`meta.coverage_days` 判斷百分位可信度（低：不用百分位，只看絕對水準；中：只用極端區）；爆倉在 `meta.truncated` 時只寫「最近一段時間」，不作組合的必要條件；實作「多頭尚未投降」「去槓桿接近完成」「槓桿推動的上漲」組合，以及「多單爆倉為主＋負基差 → 偏空」。risks 一定寫哪一邊的連環清算風險較高與觸發價位。衍生品信心度最多 medium。
 - cross-market-premium（1.2.0）：以扣匯差 Coinbase 溢價為主，缺少時退回原始溢價；USDT/USD 只寫一次；晨報比較 BTC 與 ETH 溢價方向（不寫差值），兩者方向相反且都明顯時為 `mixed`。
 - options-sentiment（1.2.0）：DVOL 以 30 日百分位為主、絕對水準為輔；24h 變化搭配價格判斷 spot-vol；DVOL 對照 30 日實現波動率只比高低；P/C 一律附註「全到期日存量、缺 skew 與期限結構」。
 - news-triage：以標題關鍵字分類；排除 cryptography／後量子這類誤判，駭客類只保留提到本幣（晨報為主流幣、交易所、DeFi 等）的標題。

@@ -1,8 +1,16 @@
 # 交接：backend-llm（後端 B）
 
-最後更新：2026-12-02 23:20 UTC（mock 改寫完成，已回報主管）
+最後更新：2026-12-02 23:48 UTC（Sprint 01.10 三項完成，已回報主管）
 
-## 目前任務：mock 報告改寫（接手 backend-core 的 `llm/providers/mock.py`，截止 00:15 UTC）——已完成，待主管審查
+## 目前任務：Sprint 01.10（截止 00:25 UTC）——已完成，待主管審查
+- **#15 mock OI 用詞**：`mock.py` 新增 `OI_THRESHOLDS`（照 derivatives-positioning SKILL 表格：BTC/ETH 24h 3%／8%、7d 10%／20%；山寨幣 24h 5%／15%、7d 20%／40%）與 `oi_level`／`oi_phrase`。未達門檻寫「OI 增加但未達明顯變動」，明顯／劇烈照寫；只有價格（1 倍／2 倍 ATR）與 OI 都明顯時才命名象限。7d 6.71% 現在寫「價格在兩倍日波動內持平、OI 增加但未達明顯變動」。
+- **#14 mock 延遲**：`MockProvider(delay_s=None)` 讀 `SNIFFALPHA_MOCK_DELAY_SECONDS`（預設 0、非法值 0、上限 30 秒），每次 `generate` 前 `asyncio.sleep`。
+- **#7 Anthropic effort**：`AnthropicProvider(effort=None, step_effort=None)`，預設 `DEFAULT_STEP_EFFORT = {"report-writer": "high"}`，其餘 step 不送 effort（沿用 API 預設）。參數位置 `output_config.effort`，依官方 SDK（`BetaOutputConfigParam.effort`）與 claude-api skill 文件。
+- 測試：新增 `tests/test_mock_provider.py`（23 項）；`tests/test_llm_providers.py` 加 effort 測試 5 項。
+- 驗收（23:45 UTC）：`uv run pytest` 254 passed、`uv run ruff check` 通過；`mock_compat.py --live` 全部 OK、0 warning；fuzz 120 次 0 問題。
+- 文件：`docs/backend/llm-providers.md`（Anthropic effort、§6.5 mock 延遲、測試清單）、`docs/backend/report-pipeline.md` Mock 段落的 OI 門檻說明。
+
+## 前一任務：mock 報告改寫（已完成並交付）
 - 依 `docs/handoff/crypto-researcher.md`「mock 審閱」20 項、report-writer 1.1.0、derivatives-positioning／cross-market-premium／options-sentiment 1.2.0、daily-brief 1.1.0 改寫 mock。
 - 硬性條件結果（23:18 UTC）：`scratchpad/mock_compat.py --live` 的 3 個 eval case、BTC／ETH／SOL 深度報告、晨報全部 passed 且 0 warning；`uv run pytest` 208 passed；`uv run ruff check` 通過。另用隨機刪減／改動證據跑 120 次（`scratchpad/fuzz.py`）沒有例外、沒有 warning。
 - 建構子仍無必填參數；`name="mock"`、`model="mock-v1"`、`is_mock=True`、`DISCLAIMER` 不變。

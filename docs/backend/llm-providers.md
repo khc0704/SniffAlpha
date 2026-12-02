@@ -7,7 +7,7 @@
 | 檔案 | 職責 |
 |---|---|
 | `llm/providers/base.py` | `Provider` protocol、`LlmRequest`、`LlmResult`、`ProviderError`（backend-core 擁有） |
-| `llm/providers/mock.py` | 規則式 mock（backend-core 擁有） |
+| `llm/providers/mock.py` | 規則式 mock（backend-llm 擁有；規則概念見 `report-pipeline.md` 的 Mock 段落） |
 | `llm/providers/registry.py` | `build_provider(name, *, api_key, model)`；共用常數（逾時、重試次數、供應商顯示名稱）與錯誤轉換 helper |
 | `llm/providers/gemini.py` | `GeminiProvider`，官方 `google-genai` |
 | `llm/providers/anthropic.py` | `AnthropicProvider`，官方 `anthropic` |
@@ -86,6 +86,10 @@ resolve_provider(db, user, provider=None)
 - 模型取 `ANTHROPIC_MODEL`，預設 `claude-opus-5-5`；`max_tokens` 16000（含 thinking）。
 - 先看 `stop_reason` 再讀內容：`refusal` → `ProviderError`（訊息帶 `stop_details.category`，例如 `cyber`）；`max_tokens` → 截斷錯誤。
 - SDK 2.x 以 `Authorization: Bearer` 送出 API key（不是 `x-api-key`），這是 SDK 行為。
+- **effort**：官方 SDK 的參數位置是 `output_config.effort`（`low`／`medium`／`high`／`xhigh`／`max`，GA，不需 beta header；SDK 型別 `BetaOutputConfigParam.effort`）。它控制 thinking 深度與整體 token 花費，和 `format` 放在同一個 `output_config` 物件裡。
+  - 預設：`DEFAULT_STEP_EFFORT = {"report-writer": "high"}`。最後的整合報告最需要推理品質，所以固定用 `high`；其他 skill 不送 `effort`，沿用 API 預設（Claude Opus 5.5 的預設是 `medium`），行為與改版前相同。
+  - 建構子參數：`effort`（套用到沒有個別設定的 step）與 `step_effort`（step 名稱 → 等級，傳入時**取代**預設對照；傳 `{}` 代表 report-writer 也不送）。step 名稱就是 `LlmRequest.step`（skill 名稱）。不在五個等級內的值在建構時就丟 `ValueError`，不會等到呼叫 API 才 400。
+  - 目前 `registry.build_provider` 不傳這兩個參數，所以線上行為是「report-writer `high`、其餘 API 預設」。之後要做成設定項時，從 registry 傳入即可，不用改 provider。
 
 ### OpenAI（`openai`）
 - Responses API：`client.responses.create(model, instructions=system, input=user, store=False, text={"format": {"type": "json_schema", "name": schema_name, "schema": schema, "strict": True}})`。
@@ -129,13 +133,21 @@ resolve_provider(db, user, provider=None)
 
 Anthropic、OpenAI 同理（`ANTHROPIC_API_KEY`／`ANTHROPIC_MODEL`、`OPENAI_API_KEY`／`OPENAI_MODEL`）。
 
+## 6.5 Mock 的展示延遲
+- `MockProvider(delay_s=None)`：`delay_s` 沒給時讀環境變數 `SNIFFALPHA_MOCK_DELAY_SECONDS`（預設 0）。每次 `generate` 先 `asyncio.sleep(delay_s)` 再回答，讓展示時看得到「生成中」畫面。
+- 延遲是**每次呼叫**的：一份深度報告約 10 次呼叫，但同一階段的 skill 平行執行，所以總延遲大約是「階段數 × delay」（目前 3 個階段），不是呼叫數 × delay。
+- 非數字、負數、NaN 視為 0；上限 30 秒，避免誤設讓報告卡住。建構時讀一次環境變數，改設定後要重啟 API。
+- 測試不受影響：沒設環境變數時是 0；延遲的測試把 `asyncio.sleep` 換成假的函式，不會真的等待。
+
 ## 7. 測試
 
 ```
 cd apps/api
-uv run pytest tests/test_llm_providers.py tests/test_llm_keys.py
+uv run pytest tests/test_llm_providers.py tests/test_llm_keys.py tests/test_mock_provider.py
 ```
 
 - 三家 SDK 底層都是 `httpx2`（不是 `httpx`），`respx` 攔不到，所以測試用 `httpx2.MockTransport` 做假的 API，透過 provider 建構子的 `http_client` 參數注入。這樣測到的是 SDK 真正送出的 HTTP 請求（URL、header、JSON body），而不只是我們傳給 SDK 的參數。
 - `test_llm_providers.py`：請求形狀（模型、schema、system 位置與 cache_control、fallback 設定、沒有 temperature、不送 context）、成功解析、token 計數、拒絕、截斷、非 JSON、HTTP 錯誤、連線錯誤、逾時、暫時性錯誤重試，以及錯誤訊息不含 key。
+- `test_llm_providers.py` 另測 Anthropic effort：預設只有 report-writer 送 `high`、其他 step 不送；`effort`／`step_effort` 可覆寫；非法等級在建構時拒絕。
+- `test_mock_provider.py`：mock 的 OI 用詞依 derivatives-positioning SKILL 門檻（BTC/ETH 24h 3%／8%、7d 10%／20%；山寨幣 24h 5%／15%、7d 20%／40%），未達門檻寫「增加但未達明顯變動」而不是「沒有明顯變化」；延遲的預設值、環境變數解析與上限。
 - `test_llm_keys.py`：解析順序、只用自己的 user key、加密存放、同槽位覆寫、只回 `key_last4`、org key 限 admin、刪除權限、缺 key 的錯誤訊息、`/api/llm/status` 形狀、主 app 掛載與 CSRF。測試用記憶體 SQLite 與自己的 FastAPI app，不依賴 `conftest.py`。
