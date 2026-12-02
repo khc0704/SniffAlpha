@@ -4,6 +4,8 @@ import json
 import re
 import time
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
 from pathlib import Path
 
 import httpx
@@ -80,7 +82,6 @@ def make_user(c: TestClient, username: str, role: str, password: str = "password
 
 
 def _shift_klines(rows: list[list]) -> list[list]:
-    """Re-anchor recorded klines so the last candle is current (keeps 24h/7d windows valid)."""
     step = rows[1][0] - rows[0][0]
     now = int(time.time() * 1000) // step * step
     offset = now - rows[-1][0]
@@ -89,9 +90,19 @@ def _shift_klines(rows: list[list]) -> list[list]:
 
 
 
+def _fresh_feed(xml: bytes) -> bytes:
+    now = datetime.now(UTC)
+    counter = iter(range(10_000))
+
+    def stamp(_m: re.Match[bytes]) -> bytes:
+        published = now - timedelta(minutes=20 * next(counter) + 5)
+        return b"<pubDate>" + format_datetime(published).encode() + b"</pubDate>"
+
+    return re.sub(rb"<pubDate>[^<]*</pubDate>", stamp, xml)
+
+
 @pytest.fixture
 def sources() -> Iterator[respx.MockRouter]:
-    """All external sources answered from recorded real responses."""
     now_ms = int(time.time() * 1000)
     with respx.mock(assert_all_called=False, assert_all_mocked=True) as mock:
 
@@ -166,8 +177,10 @@ def sources() -> Iterator[respx.MockRouter]:
         mock.get("https://api.alternative.me/fng/").respond(json=load("fng.json"))
         mock.get("https://api.coingecko.com/api/v3/global").respond(json=load("cg.json"))
         mock.get("https://stablecoins.llama.fi/stablecoincharts/all").respond(json=load("llama.json"))
-        mock.get(url__regex=re.compile(r"https://(www\.)?coindesk\.com/.*")).respond(content=load("rss_coindesk.xml"))
-        mock.get(url__regex=re.compile(r"https://decrypt\.co/.*")).respond(content=load("rss_decrypt.xml"))
+        mock.get(url__regex=re.compile(r"https://(www\.)?coindesk\.com/.*")).respond(
+            content=_fresh_feed(load("rss_coindesk.xml"))
+        )
+        mock.get(url__regex=re.compile(r"https://decrypt\.co/.*")).respond(content=_fresh_feed(load("rss_decrypt.xml")))
         mock.get(url__regex=re.compile(r"https://(cointelegraph\.com|www\.theblock\.co|bitcoinmagazine\.com)/.*")).respond(
             status_code=503
         )

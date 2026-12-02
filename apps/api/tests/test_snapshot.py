@@ -99,3 +99,14 @@ def test_board_klines_overview(admin: TestClient, sources) -> None:
     assert ov["fear_greed"]["value"] == 12 and ov["btc_dominance_pct"] is not None
     assert set(ov) == {"fear_greed", "btc_dominance_pct", "total_mcap_usd", "total_mcap_change_24h_pct",
                        "stablecoin_mcap_usd", "as_of"}
+
+
+def test_news_window_and_labels(admin: TestClient, sources) -> None:
+    snap = admin.post("/api/snapshots", json={"scope": "market"}, headers=CSRF).json()
+    by_id = {e["id"]: e for e in snap["evidence"]}
+    assert by_id["news.count_48h"]["value"] > 0
+    item = by_id["news.item_1"]
+    assert item["label"] in ("新聞 1（CoinDesk）", "新聞 1（Decrypt）")
+    assert set(item["meta"]) == {"url", "source", "published_at", "summary"}
+    assert {e["message"].split(":")[0] for e in snap["errors"] if e["source"] == "rss"} == {
+        "Cointelegraph", "The Block", "Bitcoin Magazine"}
