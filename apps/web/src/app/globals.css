@@ -1,26 +1,192 @@
 @import "tailwindcss";
+@import "../styles/tokens.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Map DESIGN.md tokens (defined as CSS variables in tokens.css) into the Tailwind theme.
+   `reference` = generate utilities that point at the variables without re-emitting them. */
+@theme reference {
+  --color-*: initial;
+  --color-primary: var(--color-primary);
+  --color-on-primary: var(--color-on-primary);
+  --color-primary-dim: var(--color-primary-dim);
+  --color-accent-magenta: var(--color-accent-magenta);
+  --color-accent-violet: var(--color-accent-violet);
+  --color-accent-yellow: var(--color-accent-yellow);
+  --color-canvas: var(--color-canvas);
+  --color-surface-1: var(--color-surface-1);
+  --color-surface-2: var(--color-surface-2);
+  --color-surface-3: var(--color-surface-3);
+  --color-hairline: var(--color-hairline);
+  --color-hairline-strong: var(--color-hairline-strong);
+  --color-ink: var(--color-ink);
+  --color-ink-muted: var(--color-ink-muted);
+  --color-ink-faint: var(--color-ink-faint);
+  --color-market-up: var(--color-market-up);
+  --color-market-down: var(--color-market-down);
+  --color-semantic-success: var(--color-semantic-success);
+  --color-semantic-warning: var(--color-semantic-warning);
+  --color-semantic-danger: var(--color-semantic-danger);
+  --color-semantic-info: var(--color-semantic-info);
+  --color-chart-1: var(--color-chart-1);
+  --color-chart-2: var(--color-chart-2);
+  --color-chart-3: var(--color-chart-3);
+  --color-chart-4: var(--color-chart-4);
+  --color-chart-5: var(--color-chart-5);
+  --color-chart-6: var(--color-chart-6);
+  --color-transparent: transparent;
+
+  --font-*: initial;
+  --font-display: var(--font-display);
+  --font-ui: var(--font-ui);
+  --font-body: var(--font-body);
+  --font-mono: var(--font-mono);
+
+  --radius-*: initial;
+  --radius-none: var(--radius-none);
+  --radius-xs: var(--radius-xs);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-pill: var(--radius-pill);
+
+  --spacing-hair: var(--space-hair);
+  --spacing-xxs: var(--space-xxs);
+  --spacing-xs: var(--space-xs);
+  --spacing-sm: var(--space-sm);
+  --spacing-md: var(--space-md);
+  --spacing-lg: var(--space-lg);
+  --spacing-xl: var(--space-xl);
+  --spacing-xxl: var(--space-xxl);
+  --spacing-section: var(--space-section);
+
+  --breakpoint-*: initial;
+  --breakpoint-md: 768px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-wide: 1920px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+/* ---------- typography utilities (DESIGN.md › Typography) ---------- */
+@utility t-display-xl { font: var(--type-display-xl); letter-spacing: var(--type-display-xl-ls); text-transform: uppercase; }
+@utility t-display-lg { font: var(--type-display-lg); letter-spacing: var(--type-display-lg-ls); text-transform: uppercase; }
+@utility t-headline { font: var(--type-headline); letter-spacing: var(--type-headline-ls); }
+@utility t-title { font: var(--type-title); letter-spacing: var(--type-title-ls); }
+@utility t-label { font: var(--type-label); letter-spacing: var(--type-label-ls); text-transform: uppercase; }
+@utility t-body-lg { font: var(--type-body-lg); }
+@utility t-body { font: var(--type-body); }
+@utility t-body-sm { font: var(--type-body-sm); }
+@utility t-caption { font: var(--type-caption); letter-spacing: var(--type-caption-ls); }
+@utility t-data-xl { font: var(--type-data-xl); letter-spacing: var(--type-data-xl-ls); font-variant-numeric: tabular-nums; }
+@utility t-data { font: var(--type-data); font-variant-numeric: tabular-nums; }
+@utility t-data-sm { font: var(--type-data-sm); font-variant-numeric: tabular-nums; }
+@utility t-button { font: var(--type-button); letter-spacing: var(--type-button-ls); text-transform: uppercase; }
+@utility t-code { font: var(--type-code); }
+/* Chinese strings never get letter-spacing (DESIGN.md: 中文不加字距) */
+@utility zh { letter-spacing: 0; }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* ---------- shapes ---------- */
+@utility chamfer-sm { --chamfer: var(--chamfer-sm); clip-path: polygon(0 0, calc(100% - var(--chamfer)) 0, 100% var(--chamfer), 100% 100%, var(--chamfer) 100%, 0 calc(100% - var(--chamfer))); }
+@utility chamfer-md { --chamfer: var(--chamfer-md); clip-path: polygon(0 0, calc(100% - var(--chamfer)) 0, 100% var(--chamfer), 100% 100%, var(--chamfer) 100%, 0 calc(100% - var(--chamfer))); }
+@utility chamfer-lg { --chamfer: var(--chamfer-lg); clip-path: polygon(0 0, calc(100% - var(--chamfer)) 0, 100% var(--chamfer), 100% 100%, var(--chamfer) 100%, 0 calc(100% - var(--chamfer))); }
+
+@layer base {
+  html { color-scheme: dark; }
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font: var(--type-body);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
   }
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    box-shadow: 0 0 12px rgb(0 240 255 / 0.35);
+  }
+  ::selection { background: var(--color-primary-dim); color: var(--color-ink); }
+  a { color: var(--color-primary); text-underline-offset: 3px; }
+  input, select, textarea, button { font: inherit; color: inherit; }
+  table { border-collapse: collapse; }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  /* Chamfered frame with a 1px border: outer layer = border color, inner layer = fill (DESIGN.md › Chamfer Geometry) */
+  .frame { position: relative; padding: 1px; background: var(--frame-border, var(--color-hairline)); }
+  .frame > .frame-inner { background: var(--frame-fill, var(--color-surface-1)); height: 100%; }
+  .frame.chamfer-sm > .frame-inner { clip-path: inherit; }
+  .frame.chamfer-md > .frame-inner { clip-path: inherit; }
+  .frame.chamfer-lg > .frame-inner { clip-path: inherit; }
+
+  /* HUD corner brackets: 8px × 1px in primary-dim */
+  .hud { position: relative; }
+  .hud::before, .hud::after {
+    content: ""; position: absolute; width: 8px; height: 8px; pointer-events: none;
+    border-color: var(--color-primary-dim); border-style: solid; z-index: 1;
+  }
+  .hud::before { top: 4px; left: 4px; border-width: 1px 0 0 1px; }
+  .hud::after { bottom: 4px; right: 4px; border-width: 0 1px 1px 0; }
+  .hud > .hud-tr, .hud > .hud-bl { position: absolute; width: 8px; height: 8px; pointer-events: none; border: 0 solid var(--color-primary-dim); z-index: 1; }
+  .hud > .hud-tr { top: 4px; right: 4px; border-width: 1px 1px 0 0; }
+  .hud > .hud-bl { bottom: 4px; left: 4px; border-width: 0 0 1px 1px; }
+
+  .glow-neon { box-shadow: var(--glow-neon); }
+  .brand-text { background: var(--gradient-brand); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  .bg-grid {
+    background-color: var(--color-canvas);
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .scanlines { position: fixed; inset: 0; pointer-events: none; background: var(--scanline); z-index: 60; }
+
+  .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: var(--radius-pill); background: currentColor; flex: none; }
+  .status-dot.is-live { animation: sa-breathe 2s ease-in-out infinite; }
+
+  .flash-up { animation: sa-flash-up var(--dur-flash) var(--ease-out); }
+  .flash-down { animation: sa-flash-down var(--dur-flash) var(--ease-out); }
+  .evidence-highlight { animation: sa-evidence 1.6s var(--ease-out); }
+
+  .skeleton { background: linear-gradient(90deg, var(--color-surface-2), var(--color-surface-3), var(--color-surface-2)); background-size: 200% 100%; animation: sa-shimmer 1.4s linear infinite; }
+
+  .spin-square { width: 12px; height: 12px; border: 2px solid currentColor; animation: sa-spin 0.9s linear infinite; flex: none; }
+
+  .prose-report { font: var(--type-body-lg); max-width: 72em; color: var(--color-ink); }
+  .prose-report p { margin: 0 0 var(--space-md); }
+  .prose-report ul, .prose-report ol { margin: 0 0 var(--space-md); padding-left: 1.4em; }
+  .prose-report ul { list-style: square; }
+  .prose-report ol { list-style: decimal; }
+  .prose-report li { margin: 2px 0; }
+  .prose-report li::marker { color: var(--color-primary-dim); }
+  .prose-report strong { color: var(--color-ink); font-weight: 700; }
+  .prose-report code { font: var(--type-code); background: var(--color-surface-3); padding: 1px 4px; border-radius: var(--radius-xs); color: var(--color-primary); }
+  .prose-report h1, .prose-report h2, .prose-report h3, .prose-report h4 { font: var(--type-title); margin: var(--space-lg) 0 var(--space-sm); }
+  .prose-report table { width: 100%; margin: 0 0 var(--space-md); font: var(--type-data-sm); }
+  .prose-report th { background: var(--color-surface-2); color: var(--color-ink-muted); text-align: left; padding: 6px var(--space-md); font: var(--type-label); }
+  .prose-report td { border-bottom: 1px solid var(--color-hairline); padding: 6px var(--space-md); }
+  .prose-report blockquote { border-left: 2px solid var(--color-primary-dim); padding-left: var(--space-md); color: var(--color-ink-muted); }
+
+  .progress-indeterminate { background: var(--gradient-brand); background-size: 200% 100%; animation: sa-progress 1.6s linear infinite; }
+}
+
+@keyframes sa-breathe { 0%, 100% { box-shadow: 0 0 0 0 transparent; opacity: 1; } 50% { box-shadow: 0 0 8px 1px currentColor; opacity: 0.75; } }
+@keyframes sa-flash-up { from { background-color: color-mix(in srgb, var(--color-market-up) 15%, transparent); } to { background-color: transparent; } }
+@keyframes sa-flash-down { from { background-color: color-mix(in srgb, var(--color-market-down) 15%, transparent); } to { background-color: transparent; } }
+@keyframes sa-evidence { 0% { background-color: color-mix(in srgb, var(--color-primary) 22%, transparent); } 100% { background-color: transparent; } }
+@keyframes sa-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes sa-spin { to { transform: rotate(360deg); } }
+@keyframes sa-progress { from { background-position: 200% 0; } to { background-position: 0 0; } }
+@keyframes sa-glitch {
+  0%, 100% { transform: none; text-shadow: none; clip-path: none; }
+  20% { transform: translate(-2px, 1px); text-shadow: 2px 0 var(--color-accent-magenta), -2px 0 var(--color-primary); }
+  40% { transform: translate(2px, -1px); clip-path: inset(10% 0 40% 0); }
+  60% { transform: translate(-1px, 0); clip-path: inset(55% 0 5% 0); text-shadow: -2px 0 var(--color-accent-magenta); }
+  80% { transform: none; clip-path: none; }
+}
+.glitching { animation: sa-glitch 280ms steps(2, end) 1; }
+
+/* DESIGN.md › Motion: reduce → no glitch, breathing, scanlines or flashes; keep color only */
+@media (prefers-reduced-motion: reduce) {
+  .scanlines { display: none; }
+  .status-dot.is-live, .flash-up, .flash-down, .glitching, .skeleton, .progress-indeterminate, .evidence-highlight, .spin-square { animation: none !important; }
+  .evidence-highlight { background-color: color-mix(in srgb, var(--color-primary) 12%, transparent); }
+  *, *::before, *::after { transition-duration: 0ms !important; scroll-behavior: auto !important; }
 }
