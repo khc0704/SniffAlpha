@@ -1,6 +1,6 @@
 # 交接檔：backend-core（後端 A）
 
-最後更新：2026-12-02 23:39 UTC
+最後更新：2026-12-02 23:53 UTC
 
 ## 已完成
 - M1：設定（`config.py`）、模型（`models.py`）、Alembic 初始 migration（`migrations/versions/bc3cf3615401_initial_schema.py`，啟動時自動 `upgrade head`）、argon2 認證、`sa_session` cookie（7 天滑動）、CSRF middleware（`main.py`）、角色、admin 使用者管理、bootstrap admin、`/api/health`、`/api/system/sources`、CLI（`serve`、`create-admin`、`sync-instruments`）。
@@ -100,6 +100,18 @@
 - `uv run pytest` 223 passed、`ruff check` 全過（23:37）。
 - 延到 Sprint 02：中價與 as_of 時間差檢查、`first_seen_at`／退出門檻、上下架公告。
 - `_Ev` 沒有 `as_of` 方法了（v0.9 拿掉穩定幣與價差的時間差檢查後不再需要）。
+
+## Sprint 01.10（23:43 起，截止 00:25）
+已完成：
+- **#22 hack_news 回顧報導過濾**（契約 v0.10，研究員三步驟規則）：`radar.classify_hack_headline(title, base)` 回 `victim`／`stolen_dump`／`incidental`／None。步驟 1 回顧／後續字詞（`HACK_RETROSPECTIVE`）、步驟 2 after 子句＋即時反應動詞、步驟 3 受害者歸屬（A 類資產／V 類受害者，大幣只認鏈詞）。high 只看 victim 新聞的媒體數。關鍵字加 hacker、hackers、drain、drains。我加的兩點：A 類位置的幣名後 0–2 字內接鏈詞仍算受害者（「hack of Solana bridge」）；「順帶提到」需關鍵字與幣名同子句（主管先前的保守規則）。細節與表格在 `docs/backend/radar.md`。
+- 測試：`tests/test_radar.py::HACK_CASES`（研究員 P1–P3、N1–N3、X1–X8 與中文回顧例句，含 THORChain 標題不觸發）、`test_hack_news_severity_by_attribution`。
+- 用 23:51 的 122 則真實新聞驗證：8 則含關鍵字的標題全部不觸發（THORChain、Binance 法院令、資金歸還等）。
+- **#16 OKX 爆倉分頁**：`okx.liquidations(base, since_ms)` 回 `(details, truncated)`；整頁滿 100 筆且最早一筆仍在 24h 內就用 `after=<最早 ts>` 往回翻，最多 3 頁（`LIQUIDATION_MAX_PAGES`）。實測 OKX `after` 不含該毫秒。第 2、3 頁失敗保留已取得的頁並標 truncated。`snapshot.deriv_evidence` 傳入 24h cutoff；note 文字改為每頁 100 筆、最多 3 頁。
+- conftest 的爆倉 fixture 依 `after` 平移（模擬更早的頁），預設情境 3 頁都在 24h 內 → truncated true、records 300。新增測試：不足一頁、超出 24h 停止翻頁（驗證 `after` 參數與 records／coverage_from）、後續頁失敗。
+- 實測 23:51：BTC 300 筆只涵蓋到 21:45，`truncated=true`。
+- `docs/backend/snapshot-and-evidence.md` 爆倉段落、`docs/backend/radar.md` hack 判定章節與門檻表已更新。
+- `uv run pytest` 266 passed、`ruff check` 全過；23:51 重啟 API，`/api/radar` 200（觀察清單 5 檔目前無事件）、snapshots／scoreboard／decisions／system/sources 200。
+- 未做：市場層級 `exchange_hack`（backlog #25）。
 
 ## 給其他成員的請求
 - backend-quality：契約 §4.3 對 `news_number` 是否算 traced 的寫法有歧義（「必須能對應到數值證據」vs.「警告不影響 passed」）；我的實作是算 traced＋警告，請與主管確認。

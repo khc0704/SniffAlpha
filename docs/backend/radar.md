@@ -96,7 +96,7 @@ GET /api/radar[?symbols=...]
 新聞證據本身只有 48 小時內的項目（`news_evidence`）。每則標題由 `classify_hack_headline(title, base)` 判定，回傳 `victim`、`stolen_dump`、`incidental` 或 `None`（不觸發）。所有比對都不分大小寫，只看標題；幣名集合是 base（大小寫須相符）加上 `rss.COIN_NAMES`。
 
 1. 前置：標題要命中 `hack_keywords`，且 `rss.matches_coin` 判定提到該幣。
-2. 步驟 1，回顧／後續：命中 `HACK_RETROSPECTIVE` 就排除。涵蓋時間距離（anniversary、N years after、recap…）、法律後續（sentenced、court、seiz*…）、資金追回（returned、recover*、bounty、launder*…）、漏洞揭露（patch*、disclos*、audit*…）、恢復營運（reopen*、restor*、resum*…）、「linked/tied to … hack」、統計文（「hacks … in H1／totaled」），以及中文的 週年、回顧、事件後、追回、判刑、洗錢、已修復 等。
+2. 步驟 1，回顧／後續：命中 `HACK_RETROSPECTIVE` 就排除。涵蓋時間距離（anniversary、N years after、recap…）、法律後續（sentenced、court、seiz*…）、資金追回（returned、recover*、bounty、launder*…）、漏洞揭露（patch*、audit* finds／reveals、responsibly disclosed、bug fixed…；單獨的 audited、discloses、fixed-rate 不排除，研究員 23:51 更正）、恢復營運（reopen*、restor*、resum*…）、「linked/tied to … hack」、統計文（「hacks … in H1／totaled」），以及中文的 週年、回顧、事件後、追回、判刑、洗錢、已修復 等。
 3. 步驟 2，after 子句：每一個關鍵字前面 8 個字內都有 after／following／since／amid／in the wake of／post-（中間沒有 `. ; : | —`），而且整句沒有即時反應動詞（`HACK_LIVE_REACTION`：halt*、paus*、suspend*、disabl*、confirm*、investigat*、lost…），就排除。
 4. 步驟 3，受害者歸屬：
    - 資產（A 類）：幣名前面緊接 in／of／worth (of)／stolen／into／to／for（中間可夾金額），或後面緊接 stolen／taken。
@@ -113,6 +113,7 @@ GET /api/radar[?symbols=...]
 - high 只看 `victim` 新聞的媒體數與新鮮度；detail 列出所有命中新聞的媒體。medium 的 title 加「（待確認）」，detail 結尾「待確認是否為新事件」。
 - 「順帶提到」要求同一子句是主管先前的保守規則，與研究員規則並用，避免「Solana rallies 8%; Bybit hacked wallet…」這類標題觸發。
 - 交易所被駭（例如 Bybit）在這套規則下不會算進 BTC、ETH；市場層級的 `exchange_hack` 訊號列在 backlog #25。
+- 23:51 用 122 則真實新聞檢驗，含關鍵字的 8 則都不是被掃描幣種本身的新安全事件：Perplexity AI hacker（非加密）、Binance 被駭資金歸還（兩則）、Binance 對駭客發法院命令（兩則，提到 Bitcoin）、Binance 執行長為北韓駭客事件道歉、THORChain 在 Bybit 被駭後恢復 Ether 交易、USD1 管理方從 Binance 駭客錢包移出資金。沒有被排除掉的新事件。
 - 測試 `tests/test_radar.py::HACK_CASES` 收錄研究員的例句（P1–P3、N1–N3、X1–X8）與回顧類中文例句。
 
 ## 延到 Sprint 02

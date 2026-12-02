@@ -74,6 +74,9 @@ HACK_CASES = [
     ("Exchange halts withdrawals following $50M exploit on Solana bridge", "SOL", "victim"),
     ("Solana bridge hacked, $20M drained", "SOL", "victim"),
     ("Solana 跨鏈橋遭駭", "SOL", "victim"),
+    ("Audited Solana lending protocol Lumen exploited for $12M", "SOL", "victim"),
+    ("FOO Protocol discloses $5M exploit, pauses contracts", "FOO", "victim"),
+    ("Solana fixed-rate protocol Lumen drained of $3M", "SOL", "victim"),
     ("ZedEx hacked; attacker dumps stolen FOO tokens", "FOO", "stolen_dump"),
     ("ZedEx hack rattles FOO holders", "FOO", "incidental"),
     ("ZedEx hack: FOO holders brace for volatility", "FOO", None),
@@ -94,6 +97,8 @@ HACK_CASES = [
     ("Solana rallies 8%; Bybit hacked wallet moves funds", "SOL", None),
     ("Solana ETF approved - exchange drained overnight", "SOL", None),
     ("Solana hackathon winners", "SOL", None),
+    ("Solana validator bug fixed after white hat disclosure, no funds lost", "SOL", None),
+    ("Audit finds Solana bridge exploit was a false alarm", "SOL", None),
 ]
 
 

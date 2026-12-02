@@ -222,6 +222,14 @@
 
 news-triage 升 1.1.0，新增同樣的判斷段落，讓報告與雷達的口徑一致。
 
+實作狀態（23:51 UTC）：
+- backend-core 已實作為 `radar.classify_hack_headline`，見 `docs/backend/radar.md`「hack_news 標題判定」。我的 14 句例句都已寫成測試；拿 122 則真實新聞檢驗，含關鍵字的 8 則都不觸發。
+- 主管在契約 v0.10 把關鍵字加入 hacker、hackers、drain、drains。
+- 後端比原型多兩處，我都同意：
+  - A 類位置的幣名後面接鏈詞時，仍算受害者（例如「hack of Solana bridge」）。
+  - 判為「順帶提到」時，關鍵字與幣名必須在同一子句。
+- 我更正了原型：步驟 1 的 `audit*`、`disclos*`、`fixed` 太寬，會漏掉新事件首發標題（例如「Audited protocol X exploited」「X discloses $5M exploit」「fixed-rate protocol」）。已請 backend-core 收窄成「audit finds」「responsibly disclosed」「bug fixed」這類寫法，並補上對應的測試例句。
+
 **給主管決定的契約事項：**交易所被駭（例如 Bybit）在這套規則下不算任何幣的事件，但它對全市場有系統性影響。建議新增市場層級訊號 `exchange_hack`（`symbol = null`），條件是標題主詞為交易所，加上駭客字眼與即時反應動詞。需要一份交易所名稱清單。
 
 ---

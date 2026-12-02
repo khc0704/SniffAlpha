@@ -42,6 +42,9 @@
 - 規則的 regex 原型：`/tmp/claude-0/-home-user-SniffAlpha/d7117ae4-2aca-550a-b156-afcef3c348e5/scratchpad/hack_rules.py`（scratchpad 可能被清掉；規則本身完整記在 RESEARCH_NOTES「hack_news：新事件與後續報導」）。執行方式：`python3 -I <該檔>`，14 句都符合預期。
 - `news-triage` 升 1.1.0：新增「駭客新聞：新事件或後續報導」段落；步驟 2 與常見錯誤同步。`llm/README.md` 版本紀錄加一列。後端 `parse_skill` 解析為 1.1.0。
 - RESEARCH_NOTES：新增上述段落；§0「尚未採納」加第 4 項市場層級 `exchange_hack`。
+- 23:51：backend-core 已實作 `radar.classify_hack_headline`，見 `docs/backend/radar.md`。它比原型多兩處（A 類幣名接鏈詞仍算受害者；順帶提到須同一子句），我都同意。
+- 我已請它把步驟 1 的 `audit*`、`disclos*`、`fixed` 收窄，並補 3 句保留例句、1 句排除例句。
+- 待回覆：真實新聞中被排除的 8 則裡，有沒有真正的新事件。下一位接手時，先看 radar.md 有沒有寫上這個結果。
 
 ## 進行中
 - 無。
