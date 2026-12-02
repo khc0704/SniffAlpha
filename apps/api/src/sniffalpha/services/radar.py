@@ -31,7 +31,8 @@ MAJORS = ("BTC", "ETH")
 THRESHOLDS: dict[str, Any] = {
     "usdt_discount_below": 0.995,
     "usdt_premium_above": 1.005,
-    "hack_keywords": r"\b(?:hack|hacked|exploit|exploited|drained|security breach|data breach)\b|駭|漏洞",
+    "hack_keywords": r"\b(?:hack|hacked|hacker|hackers|exploit|exploited|drain|drains|drained|security breach"
+                     r"|data breach)\b|駭|漏洞",
     "hack_high_sources": 2,
     "hack_high_within_hours": 24,
     "funding_pctl_high": 98,
@@ -168,7 +169,7 @@ HACK_ECOSYSTEM_WORDS = (r"(?:network|chain|mainnet|consensus|client|validators?|
 HACK_DUMP = r"\b(?:dump\w*|sell\w*|sold|offload\w*)\b"
 HACK_CLAUSE_SPLIT = r"[,;:!?|，。；：！？｜]|\s[-–—]\s"
 _WORD = r"[\w$€.,%'’]+"
-_GAP = r"[\s\-–/\"“”()]+"
+_GAP = r"(?:[\s/\"“”()]|(?<=\w)[-–](?=\w))+"
 
 
 def classify_hack_headline(title: str, base: str) -> str | None:

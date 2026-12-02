@@ -90,6 +90,8 @@ scripts/e2e-screenshots.cjs  Playwright 端到端流程與截圖
 - `/decisions`：決策紀錄，見 `decisions.md`。
 - 事件雷達：看板數據磚與觀察清單之間、單幣頁數據磚下方，見 `radar.md`。報告頁回饋列與單幣頁按鈕列也有「記錄決策」入口。
 
+**K 線表格檢視（圖表的無障礙替代）**：`KlineChart` 頂部讀數列右側有 `TABLE 表格` 切換鈕（`aria-pressed`、開啟時 `aria-controls` 指向表格），切到表格時圖表容器只加 `hidden` 不卸載，lightweight-charts 實例與資料不重建，切回時由 `autoSize` 依新尺寸重畫；讀數列換成一行說明。`components/charts/kline-table.tsx` 的 `KlineTable` 取同一份 `useKlines` 資料，依時間新到舊取最近 `KLINE_TABLE_ROWS`（20）根，欄位為時間（`fmtDateTime` 台北時間）、開高低收（`fmtPrice`）、漲跌（收盤相對開盤，與十字游標讀數同一定義，因此顏色與 K 棒紅綠一致；用 `Change` 呈現 ▲▼、正負號與 `text-market-up`／`text-market-down`）、成交量（以幣計，`fmtCompactUsd` 去掉 `$`）。表格用 `.data-table`、`<caption class="sr-only">`、表頭 `<Zh>`；外層是 `relative overflow-x-auto` 並設 `tabIndex=0`、`role="region"`，手機上表格在容器內水平捲動而頁面不加寬，鍵盤使用者也能聚焦後用方向鍵捲動。切換狀態存在模組變數，週期切換造成元件重新掛載時仍保留使用者的選擇，重新整理頁面後回到圖表。
+
 ## 驗證
 ```bash
 cd apps/web

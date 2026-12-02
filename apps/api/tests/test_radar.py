@@ -56,26 +56,64 @@ def test_hack_news_severity_and_keywords() -> None:
     assert two["hack_news"]["severity"] == "high" and "（待確認）" not in two["hack_news"]["title"]
     old = signals([news(1, "Solana bridge exploit", "CoinDesk"), news(2, "Solana exploit recap", "Decrypt", 30)])
     assert old["hack_news"]["severity"] == "medium" and old["hack_news"]["title"].endswith("（待確認）")
-    btc = signals([news(1, "Bitcoin exchange hacked", "CoinDesk"), news(2, "Bitcoin exchange hack", "Decrypt")],
+    btc = signals([news(1, "Bitcoin Core node bug exploited", "CoinDesk"), news(2, "Bitcoin network hacked", "Decrypt")],
                   "BTCUSDT", "BTC")
     assert btc["hack_news"]["severity"] == "medium"
-    for title in ("SOL breaches $300", "Solana hackathon winners", "Court orders to Solana hackers",
+    for title in ("SOL breaches $300", "Solana hackathon winners", "Court orders Solana hackers to pay",
                   "DeFi protocol drained of $5M", "Solana hits new high"):
         assert "hack_news" not in signals([news(1, title, "CoinDesk")]), title
     assert "hack_news" in signals([news(1, "Solana wallet provider reports data breach", "CoinDesk")])
+    assert "hack_news" in signals([news(1, "Hackers drain $11M from FOO Protocol", "CoinDesk")], "FOOUSDT", "FOO")
 
 
-def test_hack_news_skips_retrospectives_and_other_clauses() -> None:
+HACK_CASES = [
+    ("Solana lending protocol Lumen Finance exploited for $40M", "SOL", "victim"),
+    ("Ethereum client bug exploited, some validators knocked offline", "ETH", "victim"),
+    ("FOO Protocol treasury drained of $11M in multisig attack", "FOO", "victim"),
+    ("Hackers drain $11M from FOO Protocol", "FOO", "victim"),
+    ("Exchange halts withdrawals following $50M exploit on Solana bridge", "SOL", "victim"),
+    ("Solana bridge hacked, $20M drained", "SOL", "victim"),
+    ("Solana 跨鏈橋遭駭", "SOL", "victim"),
+    ("ZedEx hacked; attacker dumps stolen FOO tokens", "FOO", "stolen_dump"),
+    ("ZedEx hack rattles FOO holders", "FOO", "incidental"),
+    ("ZedEx hack: FOO holders brace for volatility", "FOO", None),
+    ("EXCLUSIVE: How THORChain reopened Ether trading after the $1.5B Bybit hack", "ETH", None),
+    ("ZedEx hacked; attacker swaps stolen funds into ETH", "ETH", None),
+    ("Lumen Finance exploiter sentenced to 5 years over Solana DeFi hack", "SOL", None),
+    ("$1.5B in ETH stolen in Bybit hack", "ETH", None),
+    ("Crypto hacks totaled $2.1B in H1, Ethereum protocols hit hardest", "ETH", None),
+    ("Ethereum DeFi protocol Lumen exploited for $8M", "ETH", None),
+    ("Bybit says Ether cold wallet hacked", "ETH", None),
+    ("Tether freezes $9M in USDT linked to ZedEx hack", "USDT", None),
+    ("ZedEx hacked; attacker swaps stolen funds into FOO", "FOO", None),
+    ("Solana DeFi protocol since exploit: one year on", "SOL", None),
+    ("Bitcoin exchange: how users recovered funds after hack", "BTC", None),
+    ("Solana 跨鏈橋遭駭事件後首度重啟", "SOL", None),
+    ("回顧：Solana 跨鏈橋遭駭", "SOL", None),
+    ("Solana 漏洞事件一週年", "SOL", None),
+    ("Solana rallies 8%; Bybit hacked wallet moves funds", "SOL", None),
+    ("Solana ETF approved - exchange drained overnight", "SOL", None),
+    ("Solana hackathon winners", "SOL", None),
+]
+
+
+def test_hack_headline_classification() -> None:
+    for title, base, want in HACK_CASES:
+        assert radar.classify_hack_headline(title, base) == want, title
+
+
+def test_hack_news_severity_by_attribution() -> None:
     thorchain = "EXCLUSIVE: How THORChain reopened Ether trading after the $1.5B Bybit hack"
     assert "hack_news" not in signals([news(1, thorchain, "Cointelegraph")], "ETHUSDT", "ETH")
-    for title in ("Bitcoin exchange: how users recovered funds after hack", "Solana DeFi protocol since exploit: one year on",
-                  "Solana 跨鏈橋遭駭事件後首度重啟", "回顧：Solana 跨鏈橋遭駭", "Solana 漏洞事件一週年",
-                  "Solana rallies 8%; Bybit hacked wallet moves funds", "Solana ETF approved - exchange drained overnight"):
-        base, symbol = ("BTC", "BTCUSDT") if title.startswith("Bitcoin") else ("SOL", "SOLUSDT")
-        assert "hack_news" not in signals([news(1, title, "CoinDesk")], symbol, base), title
-    for title in ("Solana bridge hacked, $20M drained", "Bybit says Ether cold wallet hacked", "Solana 跨鏈橋遭駭"):
-        base, symbol = ("ETH", "ETHUSDT") if "Ether" in title else ("SOL", "SOLUSDT")
-        assert "hack_news" in signals([news(1, title, "CoinDesk")], symbol, base), title
+    dump = signals([news(1, "ZedEx hacked; attacker dumps stolen FOO tokens", "CoinDesk"),
+                    news(2, "Attacker sells stolen FOO after ZedEx hack, halts nothing", "Decrypt")], "FOOUSDT", "FOO")
+    assert dump["hack_news"]["severity"] == "medium"
+    eth = signals([news(1, "Ethereum client bug exploited, some validators knocked offline", "CoinDesk"),
+                   news(2, "Ethereum consensus client exploited", "Decrypt")], "ETHUSDT", "ETH")
+    assert eth["hack_news"]["severity"] == "medium"
+    foo = signals([news(1, "Hackers drain $11M from FOO Protocol", "CoinDesk"),
+                   news(2, "FOO Protocol treasury drained of $11M in multisig attack", "Decrypt")], "FOOUSDT", "FOO")
+    assert foo["hack_news"]["severity"] == "high"
 
 
 def test_funding_extreme_pctl_branch() -> None:

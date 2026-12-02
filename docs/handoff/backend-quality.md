@@ -1,8 +1,20 @@
 # 交接檔：backend-quality（後端 C）
 
-最後更新：2026-12-02 23:04 UTC
+最後更新：2026-12-02 23:49 UTC
 
-## 目前任務：Sprint 01.7 決策紀錄 v0 後端（截止 00:15 UTC）
+## 目前任務：Sprint 01.10 #10 檢查器 `wording` 警告（截止 00:25 UTC）
+- 契約：CONTRACTS v0.10 §3.8（`kind` 加 `wording`）、§4.3。擁有：`llm/validator.py`、`tests/test_validator*.py`、`docs/backend/validator.md`。
+- 已完成（23:48）：
+  - `validator.py`：`_SIMPLIFIED_ONLY`（340 個只屬於簡體的字，含契約列的 15 個範例）、`_CERTAINTY_WORD`（契約 8 個禁用詞）、`_CERTAINTY_EXEMPT`（先遮掉 `保證金`、`無風險利率`，以及緊接在 不／未／非／無法／不能／沒有 之後的禁用詞）。`_wording_hits` 依位置排序，`validate_report` 對每個文字欄位呼叫，沿用既有 `warn()` 去重，所以同一 token 只警告一次；不影響 `passed`。
+  - 選字驗證：整個 repo 的繁體語料（docs、llm、apps/web/src、apps/api/src、tests）逐字比對，除了 CONTRACTS 列出的範例外 0 命中。刻意排除的繁簡共用字與異體字碼位列在 `docs/backend/validator.md` §5.3。
+  - 新 fixture：`apps/api/tests/fixtures/validator/mock_coin_deep_dive_btc.json`（報告 #39）、`mock_daily_brief.json`（#37），取自 127.0.0.1:8000 的真實 mock 報告（output＋evidence）。
+  - `tests/test_validator.py` 63 個全過（新增：mock 報告 0 警告、簡體字逐字警告且去重、契約範例字、繁體與豁免寫法不誤報、禁用詞、跨欄位去重）。
+  - mock 相容性：eval case 3 份＋真實快照 BTC/ETH/SOL/晨報全部 passed、0 警告；8000 上報告 #32–#39 也是 0 警告。
+  - 全套 `uv run pytest` 265 passed、`uv run ruff check` 通過（23:48）。
+- 狀態：已交件。
+
+---
+# 先前任務：Sprint 01.7 決策紀錄 v0 後端（已交件）
 - 契約：CONTRACTS v0.5 §3.10 `/api/decisions`；任務單：`docs/sprints/sprint-01.md` 末段「Sprint 01.7」。
 - 本 sprint 擁有：`models.py`（只在檔尾加 `Decision`）、`migrations/versions/1f8ab3823784_decision_log.py`、`services/decisions.py`、`routers/decisions.py`、`tests/test_decisions.py`、`docs/backend/decisions.md`。`main.py` 已由 backend-core 以 try-import 註冊 `routers/decisions.py`（檔案存在就自動掛上）。
 - 已完成（23:02）：

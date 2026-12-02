@@ -7,17 +7,10 @@ export const KLINE_TABLE_ROWS = 20;
 export function KlineTable({ data, id }: { data: Kline[]; id?: string }) {
   const rows = [...data].sort((a, b) => b.t - a.t).slice(0, KLINE_TABLE_ROWS);
   return (
-    <div
-      id={id}
-      className="relative overflow-x-auto"
-      tabIndex={0}
-      role="region"
-      aria-label="K 線表格，可水平捲動"
-    >
+    <div id={id} className="relative overflow-x-auto" tabIndex={0} role="region" aria-label="K 線表格，可水平捲動">
       <table className="data-table">
         <caption className="sr-only">
-          最近 {rows.length} 根 K
-          線，台北時間，新到舊；漲跌為收盤相對開盤，成交量以幣計
+          最近 {rows.length} 根 K 線，台北時間，新到舊；漲跌為收盤相對開盤，成交量以幣計
         </caption>
         <thead>
           <tr>
