@@ -11,7 +11,7 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
 } from "react";
-import { DASH, fmtSignedPct, trendArrow, trendOf } from "@/lib/format";
+import { DASH, fmtSignedPct, trendArrow, trendOf, type Trend } from "@/lib/format";
 import type { Confidence, Direction } from "@/lib/types";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
@@ -222,16 +222,30 @@ export function Change({ value, digits = 2, className }: { value: number | null 
         className,
       )}
     >
-      <span aria-hidden>{trendArrow(t)} </span>
+      <TrendGlyph trend={t} /> 
       {fmtSignedPct(value, digits)}
     </span>
   );
 }
 
-const DIR_TEXT: Record<Direction, string> = { bullish: "▲ 看多", bearish: "▼ 看空", neutral: "◆ 中性" };
+export function TrendGlyph({ trend, className }: { trend: Trend; className?: string }) {
+  return (
+    <span className={clsx("trend-glyph", className)} aria-hidden>
+      {trendArrow(trend)}
+    </span>
+  );
+}
+
+const DIR_TREND: Record<Direction, Trend> = { bullish: "up", bearish: "down", neutral: "flat" };
+const DIR_TEXT: Record<Direction, string> = { bullish: "看多", bearish: "看空", neutral: "中性" };
 export function DirectionBadge({ direction }: { direction: Direction | null | undefined }) {
   if (!direction) return null;
-  return <span className={clsx("badge", `badge-${direction}`)}><Zh>{DIR_TEXT[direction]}</Zh></span>;
+  return (
+    <span className={clsx("badge", `badge-${direction}`)}>
+      <TrendGlyph trend={DIR_TREND[direction]} />
+      <span className="zh">{DIR_TEXT[direction]}</span>
+    </span>
+  );
 }
 
 const CONF_TEXT: Record<Confidence, string> = { high: "HIGH", medium: "MED", low: "LOW" };

@@ -187,6 +187,7 @@
   .data-table .num { text-align: right; }
   .data-table td.wrap { white-space: normal; }
 
+  .trend-glyph { display: inline-block; font-family: var(--font-body); font-size: 0.72em; line-height: 1; vertical-align: 0.1em; font-variant-numeric: normal; }
   .glow-neon { box-shadow: var(--glow-neon); }
   .glow-magenta { filter: drop-shadow(0 0 12px rgb(255 43 214 / 0.35)); }
   .brand-text { background: var(--gradient-brand); -webkit-background-clip: text; background-clip: text; color: transparent; }

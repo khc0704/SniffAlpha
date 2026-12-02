@@ -54,6 +54,10 @@ def test_extracts_signs_scales_and_basis_points() -> None:
     ]
 
 
+def test_english_words_after_numbers_are_not_time_markers() -> None:
+    assert extract_numbers("100 million、1.2 million") == [("100", 100.0), ("1.2", 1.2)]
+
+
 def test_range_dash_is_not_a_minus_sign() -> None:
     assert extract_numbers("3%-5.4%") == [("3%", 3.0), ("5.4%", 5.4)]
 
@@ -122,6 +126,8 @@ def test_news_headline_number_is_traced_with_warning() -> None:
     "價格跌破 MA200（94,500 USDT）",
     "BTC 市占回落至 57.3%",
     "價格回落 97,123.5 USDT",
+    "24h 下跌 3.12% 至 94,500 USDT",
+    "過去 200 days 的高點 97,123.5",
 ])
 def test_correct_writing_is_not_flagged(text: str) -> None:
     result = _check(text)

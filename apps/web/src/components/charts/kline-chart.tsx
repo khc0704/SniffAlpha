@@ -13,7 +13,8 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
-import { fmtCompactUsd, fmtDateTime, fmtPrice, fmtSignedPct } from "@/lib/format";
+import { fmtCompactUsd, fmtDateTime, fmtPrice, fmtSignedPct, trendOf } from "@/lib/format";
+import { TrendGlyph } from "@/components/ui/primitives";
 import type { Kline } from "@/lib/types";
 
 function token(name: string): string {
@@ -146,7 +147,7 @@ export function KlineChart({ data, height }: { data: Kline[]; height: number }) 
           </span>
           {chg !== null && (
             <span className={chg > 0 ? "text-market-up" : chg < 0 ? "text-market-down" : ""}>
-              {chg > 0 ? "▲" : chg < 0 ? "▼" : "◆"} {fmtSignedPct(chg)}
+              <TrendGlyph trend={trendOf(chg)} /> {fmtSignedPct(chg)}
             </span>
           )}
           <span>
