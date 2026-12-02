@@ -129,3 +129,26 @@ def test_recover_interrupted_reports(admin: TestClient) -> None:
     recover_interrupted_reports()
     with SessionLocal() as db:
         assert db.scalar(select(func.count(Report.id)).where(Report.status == "failed")) == 1
+
+
+def test_mock_follows_report_writer_rules(admin: TestClient, sources) -> None:
+    from sniffalpha.llm.providers.mock import DISCLAIMER
+
+    sol = wait_done(admin, admin.post("/api/reports", json={"type": "coin_deep_dive", "symbol": "SOLUSDT"},
+                                      headers=CSRF).json()["id"])
+    btc = wait_done(admin, admin.post("/api/reports", json={"type": "coin_deep_dive", "symbol": "BTCUSDT"},
+                                      headers=CSRF).json()["id"])
+    sol_headings = [s["heading"] for s in sol["output"]["sections"]]
+    btc_headings = [s["heading"] for s in btc["output"]["sections"]]
+    assert btc_headings == ["價格結構", "衍生品與槓桿", "跨市場與資金流", "消息面", "選擇權", "市場情緒與總經"]
+    assert "選擇權" not in sol_headings
+    for report in (sol, btc):
+        out = report["output"]
+        assert out["disclaimer"] == DISCLAIMER
+        assert out["portfolio_impact"] is None
+        assert not any(ch.isdigit() for ch in out["title"])
+        assert report["validation"]["passed"] is True, report["validation"]
+        assert not [w for w in report["validation"].get("warnings", []) if w["kind"] == "direction"]
+    news = [e for e in btc["evidence"] if e["id"].startswith("news.item_")]
+    assert news and news[0]["label"].startswith("新聞 1（")
+    assert news[0]["meta"]["source"] in ("CoinDesk", "Decrypt")

@@ -142,7 +142,16 @@ export function ReportsList() {
                       </Link>
                     </td>
                     <td className="t-body-sm max-md:hidden">{REPORT_TYPE_LABEL[r.type] ?? r.type}</td>
-                    <td>{r.direction ? <DirectionBadge direction={r.direction} /> : <ReportStatusTag status={r.status} />}</td>
+                    <td>
+                      {r.direction ? (
+                        <DirectionBadge direction={r.direction} />
+                      ) : (
+                        <>
+                          <span className="text-ink-muted max-md:hidden">—</span>
+                          <ReportStatusTag status={r.status} className="md:hidden" />
+                        </>
+                      )}
+                    </td>
                     <td className="max-md:hidden">
                       <ConfidenceBadge confidence={r.confidence} />
                     </td>

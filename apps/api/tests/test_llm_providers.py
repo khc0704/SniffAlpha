@@ -17,7 +17,7 @@ from sniffalpha.llm.schemas import SkillOutput, strict_json_schema
 
 API_KEY = "sk-test-SECRET-0123456789"
 SYSTEM = "你是 SniffAlpha 的研究助理。只用 ## Evidence 裡的資料。"
-USER = "## Evidence\n[{\"id\": \"deriv.funding_rate\", \"value\": 0.01}]"
+USER = '## Evidence\n[{"id": "deriv.funding_rate", "value": 0.01}]'
 SKILL_SCHEMA = strict_json_schema(SkillOutput)
 SKILL_JSON = {
     "skill": "derivatives-positioning",
@@ -82,7 +82,10 @@ def gemini_ok(text: str | None = None, finish: str = "STOP", **extra: Any) -> ht
     body = {
         "candidates": [
             {
-                "content": {"role": "model", "parts": [{"text": text if text is not None else json.dumps(SKILL_JSON)}]},
+                "content": {
+                    "role": "model",
+                    "parts": [{"text": text if text is not None else json.dumps(SKILL_JSON)}],
+                },
                 "finishReason": finish,
                 "index": 0,
             }
@@ -123,7 +126,9 @@ def anthropic_ok(text: str | None = None, stop_reason: str = "end_turn", **extra
     return httpx2.Response(200, json=body)
 
 
-def openai_ok(content: list[dict[str, Any]] | None = None, status: str = "completed", **extra: Any) -> httpx2.Response:
+def openai_ok(
+    content: list[dict[str, Any]] | None = None, status: str = "completed", **extra: Any
+) -> httpx2.Response:
     if content is None:
         content = [{"type": "output_text", "text": json.dumps(SKILL_JSON), "annotations": []}]
     body = {
@@ -134,7 +139,13 @@ def openai_ok(content: list[dict[str, Any]] | None = None, status: str = "comple
         "status": status,
         "output": [
             {"type": "reasoning", "id": "rs_1", "summary": []},
-            {"type": "message", "id": "msg_1", "role": "assistant", "status": "completed", "content": content},
+            {
+                "type": "message",
+                "id": "msg_1",
+                "role": "assistant",
+                "status": "completed",
+                "content": content,
+            },
         ],
         "usage": {
             "input_tokens": 900,
@@ -206,7 +217,9 @@ class TestGemini:
         assert (result.input_tokens, result.output_tokens) == (120, 75)
 
     async def test_prompt_blocked(self):
-        api = FakeApi(httpx2.Response(200, json={"promptFeedback": {"blockReason": "SAFETY"}, "candidates": []}))
+        api = FakeApi(
+            httpx2.Response(200, json={"promptFeedback": {"blockReason": "SAFETY"}, "candidates": []})
+        )
         await expect_error(make(GeminiProvider, api), "拒絕", "SAFETY")
 
     async def test_safety_finish_reason(self):
@@ -226,17 +239,23 @@ class TestGemini:
         await expect_error(make(GeminiProvider, api), "不是物件")
 
     async def test_invalid_key_reported_without_leaking(self):
-        err = {"error": {"code": 400, "message": f"API key not valid: {API_KEY}", "status": "INVALID_ARGUMENT"}}
+        err = {
+            "error": {"code": 400, "message": f"API key not valid: {API_KEY}", "status": "INVALID_ARGUMENT"}
+        }
         api = FakeApi(httpx2.Response(400, json=err))
         await expect_error(make(GeminiProvider, api), "API key 無效")
 
     async def test_bad_request_detail_is_scrubbed(self):
-        err = {"error": {"code": 400, "message": f"schema too deep near {API_KEY}", "status": "INVALID_ARGUMENT"}}
+        err = {
+            "error": {"code": 400, "message": f"schema too deep near {API_KEY}", "status": "INVALID_ARGUMENT"}
+        }
         api = FakeApi(httpx2.Response(400, json=err))
         msg = await expect_error(make(GeminiProvider, api), "HTTP 400", "schema too deep")
         assert "***" in msg
 
-    @pytest.mark.parametrize(("status", "fragment"), [(429, "速率"), (503, "暫時無法使用"), (404, "找不到模型")])
+    @pytest.mark.parametrize(
+        ("status", "fragment"), [(429, "速率"), (503, "暫時無法使用"), (404, "找不到模型")]
+    )
     async def test_http_errors(self, status, fragment):
         err = {"error": {"code": status, "message": "boom", "status": "X"}}
         await expect_error(make(GeminiProvider, FakeApi(httpx2.Response(status, json=err))), fragment)
@@ -255,7 +274,10 @@ class TestAnthropic:
         sent = api.requests[0]
         assert sent.url.host == "api.anthropic.com"
         assert sent.url.path == "/v1/messages"
-        assert API_KEY in (sent.headers.get("x-api-key"), sent.headers.get("authorization", "").removeprefix("Bearer "))
+        assert API_KEY in (
+            sent.headers.get("x-api-key"),
+            sent.headers.get("authorization", "").removeprefix("Bearer "),
+        )
         assert FALLBACK_BETA in sent.headers["anthropic-beta"]
         body = api.body
         assert body["model"] == "claude-opus-5-5"
@@ -374,7 +396,9 @@ class TestOpenAI:
         api = FakeApi(openai_ok(content=[{"type": "output_text", "text": "{oops", "annotations": []}]))
         await expect_error(make(OpenAIProvider, api), "不是合法 JSON")
 
-    @pytest.mark.parametrize(("status", "fragment"), [(401, "API key 無效"), (429, "速率"), (500, "暫時無法使用")])
+    @pytest.mark.parametrize(
+        ("status", "fragment"), [(401, "API key 無效"), (429, "速率"), (500, "暫時無法使用")]
+    )
     async def test_http_errors(self, status, fragment):
         err = {"error": {"message": f"Incorrect API key provided: {API_KEY}", "type": "x", "code": "y"}}
         await expect_error(make(OpenAIProvider, FakeApi(httpx2.Response(status, json=err))), fragment)

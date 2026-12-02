@@ -37,7 +37,10 @@ class OpenAIProvider:
         self._secret = api_key
         self._timeout_s = timeout_s
         options: dict[str, Any] = {
-            "api_key": api_key, "base_url": BASE_URL, "timeout": timeout_s, "max_retries": max_retries,
+            "api_key": api_key,
+            "base_url": BASE_URL,
+            "timeout": timeout_s,
+            "max_retries": max_retries,
         }
         if http_client is not None:
             options["http_client"] = http_client
@@ -50,13 +53,20 @@ class OpenAIProvider:
             "input": req.user,
             "store": False,
             "text": {
-                "format": {"type": "json_schema", "name": req.schema_name, "schema": req.schema, "strict": True}
+                "format": {
+                    "type": "json_schema",
+                    "name": req.schema_name,
+                    "schema": req.schema,
+                    "strict": True,
+                }
             },
         }
 
     async def generate(self, req: LlmRequest) -> LlmResult:
         try:
-            resp = await asyncio.wait_for(self._client.responses.create(**self.request_params(req)), self._timeout_s)
+            resp = await asyncio.wait_for(
+                self._client.responses.create(**self.request_params(req)), self._timeout_s
+            )
         except (TimeoutError, openai.APITimeoutError):
             raise timeout_error(self.name, self._timeout_s) from None
         except openai.APIStatusError as exc:

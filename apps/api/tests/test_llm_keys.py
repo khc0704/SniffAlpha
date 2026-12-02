@@ -191,6 +191,21 @@ class TestStorage:
         assert rows[0].key_last4 == "9999"
         assert keys.resolve_key(db, users["trader"].id, "gemini") == ("replaced-key-9999", "user")
 
+    def test_org_slot_overwrite_records_new_owner(self, db, users):
+        admin2 = User(username="admin2", display_name="admin2", role="admin", password_hash=None)
+        db.add(admin2)
+        db.commit()
+        add_cred(db, "org", "openai", ORG_KEY, users["admin"])
+        add_cred(db, "org", "openai", "second-org-key-7777", admin2)
+        [row] = keys.list_credentials(db, users["researcher"])
+        assert keys.credential_out(row)["created_by"] == "admin2"
+        assert row.key_last4 == "7777"
+
+    def test_whitespace_inside_key_rejected(self, db, users):
+        with pytest.raises(ApiError) as exc:
+            add_cred(db, "user", "gemini", "abcd efgh ijkl", users["trader"])
+        assert exc.value.status == 422
+
     def test_non_admin_cannot_save_org_key(self, db, users):
         with pytest.raises(ApiError) as exc:
             add_cred(db, "org", "gemini", ORG_KEY, users["trader"])
@@ -208,7 +223,10 @@ class TestStatus:
         assert list(rows) == ["mock", "gemini", "anthropic", "openai"]
         assert rows["mock"] == {"provider": "mock", "available": True, "key_source": None, "model": "mock-v1"}
         assert rows["gemini"] == {
-            "provider": "gemini", "available": False, "key_source": None, "model": "gemini-flash-latest",
+            "provider": "gemini",
+            "available": False,
+            "key_source": None,
+            "model": "gemini-flash-latest",
         }
         assert rows["anthropic"]["key_source"] == "org" and rows["anthropic"]["available"] is True
         assert rows["openai"]["key_source"] == "env"
@@ -241,12 +259,21 @@ class TestRouter:
         assert USER_KEY not in r.text
 
     def test_list_returns_own_and_org_keys_masked(self, client):
-        client.put("/api/llm/credentials", json={"scope": "org", "provider": "gemini", "api_key": ORG_KEY},
-                   headers=as_user("admin"))
-        client.put("/api/llm/credentials", json={"scope": "user", "provider": "openai", "api_key": USER_KEY},
-                   headers=as_user("admin"))
-        client.put("/api/llm/credentials", json={"scope": "user", "provider": "gemini", "api_key": USER_KEY},
-                   headers=as_user("trader"))
+        client.put(
+            "/api/llm/credentials",
+            json={"scope": "org", "provider": "gemini", "api_key": ORG_KEY},
+            headers=as_user("admin"),
+        )
+        client.put(
+            "/api/llm/credentials",
+            json={"scope": "user", "provider": "openai", "api_key": USER_KEY},
+            headers=as_user("admin"),
+        )
+        client.put(
+            "/api/llm/credentials",
+            json={"scope": "user", "provider": "gemini", "api_key": USER_KEY},
+            headers=as_user("trader"),
+        )
         r = client.get("/api/llm/credentials", headers=as_user("trader"))
         assert r.status_code == 200
         items = r.json()
@@ -264,31 +291,53 @@ class TestRouter:
         assert client.put("/api/llm/credentials", json=body, headers=as_user("admin")).status_code == 200
 
     def test_rejects_short_key_without_echoing_it(self, client):
-        r = client.put("/api/llm/credentials", json={"scope": "user", "provider": "gemini", "api_key": "abc"},
-                       headers=as_user("trader"))
+        r = client.put(
+            "/api/llm/credentials",
+            json={"scope": "user", "provider": "gemini", "api_key": "abc"},
+            headers=as_user("trader"),
+        )
         assert r.status_code == 422
         assert "abc" not in r.json()["detail"]
 
     def test_rejects_unknown_provider(self, client):
-        r = client.put("/api/llm/credentials", json={"scope": "user", "provider": "mock", "api_key": USER_KEY},
-                       headers=as_user("trader"))
+        r = client.put(
+            "/api/llm/credentials",
+            json={"scope": "user", "provider": "mock", "api_key": USER_KEY},
+            headers=as_user("trader"),
+        )
         assert r.status_code == 422
 
     def test_delete_permissions(self, client):
-        own = client.put("/api/llm/credentials", json={"scope": "user", "provider": "gemini", "api_key": USER_KEY},
-                         headers=as_user("trader")).json()
-        org = client.put("/api/llm/credentials", json={"scope": "org", "provider": "gemini", "api_key": ORG_KEY},
-                         headers=as_user("admin")).json()
-        assert client.delete(f"/api/llm/credentials/{own['id']}", headers=as_user("researcher")).status_code == 403
-        assert client.delete(f"/api/llm/credentials/{org['id']}", headers=as_user("trader")).status_code == 403
-        assert client.delete(f"/api/llm/credentials/{own['id']}", headers=as_user("trader")).status_code == 204
+        own = client.put(
+            "/api/llm/credentials",
+            json={"scope": "user", "provider": "gemini", "api_key": USER_KEY},
+            headers=as_user("trader"),
+        ).json()
+        org = client.put(
+            "/api/llm/credentials",
+            json={"scope": "org", "provider": "gemini", "api_key": ORG_KEY},
+            headers=as_user("admin"),
+        ).json()
+        assert (
+            client.delete(f"/api/llm/credentials/{own['id']}", headers=as_user("researcher")).status_code
+            == 403
+        )
+        assert (
+            client.delete(f"/api/llm/credentials/{org['id']}", headers=as_user("trader")).status_code == 403
+        )
+        assert (
+            client.delete(f"/api/llm/credentials/{own['id']}", headers=as_user("trader")).status_code == 204
+        )
         assert client.delete(f"/api/llm/credentials/{org['id']}", headers=as_user("admin")).status_code == 204
         assert client.delete(f"/api/llm/credentials/{org['id']}", headers=as_user("admin")).status_code == 404
         assert client.get("/api/llm/credentials", headers=as_user("trader")).json() == []
 
     def test_admin_can_delete_any_user_key(self, client):
-        own = client.put("/api/llm/credentials", json={"scope": "user", "provider": "openai", "api_key": USER_KEY},
-                         headers=as_user("trader")).json()
+        own = client.put(
+            "/api/llm/credentials",
+            json={"scope": "user", "provider": "openai", "api_key": USER_KEY},
+            headers=as_user("trader"),
+        ).json()
         assert client.delete(f"/api/llm/credentials/{own['id']}", headers=as_user("admin")).status_code == 204
 
 
@@ -301,7 +350,9 @@ def test_main_app_mounts_router_behind_csrf():
     )
     c = TestClient(app)
     for method in ("PUT", "POST"):
-        r = c.request(method, "/api/llm/credentials", json={"scope": "user", "provider": "gemini", "api_key": USER_KEY})
+        r = c.request(
+            method, "/api/llm/credentials", json={"scope": "user", "provider": "gemini", "api_key": USER_KEY}
+        )
         assert r.status_code == 403
         assert r.json()["code"] == "csrf_failed"
     assert c.delete("/api/llm/credentials/1").status_code == 403

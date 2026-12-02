@@ -17,11 +17,11 @@ from .http import SourceError, fetch, record_error, record_ok
 SOURCE = "rss"
 
 FEEDS = {
-    "coindesk": "https://www.coindesk.com/arc/outboundfeeds/rss/",
-    "cointelegraph": "https://cointelegraph.com/rss",
-    "decrypt": "https://decrypt.co/feed",
-    "theblock": "https://www.theblock.co/rss.xml",
-    "bitcoinmagazine": "https://bitcoinmagazine.com/feed",
+    "CoinDesk": "https://www.coindesk.com/arc/outboundfeeds/rss/",
+    "Cointelegraph": "https://cointelegraph.com/rss",
+    "Decrypt": "https://decrypt.co/feed",
+    "The Block": "https://www.theblock.co/rss.xml",
+    "Bitcoin Magazine": "https://bitcoinmagazine.com/feed",
 }
 
 COIN_NAMES: dict[str, list[str]] = {

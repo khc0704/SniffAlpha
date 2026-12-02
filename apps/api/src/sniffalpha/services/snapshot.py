@@ -152,7 +152,9 @@ async def price_evidence(symbol: str, base: str, prefix: str = "") -> tuple[Evid
     pos = None
     if hi30 is not None and lo30 is not None and last is not None and hi30 > lo30:
         pos = min(max((last - lo30) / (hi30 - lo30), 0.0), 1.0)
-    add("pos_in_30d_range", "30 日區間位置（0=低點、1=高點）", rnd(pos, 2), "ratio", source="computed", as_of=d_as_of)
+    width = rnd((hi30 - lo30) / lo30 * 100, 2) if hi30 is not None and lo30 else None
+    add("pos_in_30d_range", "30 日區間位置（0=低點、1=高點）", rnd(pos, 2), "ratio", source="computed", as_of=d_as_of,
+        range_width_pct=width)
     tr, tmeta = trend(closes, last) if closes and last else (None, {})
     add("trend_1d", "日線趨勢", tr, "text", source="computed", as_of=d_as_of, **tmeta)
     return ev, last
@@ -333,7 +335,8 @@ async def news_evidence(base: str | None) -> EvidenceSet:
     ev.add("news.count_48h", "news", f"48 小時內{'相關' if base else ''}新聞數", len(recent) if feeds_ok else None,
            "count", "rss", None, {"filter": base, "feeds_ok": feeds_ok, "feeds_total": len(rss.FEEDS)})
     for n, item in enumerate(recent[:10], start=1):
-        ev.add(f"news.item_{n}", "news", f"新聞 {n}", item["title"], "text", "rss", iso(item["published_at"]),
+        ev.add(f"news.item_{n}", "news", f"新聞 {n}（{item['source']}）", item["title"], "text", "rss",
+               iso(item["published_at"]),
                {"url": item["url"], "source": item["source"], "published_at": iso(item["published_at"]),
                 "summary": item["summary"]})
     return ev

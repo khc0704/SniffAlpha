@@ -24,7 +24,9 @@ def list_credentials(user: User = Depends(get_current_user), db: Session = Depen
 
 @router.put("/credentials", response_model=CredentialOut)
 @router.post("/credentials", response_model=CredentialOut)
-def save_credential(body: CredentialIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+def save_credential(
+    body: CredentialIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> dict:
     cred = keys.save_credential(db, user, body.scope, body.provider, body.api_key)
     return keys.credential_out(cred)
 

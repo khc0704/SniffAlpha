@@ -100,3 +100,24 @@ def test_deactivated_user_loses_session(admin: TestClient) -> None:
     assert other.get("/api/auth/me").status_code == 401
     r = other.post("/api/auth/login", json={"username": "dan", "password": "password123"}, headers=CSRF)
     assert r.status_code == 403
+
+
+def test_cli_create_admin_and_prod_cookie(monkeypatch, client: TestClient) -> None:
+    from sniffalpha.cli import main
+    from sniffalpha.config import get_settings
+
+    assert main(["create-admin", "--username", "boss", "--password", "bosspass123"]) == 0
+    assert main(["create-admin", "--username", "boss", "--password", "short"]) == 2
+    monkeypatch.setenv("SNIFFALPHA_ENV", "prod")
+    get_settings.cache_clear()
+    r = client.post("/api/auth/login", json={"username": "boss", "password": "bosspass123"}, headers=CSRF)
+    assert r.status_code == 200 and r.json()["role"] == "admin"
+    assert "Secure" in r.headers["set-cookie"]
+
+
+def test_bootstrap_admin_only_when_empty(client: TestClient) -> None:
+    from sniffalpha.db import SessionLocal
+    from sniffalpha.services.users import bootstrap_admin
+
+    with SessionLocal() as db:
+        assert bootstrap_admin(db, "another-password") is None

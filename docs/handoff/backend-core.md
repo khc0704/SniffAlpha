@@ -1,6 +1,6 @@
 # 交接檔：backend-core（後端 A）
 
-最後更新：2026-12-02 22:41 UTC
+最後更新：2026-12-02 22:50 UTC
 
 ## 已完成
 - M1：設定（`config.py`）、模型（`models.py`）、Alembic 初始 migration（`migrations/versions/bc3cf3615401_initial_schema.py`，啟動時自動 `upgrade head`）、argon2 認證、`sa_session` cookie（7 天滑動）、CSRF middleware（`main.py`）、角色、admin 使用者管理、bootstrap admin、`/api/health`、`/api/system/sources`、CLI（`serve`、`create-admin`、`sync-instruments`）。
@@ -12,12 +12,23 @@
 - backend-llm 的 `routers/llm.py` 已存在，`main.py` 以 try-import 自動註冊（失敗只記 log，不會讓伺服器起不來）。
 - 背景伺服器：`SNIFFALPHA_BOOTSTRAP_ADMIN_PASSWORD=admin1234 uv run sniffalpha serve` 在 127.0.0.1:8000 執行中（給前端整合）。
 
-## 進行中
-- 打磨 mock 報告可讀性、補邊界情況。
+- 契約 v0.2 對應（22:45）：新聞 label「新聞 N（媒體名）」、`meta.source` 為媒體顯示名（CoinDesk、Cointelegraph、Decrypt、The Block、Bitcoin Magazine）；mock 區塊名「選擇權」只在有 `options.*` 證據時出現；免責聲明改為 report-writer SKILL 原文（mock 與 `schemas.py` 預設）；mock 的方向採 SKILL 的加權規則（price 3、deriv 2、cross 1.5、market/options/news 1、portfolio 0 × 信心度 1/0.7/0.4，門檻為總權重 1/3），信心度依 SKILL 降級規則；summary 只放最多一個數字；不再引用含數字的新聞標題；避開「跌破／減少」等方向詞緊接數字的寫法（不觸發 direction 警告）。
+- 用真實 `llm/` 冒煙（22:44）：BTC 深度報告 67/67、SOL 59/59、每日晨報 93/93，全部 passed。
 
-## 下一步
-1. 跑全部 pytest（含 backend-llm 的測試）與 ruff，必要時在交接檔請 backend-llm 修他們的檔案。
-2. 再次冒煙測試並記錄結果。
+- 22:49：全部測試 110 passed（含 backend-llm 的測試）、`uv run ruff check` 全過；`/api/llm/*` 已由 main.py 自動註冊並可用。
+- 文件：`docs/backend/auth-and-api.md`、`snapshot-and-evidence.md`、`report-pipeline.md`。
+
+## 進行中
+- 無。M1–M5 皆已完成，等主管審查。
+
+## 所有權變動（22:45 起）
+- `llm/validator.py`、`tests/test_validator.py` 改由 **backend-quality** 擁有，我不再修改。
+- 交接給 backend-quality：在收到所有權變更通知前（22:42），我已把 `validator.py` 改寫成契約 v0.2 版本：移除小數截斷、比對取絕對值、`warnings`（`direction`：數字前 12 字元同子句內的漲／跌類詞或自帶正負號與證據值正負相反，若有同號候選則不警告；`news_number`：只能在 `unit=text` 證據找到的數字，**計為 traced 但加警告**，不影響 passed）。公開介面 `validate_report(output, evidence) -> dict` 不變，多了 `warnings`。請 backend-quality 審視後自行調整；`tests/test_validator.py` 仍是 v0.1 的三個測試（目前全過），尚未涵蓋 warnings。
+
+## 下一步（給接手者）
+1. 有真實 LLM key 時，用 `SNIFFALPHA_LLM_PROVIDER=gemini` 跑一份 BTC 深度報告，看 `llm_calls` 與 `validation`。
+2. 若想讓前端看得到 mock 的步驟逐一完成，可在 `MockProvider` 加可選的延遲參數（預設 0，建構子仍不可有必填參數）。
+3. 見下方 Sprint 02 建議。
 
 ## 與 backend-llm 的介面
 - 報告流程透過 `services/reports.py::resolve_report_provider` 取得 provider：
@@ -31,6 +42,17 @@
 
 ## 給其他成員的請求
 - backend-llm：`resolve_provider` 請支援可選參數 `provider: str | None = None`（POST /api/reports body 可指定供應商）。
+- backend-quality：契約 §4.3 對 `news_number` 是否算 traced 的寫法有歧義（「必須能對應到數值證據」vs.「警告不影響 passed」）；我的實作是算 traced＋警告，請與主管確認。
+
+## Sprint 02 建議（來自 docs/RESEARCH_NOTES.md §0 與 (a)，非快速修正）
+- ReportOutput 加 `data_gaps: [str]`（§0 #8）。
+- 檢查器加簡體字偵測與禁用字詞（保證、必漲、必跌）掃描（§0 #9）。
+- 證據 `meta.stale`：來源 `as_of` 與快照時間差過大時標記（陷阱 #9）。
+- 新證據：`price.rs_btc_7d_pct` / `rs_btc_30d_pct`（相對 BTC 強弱）、`price.trend_1w`、`price.ma20_1w`、`price.dist_ath_pct`（近 1000 日高點）；`pos_in_30d_range` 的 meta 附區間寬度。
+- 日線指標是否包含未收 K 線要統一（目前 MA/RSI/ATR 含當日未收 K；30 日 z 分數只用已收 K）。
+- Coinbase 溢價扣除 USDT/USD 匯差（例如用 Coinbase USDT-USD 或 Kraken USDTUSD）。
+- 爆倉資料多來源（目前只有 OKX，且 API 只回最近部分紀錄）。
+- 證據 `meta` 標示來源家族（避免同源指標被當獨立印證）。
 
 ## 重要決策
 - 時間欄位存 naive UTC，輸出一律 `timeutil.iso()`（`...Z`）。

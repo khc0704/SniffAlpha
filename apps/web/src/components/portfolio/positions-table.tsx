@@ -15,6 +15,10 @@ export function SideTag({ side }: { side: Position["side"] }) {
   );
 }
 
+function En({ children }: { children: string }) {
+  return <span className="max-md:hidden"> {children}</span>;
+}
+
 export function PositionsTable({
   positions,
   canWrite,
@@ -27,14 +31,20 @@ export function PositionsTable({
   onDelete: (p: Position) => void;
 }) {
   return (
-    <div className="-mx-lg overflow-x-auto max-md:mx-0">
+    <div className="relative -mx-lg overflow-x-auto">
       <table className="data-table">
         <caption className="sr-only">持倉列表（權重依大到小）</caption>
         <thead>
           <tr>
-            <th scope="col" className="pl-lg">交易對 SYMBOL</th>
-            <th scope="col">方向 SIDE</th>
-            <th scope="col" className="num">權重 WEIGHT</th>
+            <th scope="col" className="pl-lg">
+              交易對<En>SYMBOL</En>
+            </th>
+            <th scope="col">
+              方向<En>SIDE</En>
+            </th>
+            <th scope="col" className="num">
+              權重<En>WEIGHT</En>
+            </th>
             <th scope="col" className="num max-md:hidden">槓桿 LEV</th>
             <th scope="col" className="num max-md:hidden">進場均價 AVG ENTRY</th>
             <th scope="col" className="max-xl:hidden">備註 NOTE</th>
@@ -55,7 +65,7 @@ export function PositionsTable({
               <td>
                 <SideTag side={p.side} />
               </td>
-              <td className="num" aria-label={`權重 ${fmtNum(p.weight_pct, 2)}%`}>
+              <td className={clsx("num", !canWrite && "max-md:pr-lg")} aria-label={`權重 ${fmtNum(p.weight_pct, 2)}%`}>
                 {fmtNum(p.weight_pct, 2)}
                 <span className="text-ink-muted">%</span>
               </td>
@@ -74,7 +84,7 @@ export function PositionsTable({
                 {fmtDateTime(p.updated_at)}
               </td>
               {canWrite && (
-                <td className="num pr-lg max-md:pr-md">
+                <td className="num pr-lg">
                   <div className="flex justify-end gap-xs">
                     <Button size="sm" variant="ghost" onClick={() => onEdit(p)} aria-label={`編輯 ${p.symbol}`}>
                       EDIT
@@ -84,7 +94,7 @@ export function PositionsTable({
                       variant="ghost"
                       onClick={() => onDelete(p)}
                       aria-label={`刪除 ${p.symbol}`}
-                      className="hover:!text-semantic-danger"
+                      className="hover:!text-semantic-danger max-md:hidden"
                     >
                       DEL
                     </Button>

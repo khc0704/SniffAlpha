@@ -34,11 +34,9 @@ run_report（services/reports.py，自己的 DB session）
 - 只引用快照中存在的證據編號；數字透過 `Ev.f()` 直接取證據值格式化（大金額轉「億」），所以自動檢查會通過。
 - 交叉驗證：以第一階段 stance 多數決為共識，逐 skill 填 `matrix`；檢查「衍生品偏多但現貨溢價不跟」（槓桿驅動）與「價格結構與衍生品相反」。
 - 反方：收集各 skill 的 risks 與反向 findings，加上共識最可能的失敗方式。
-- report-writer：方向 = 共識，信心度取交叉驗證；情境與失效條件用 30 日高低點、20 日均線、資金費率；區塊依報告類型排列（深度報告：價格結構、衍生品與槓桿、跨市場與資金流、消息面、選擇權、市場情緒與總經；晨報：市場總覽、BTC、ETH、消息面、今日關注、持倉檢視）。
+- report-writer：方向採 `llm/skills/report-writer/SKILL.md` 的加權規則（price 3、deriv 2、cross 1.5、market／options／news 1、portfolio 0，乘信心度 1／0.7／0.4，需超過總權重三分之一，且價格結構與交叉驗證不反向）；信心度從交叉驗證起算，依 SKILL 的降級條件調整，neutral 最多 medium；情境與失效條件用 30 日高低點、20 日均線、資金費率；區塊依報告類型排列（深度報告：價格結構、衍生品與槓桿、跨市場與資金流、消息面、選擇權（只在有 `options.*` 證據時）、市場情緒與總經；晨報：市場總覽、BTC、ETH、消息面、今日關注、持倉檢視）。免責聲明使用 SKILL 原文（`mock.DISCLAIMER`，也是 `ReportOutput.disclaimer` 預設值）。
 
-## 自動檢查（`llm/validator.py`，CONTRACTS §4.3）
-- 掃描 ReportOutput 所有文字欄位的數字；只計「有小數、帶 %、帶量級單位、或絕對值 ≥ 100」者。
-- 不計：日期、時間、年份、緊接時間單位的數字（`200 日`、`24h`、`30 天`）、識別字中的數字（`MA200`、`price.ma200_1d`）。
-- 量級：`萬/億/兆/K/M/B/T` 換算；`bp` 換算成百分比。
-- 比對對象：所有數值證據（含正負號互換、ratio ×100）以及文字證據（新聞標題）中出現的數字；允許相對誤差 1% 或小數位四捨五入／截斷相符。
-- 所有 `evidence_ids` 必須存在於快照。結果寫入 `reports.validation`，不影響報告狀態。
+## 自動檢查（`llm/validator.py`，CONTRACTS §4.3；檔案由 backend-quality 擁有）
+- 報告流程只呼叫 `validate_report(output, evidence) -> dict`，結果原樣存進 `reports.validation`（含 v0.2 的 `warnings`），不影響報告狀態。
+- 規則細節見契約 §4.3 與 backend-quality 的文件。
+- mock 的寫作配合檢查器：數字一律取自證據值、不引用含數字的新聞標題、不在「跌、減少」等方向詞後面緊接數字。

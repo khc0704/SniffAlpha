@@ -39,7 +39,10 @@ class AnthropicProvider:
         self._secret = api_key
         self._timeout_s = timeout_s
         options: dict[str, Any] = {
-            "api_key": api_key, "base_url": BASE_URL, "timeout": timeout_s, "max_retries": max_retries,
+            "api_key": api_key,
+            "base_url": BASE_URL,
+            "timeout": timeout_s,
+            "max_retries": max_retries,
         }
         if http_client is not None:
             options["http_client"] = http_client
@@ -80,7 +83,9 @@ class AnthropicProvider:
         data = parse_json_object(text, self.name)
         usage = resp.usage
         input_tokens = (
-            usage.input_tokens + (usage.cache_creation_input_tokens or 0) + (usage.cache_read_input_tokens or 0)
+            usage.input_tokens
+            + (usage.cache_creation_input_tokens or 0)
+            + (usage.cache_read_input_tokens or 0)
         )
         return LlmResult(
             text=text,

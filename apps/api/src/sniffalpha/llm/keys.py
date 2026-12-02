@@ -19,7 +19,11 @@ KeySource = Literal["user", "org", "env"]
 def _user_credential(db: Session, user_id: int, provider: str) -> LlmCredential | None:
     return db.scalar(
         select(LlmCredential)
-        .where(LlmCredential.scope == "user", LlmCredential.user_id == user_id, LlmCredential.provider == provider)
+        .where(
+            LlmCredential.scope == "user",
+            LlmCredential.user_id == user_id,
+            LlmCredential.provider == provider,
+        )
         .order_by(LlmCredential.id.desc())
     )
 
@@ -129,7 +133,9 @@ def save_credential(db: Session, user: User, scope: str, provider: str, api_key:
     if len(key) < 8 or any(ch.isspace() for ch in key):
         raise ApiError(422, "validation_error", "API key 格式不正確")
     existing = _user_credential(db, user.id, provider) if scope == "user" else _org_credential(db, provider)
-    cred = existing or LlmCredential(scope=scope, provider=provider, user_id=user.id if scope == "user" else None)
+    cred = existing or LlmCredential(
+        scope=scope, provider=provider, user_id=user.id if scope == "user" else None
+    )
     cred.encrypted_key = encrypt_secret(key)
     cred.key_last4 = key[-4:]
     cred.created_by_id = user.id

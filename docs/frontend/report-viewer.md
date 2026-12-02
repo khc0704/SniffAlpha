@@ -17,7 +17,7 @@
 ## 生成中
 - 外層 `glow-magenta`（洋紅 drop-shadow，切角面板用 box-shadow 會被切掉）＋洋紅邊框的 `frame-raised chamfer-lg`。
 - 頂部 2px 品牌漸層進度條：寬度為已結束步驟比例（ok／skipped／error），條內漸層流動；reduced motion 時停止流動。
-- 終端步驟日誌 `StepLog`：每個 `steps[]` 一行 `> running skill: <name> … OK 1.2s`，`kind` 決定動詞（building／running skill／synthesizing／validating），狀態色：WAIT 灰、RUN 洋紅、OK 綠、SKIP 黃、ERR 橘紅。
+- 終端步驟日誌 `StepLog`：每個 `steps[]` 一行（窄螢幕換行時懸掛縮排） `> running skill: <name> … OK 1.2s`，`kind` 決定動詞（building／running skill／synthesizing／validating），狀態色：WAIT 灰、RUN 洋紅、OK 綠、SKIP 黃、ERR 橘紅。
 - 卡片內有一條緩慢掃過的洋紅掃描帶（`.scan-sweep`），reduced motion 時隱藏。
 
 ## 完成後的版面
@@ -25,10 +25,10 @@
 
 正文順序（依 DESIGN.md）：
 1. 頁首：`REPORT #id`、類型、交易對、狀態、`[MOCK]`（`is_mock`）、標題、時間／供應商／模型／建立者。
-2. 檢查結果橫幅 `ValidationBanner`：通過 → `[VALIDATED] n/n numbers traced`；未通過 → 警告色邊框、列出 `untraced` 數字與 `unknown_evidence_ids`。
+2. 檢查結果橫幅 `ValidationBanner`（CONTRACTS v0.2 §4.3）：`passed` → `[VALIDATED] n/n numbers traced`；未通過 → `[CHECK FAILED]`，列出 `untraced` 數字與 `unknown_evidence_ids`。`warnings`（選填，舊報告沒有）不影響通過與否，以 semantic-warning 色逐條列出：`direction` 標為「方向疑慮」、`news_number` 標為「數字僅見於新聞標題」，後面接 `token` 與 `message`。有未通過項目或警告時橫幅邊框改為警告色。
 3. 結論卡：`frame-raised chamfer-lg`＋HUD 角框（切角那兩角不畫）、方向徽章、信心度徽章、時間尺度、`summary`（headline 字級）、信心度理由。
 4. 關鍵證據 `key_evidence`。
-5. 交叉驗證矩陣 `cross_validation`：語意化 `<table>`，欄位「訊號／方向／印證／證據」，`✓ 印證`（market-up）、`✕ 矛盾`（market-down）、`— 中性`。
+5. 交叉驗證矩陣 `cross_validation`：語意化 `<table>`，欄位「訊號／方向／印證／證據」，`✓ 印證`（market-up）、`✕ 矛盾`（market-down）、`— 中性`。手機上證據欄隱藏，證據標籤移到訊號說明下方。
 6. 反方論點 `counter_arguments`：左側 2px 洋紅直線。
 7. 情境與觸發條件 `scenarios`：兩欄卡片，`TRIGGER` 與影響分開。
 8. 失效條件 `invalidation`。
@@ -42,7 +42,8 @@
 - `report.evidence` 轉成 `Map<id, Evidence>`，所有 `evidence_ids` 都經 `EvidenceChips` 呈現。
 - `EvidenceChip` 是 `<button>`：hover／focus 顯示 Radix tooltip（編號、說明、數值＋單位、來源、資料時間）；快照中找不到的編號顯示為警告色並提示 `[UNKNOWN]`。
 - 點擊：`onSelect(id)` → 展開證據欄 → 下一個 frame `scrollIntoView` 到 `#ev-<id>` → 該列播放 1.6 秒高亮（遞增 key 讓重複點擊也會重播）。reduced motion 時不平滑捲動、高亮改為靜態底色。
-- 證據欄依 group 分段（price、deriv、cross、options、market、news、portfolio，其餘照字母），`market` 快照的帶前綴編號（`btc.price.ret_24h`）用 `Evidence.group` 分組。新聞列顯示標題連結（另開新頁）、媒體與發布時間。
+- 證據欄依 group 分段（price、deriv、cross、options、market、news、portfolio，其餘照字母）。`market` 快照的帶前綴編號（`btc.price.ret_24h`，`group` 仍是 `price`）分到 `btc.price` 段，標題顯示 `BTC · PRICE 價格結構`（`groupOf`／`groupLabel`）。
+- 每列顯示編號、`label`（原樣，新聞為「新聞 N（媒體名）」）、數值＋單位、來源、資料時間；新聞的數值是標題，顯示為另開新頁的連結，時間取 `meta.published_at`。
 
 ## 數值格式
 `fmtEvidenceValue(value, unit)`：`%` 小於 0.1 時 4 位小數、其餘 2 位；`USDT` 依大小決定小數位、千萬以上縮寫；`USD` 百萬以上縮寫為 `$1.99B`；`ratio` 3 位；`index`／`z` 2 位；`count` 整數；字串原樣。負號一律用 U+2212。

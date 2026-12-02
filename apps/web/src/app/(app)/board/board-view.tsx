@@ -138,7 +138,7 @@ function WatchTable() {
                 <th scope="col" className="pl-lg">交易對 SYMBOL</th>
                 <th scope="col" className="num">最新價 LAST</th>
                 <th scope="col" className="num">24H</th>
-                <th scope="col" className="num max-md:hidden">24H 高 / 低</th>
+                <th scope="col" className="num max-xl:hidden">24H 高 / 低</th>
                 <th scope="col" className="num max-md:hidden">成交額 VOL</th>
                 <th scope="col" className="num max-md:hidden">資金費率 FUND</th>
                 <th scope="col" className="num max-md:hidden">未平倉 OI</th>
@@ -169,7 +169,7 @@ function WatchTable() {
                   <td className="num" aria-label={`24 小時漲跌 ${fmtNum(r.change_24h_pct)}%`}>
                     <Change value={r.change_24h_pct} />
                   </td>
-                  <td className="num max-md:hidden" aria-label="24 小時高低（USDT）">
+                  <td className="num max-xl:hidden" aria-label="24 小時高低（USDT）">
                     <span className="text-ink">{fmtPrice(r.high_24h)}</span>
                     <span className="text-ink-muted"> / {fmtPrice(r.low_24h)}</span>
                   </td>

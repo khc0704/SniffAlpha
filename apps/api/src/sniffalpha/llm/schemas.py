@@ -85,7 +85,7 @@ class ReportOutput(_Strict):
     invalidation: list[Invalidation] = Field(default_factory=list)
     portfolio_impact: PortfolioImpact | None = None
     sections: list[Section] = Field(default_factory=list)
-    disclaimer: str = "本報告為內部研究參考，不構成投資建議。"
+    disclaimer: str = "本報告為內部研究參考，數據由程式計算、判讀由 AI 產生，可能有誤，不構成投資建議；交易決策請依團隊風控規範自行判斷。"
 
 
 def strict_json_schema(model: type[BaseModel]) -> dict[str, Any]:

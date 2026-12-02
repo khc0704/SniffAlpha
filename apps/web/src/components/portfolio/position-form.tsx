@@ -78,15 +78,28 @@ export function validatePosition(d: Draft): { body?: PositionInput; errors: Draf
   };
 }
 
-export function PositionForm({ editing, onDone }: { editing?: Position; onDone: () => void }) {
+export function PositionForm({
+  editing,
+  onDone,
+  onDelete,
+}: {
+  editing?: Position;
+  onDone: () => void;
+  onDelete?: (p: Position) => void;
+}) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(editing));
   const [errors, setErrors] = useState<DraftErrors>({});
   const save = useSavePosition();
   const toast = useToast();
 
+  const update = (k: keyof Draft, value: string) => {
+    setDraft((x) => ({ ...x, [k]: value }));
+    if (errors[k]) setErrors((x) => ({ ...x, [k]: undefined }));
+  };
+
   const bind = (k: keyof Draft) => ({
     value: draft[k],
-    onChange: (e: { target: { value: string } }) => setDraft((x) => ({ ...x, [k]: e.target.value })),
+    onChange: (e: { target: { value: string } }) => update(k, e.target.value),
     invalid: !!errors[k],
   });
 
@@ -117,7 +130,7 @@ export function PositionForm({ editing, onDone }: { editing?: Position; onDone: 
           <Input
             id="pos-symbol"
             {...bind("symbol")}
-            onChange={(e) => setDraft((x) => ({ ...x, symbol: e.target.value.toUpperCase() }))}
+            onChange={(e) => update("symbol", e.target.value.toUpperCase())}
             onBlur={() => setDraft((x) => ({ ...x, symbol: normalizeSymbol(x.symbol) }))}
             placeholder="BTCUSDT"
             autoComplete="off"
@@ -138,7 +151,7 @@ export function PositionForm({ editing, onDone }: { editing?: Position; onDone: 
         <Field label="權重 WEIGHT %" htmlFor="pos-weight" error={errors.weight_pct} hint="佔組合比例，例如 12.5">
           <Input id="pos-weight" inputMode="decimal" {...bind("weight_pct")} placeholder="12.5" autoComplete="off" />
         </Field>
-        <Field label="槓桿 LEVERAGE ×" htmlFor="pos-lev" error={errors.leverage} hint="選填">
+        <Field label="槓桿 LEVERAGE" htmlFor="pos-lev" error={errors.leverage} hint="選填">
           <Input id="pos-lev" inputMode="decimal" {...bind("leverage")} placeholder="1" autoComplete="off" />
         </Field>
         <Field label="進場均價 AVG ENTRY · USDT" htmlFor="pos-entry" error={errors.entry_price} hint="選填；有均價才會計算損益">
@@ -150,6 +163,11 @@ export function PositionForm({ editing, onDone }: { editing?: Position; onDone: 
       </div>
       <Caption>只記錄佔組合的比例，不記錄實際數量；送進 LLM 時以脫敏比例呈現。</Caption>
       <div className="flex flex-wrap justify-end gap-sm">
+        {editing && onDelete && (
+          <Button variant="danger" className="mr-auto" onClick={() => onDelete(editing)}>
+            DELETE <span className="zh">刪除</span>
+          </Button>
+        )}
         <Button variant="ghost" onClick={onDone}>
           CANCEL <span className="zh">取消</span>
         </Button>

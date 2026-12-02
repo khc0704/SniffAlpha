@@ -59,6 +59,29 @@ function fakeReport(status) {
   };
 }
 
+async function warningShot(page, vp, id) {
+  const pattern = `**/api/reports/${id}`;
+  await page.route(pattern, async (route) => {
+    const res = await route.fetch();
+    const json = await res.json();
+    json.validation = {
+      ...(json.validation ?? { numbers_total: 10, numbers_traced: 10, unknown_evidence_ids: [] }),
+      passed: false,
+      numbers_traced: (json.validation?.numbers_total ?? 10) - 1,
+      untraced: ["3.12%"],
+      warnings: [
+        { kind: "direction", token: "1.57%", message: "「下降」後接的數字對應到正值證據 deriv.oi_change_24h_pct" },
+        { kind: "news_number", token: "$50,000", message: "只在新聞標題中出現，沒有對應的數值證據" },
+      ],
+    };
+    await route.fulfill({ response: res, json });
+  });
+  await page.goto(`${BASE}/reports/${id}`);
+  await page.getByText("[CHECK FAILED]").first().waitFor({ timeout: 30000 });
+  await shot(page, vp, "07-report-warnings-stub", false);
+  await page.unroute(pattern);
+}
+
 async function stateShots(page, vp) {
   for (const status of ["running", "failed"]) {
     await page.route("**/api/reports/900001", (route) => route.fulfill({ json: fakeReport(status) }));
@@ -88,6 +111,19 @@ async function run() {
     await page.waitForSelector("table.data-table tbody tr", { timeout: 60000 });
     await shot(page, vp, "02-board");
 
+    if (vp.name === "desktop") {
+      const search = page.getByRole("combobox");
+      await search.fill("ADA");
+      await page.getByRole("option", { name: /ADAUSDT/ }).first().waitFor({ timeout: 30000 });
+      await shot(page, vp, "02-board-search", false);
+      await search.press("Enter");
+      await page.getByRole("link", { name: /ADA\/USDT/ }).waitFor({ timeout: 60000 });
+      log("watchlist add OK");
+      await page.getByRole("button", { name: "從觀察清單移除 ADAUSDT" }).click();
+      await page.getByRole("link", { name: /ADA\/USDT/ }).waitFor({ state: "detached", timeout: 60000 });
+      log("watchlist remove OK");
+    }
+
     await page.goto(`${BASE}/coins/${SYMBOL}`);
     await page.waitForSelector('[aria-label="K 線與成交量圖"] canvas', { timeout: 60000 });
     await page.getByRole("button", { name: /建立資料快照/ }).click();
@@ -113,6 +149,13 @@ async function run() {
       await chip.hover();
       await page.waitForTimeout(400);
       await shot(page, vp, "05-report-tooltip", false);
+      const chipId = await chip.innerText();
+      await chip.click();
+      await page.locator(".evidence-highlight").first().waitFor({ timeout: 5000 });
+      log("evidence chip →", chipId, "highlighted in rail");
+      await page.waitForTimeout(500);
+      await shot(page, vp, "05-report-chip-click", false);
+      await warningShot(page, vp, reportId);
     }
 
     await stateShots(page, vp);

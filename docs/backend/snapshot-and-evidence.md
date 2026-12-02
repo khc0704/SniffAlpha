@@ -66,5 +66,9 @@ POST /api/snapshots ─► services/snapshot.py
 | RSI | 1 位小數 |
 | 金額（USD/USDT 成交額、OI、市值、爆倉） | 整數 |
 
+## 新聞
+- 五個 RSS 平行抓取，依標題去重、新到舊排序；以 base 代號（區分大小寫）與幣名對照表（`adapters/rss.py::COIN_NAMES`，不分大小寫）過濾標題＋摘要。
+- `news.item_N` 的 label 為「新聞 N（媒體名）」，`meta` 含 `url`、`source`（媒體顯示名）、`published_at`、`summary`。
+
 ## market 快照
 `market` 快照的 BTC / ETH price 與 deriv 證據 id 加小寫前綴（`btc.price.ret_24h`），`group` 不變（仍是 `price` / `deriv`），所以 skill 的 `evidence_groups` 篩選照樣有效；`label` 前面加上幣名、`meta.base` 標示幣種。

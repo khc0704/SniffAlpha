@@ -39,7 +39,9 @@ def parse_json_object(text: str | None, provider: str) -> dict[str, Any]:
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise ProviderError(f"{PROVIDER_LABELS[provider]} 回傳的不是合法 JSON（第 {exc.lineno} 行第 {exc.colno} 欄）") from None
+        raise ProviderError(
+            f"{PROVIDER_LABELS[provider]} 回傳的不是合法 JSON（第 {exc.lineno} 行第 {exc.colno} 欄）"
+        ) from None
     if not isinstance(data, dict):
         raise ProviderError(f"{PROVIDER_LABELS[provider]} 回傳的 JSON 不是物件")
     return data
@@ -52,7 +54,9 @@ def scrub(message: object, secret: str | None, limit: int = 300) -> str:
     return text[:limit]
 
 
-def http_error(provider: str, status: int | None, model: str, detail: object, secret: str | None) -> ProviderError:
+def http_error(
+    provider: str, status: int | None, model: str, detail: object, secret: str | None
+) -> ProviderError:
     label = PROVIDER_LABELS[provider]
     if status in (401, 403):
         return ProviderError(f"{label} API key 無效或沒有權限，請到「設定」頁面更新 key")

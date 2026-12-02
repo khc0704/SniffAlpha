@@ -87,11 +87,12 @@ export function PortfolioView() {
           loading={loading}
           value={fmtNum(positions.length, 0)}
           foot={
-            <span>
-              <span className="text-market-up">▲ {s.longs} LONG</span>
-              <span className="text-ink-muted"> · </span>
-              <span className="text-market-down">▼ {s.shorts} SHORT</span>
-            </span>
+            loading ? undefined : (
+              <>
+                <span className="whitespace-nowrap text-market-up">▲ {s.longs} LONG</span>
+                <span className="whitespace-nowrap text-market-down">▼ {s.shorts} SHORT</span>
+              </>
+            )
           }
         />
         <StatTile label="GROSS 總曝險" loading={loading} value={fmtPct(s.gross, 1)} deltaLabel="權重絕對值總和" />
@@ -99,19 +100,16 @@ export function PortfolioView() {
         <StatTile
           label="UPDATED 最後更新"
           loading={loading}
-          value={<span className="text-[20px]">{s.latest ? fmtDateTime(s.latest).slice(5) : DASH}</span>}
-          deltaLabel="TPE"
+          value={s.latest ? fmtDateTime(s.latest).slice(11) : DASH}
+          deltaLabel={s.latest ? `${fmtDateTime(s.latest).slice(0, 10)} TPE` : "TPE"}
         />
       </section>
 
       <Panel
         title="POSITIONS 持倉明細"
-        bodyClassName="p-lg max-md:px-0"
       >
         {q.isPending ? (
-          <div className="max-md:px-lg">
-            <SkeletonRows rows={4} cols={5} />
-          </div>
+          <SkeletonRows rows={4} cols={5} />
         ) : q.isError ? (
           <ErrorState message="無法取得持倉資料。" detail={errorMessage(q.error)} onRetry={() => q.refetch()} />
         ) : positions.length === 0 ? (
@@ -134,7 +132,7 @@ export function PortfolioView() {
           />
         )}
         {positions.length > 0 && (
-          <Caption className="mt-md max-md:px-lg">
+          <Caption className="mt-md">
             權重為佔組合比例（%），依大到小排序；報告的「對持倉的影響」區塊會引用這份資料。時間為台北時間。
           </Caption>
         )}
@@ -151,6 +149,10 @@ export function PortfolioView() {
             key={editor.editing?.id ?? "new"}
             editing={editor.editing}
             onDone={() => setEditor({ open: false })}
+            onDelete={(p) => {
+              setEditor({ open: false });
+              setToDelete(p);
+            }}
           />
         )}
       </Dialog>

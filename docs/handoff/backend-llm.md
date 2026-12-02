@@ -1,6 +1,6 @@
 # 交接：backend-llm（後端 B）
 
-最後更新：2026-12-02 22:39 UTC
+最後更新：2026-12-02 22:50 UTC（狀態：Sprint 01 範圍全部完成，已回報主管）
 
 ## 任務範圍
 見 `docs/sprints/sprint-01.md`「人力與檔案擁有權」。只擁有：
@@ -8,33 +8,53 @@
 `tests/test_llm_providers.py`、`tests/test_llm_keys.py`、`docs/backend/llm-providers.md`。
 
 ## 已完成
-- 讀完契約、任務單與 backend-core 現有程式（`base.py`、`mock.py`、`schemas.py`、`models.py`、`security.py`、`config.py`、`deps.py`、`services/reports.py`、`main.py`）。
-
-- registry（`build_provider`、共用 JSON 解析／錯誤轉換 helper）、`keys.py`（resolve_provider、CRUD、llm_status）、`routers/llm.py`；`tests/test_llm_keys.py` 28 項通過。
-- gemini / anthropic / openai 三個 provider 初版已寫好（可 import），尚未有 provider 測試。
+- `registry.py`：`build_provider(name, *, api_key, model)`（mock → `MockProvider()`；SDK 模組延遲 import）；共用常數 `GENERATION_TIMEOUT_S=120`、`MAX_RETRIES=2`、`PROVIDERS`、`REAL_PROVIDERS`、`PROVIDER_LABELS`；helper `parse_json_object`、`scrub`、`http_error`、`timeout_error`、`connection_error`。
+- `gemini.py`：`google-genai` async client、`response_json_schema`＋`application/json`、system_instruction、拒絕／截斷／HTTP 錯誤轉換。
+- `anthropic.py`：`client.beta.messages.create`＋`output_config.format` json_schema、`thinking: adaptive`、`fallbacks="default"`（beta `server-side-fallback-2026-07-01`）、system block 帶 `cache_control`、檢查 `stop_reason`（refusal / max_tokens）、不傳 temperature。
+- `openai_provider.py`：Responses API、`text.format` json_schema strict、`store=False`、refusal / incomplete 處理。
+- 三家都固定官方 base URL、SDK timeout＋外層 `asyncio.wait_for` 硬上限 120 秒、錯誤訊息遮罩 key。
+- `keys.py`：`resolve_key`、`key_source`、`resolve_provider(db, user, provider=None)`、`llm_status`、`credential_out`、`list_credentials`、`save_credential`（同槽位覆寫）、`delete_credential`。
+- `routers/llm.py`：`GET /api/llm/status`、`GET /api/llm/credentials`、`PUT`＋`POST /api/llm/credentials`、`DELETE /api/llm/credentials/{id}`。
+- 測試：`test_llm_providers.py` 46 項、`test_llm_keys.py` 30 項，全部通過；全套 `uv run pytest` 通過、`uv run ruff check` 通過。
+- 文件：`docs/backend/llm-providers.md`。
+- 冒煙測試（22:42 UTC，暫存 DB、port 8765）：登入 → status → 無 CSRF 的 PUT 得 403 → 存 user gemini key 與 org anthropic key（回應只有末四碼，DB 是 Fernet 密文）→ status 顯示 key 來源 → 用假 key 跑 gemini 與 anthropic 的 daily_brief，兩家真實 API 都有回應（Gemini 400「API key not valid」、Anthropic 401），報告以「API key 無效…」失敗；openai 沒有 key → 400 provider_unavailable；mock daily_brief 照常完成且 validation 通過；DELETE 回 204。server log 與 DB 都找不到明文 key。
 
 ## 進行中
-- `tests/test_llm_providers.py`：用 `httpx2.MockTransport` 注入各 SDK 的 http client 測請求形狀與錯誤轉換。
+（無）
 
-## 下一步
-- `docs/backend/llm-providers.md`；ruff；最終回報。
+## 下一步（下一輪可做）
+- 有真 key 後實測三家：確認 `ReportOutput` schema 被各家結構化輸出接受、120 秒是否夠 report-writer 用（Opus 5.5 預設 effort medium，Gemini Flash 應該夠）。
+- 若 120 秒不夠：調 `registry.GENERATION_TIMEOUT_S`，或 Anthropic 改串流（`messages.stream`）。
+- 若需要依 provider 設定 effort／thinking 等級，可在 config 新增設定（config.py 歸 backend-core）。
 
-## 重要事實
-- `llm/keys.py` 原本由 backend-core 寫了雛形（resolve_key、key_source、effective_default、credential_out），現在歸我；保留這些函式名稱以免破壞相依。
-- `services/reports.py` 以 `resolve_provider(db, user, provider=requested)` 呼叫（有 TypeError 後備），所以 `resolve_provider` 要接受選填 `provider` 關鍵字。
-- `main.py` 已用 try/except ImportError 嘗試 include `routers.llm`；檔案存在後就會自動註冊。
-- `schemas.py` 已有 `CredentialIn`（scope、provider 限 gemini/anthropic/openai、api_key 8–512）與 `CredentialOut`。
-- `LlmRequest.schema` 已是 `strict_json_schema()` 的結果（無 $ref、全部 required、additionalProperties=false）。
+## 重要決策
+- `llm/keys.py` 原本由 backend-core 寫了雛形；保留 `resolve_key`、`key_source`、`credential_out` 函式名稱，刪除沒人用的 `effective_default`。
+- `/api/llm/status` 的 `default_provider` 回傳設定值，不會因缺 key 自動退回 mock（避免狀態列和報告失敗原因不一致）；`providers` 含 mock 列。
+- 同一槽位（user+provider 或 org+provider）只保留一把 key，PUT 覆寫並保留 id。
+- PUT 與 POST 都接受（任務單寫 POST/PUT，CONTRACTS 寫 PUT）。
+- 固定官方 base URL：沙盒環境有 `ANTHROPIC_BASE_URL`，不固定的話 SDK 會把使用者 key 送到別的主機。
+- 測試用 `httpx2.MockTransport`：三家 SDK 都改用 `httpx2`，respx 攔不到。
 
 ## 踩過的坑
-（尚無）
+- `anthropic` 2.16 送 key 用 `Authorization: Bearer`，不是 `x-api-key`。
+- `anthropic` SDK 讀 `ANTHROPIC_BASE_URL`；`google-genai` 讀 `GOOGLE_GEMINI_BASE_URL`。
+- Gemini 對無效 key 回 400 `INVALID_ARGUMENT`（不是 401），`gemini.py` 特別轉成 key 無效訊息。
+- `@router.api_route(methods=["PUT","POST"])` 會產生重複 operation id 警告，改成兩個 decorator 疊加。
+- 測試裡 `--noproxy *` 未加引號會被 shell 展開成檔名（冒煙腳本注意）。
 
 ## 如何執行與測試
 ```
 cd apps/api
 uv run pytest tests/test_llm_providers.py tests/test_llm_keys.py
 uv run ruff check
+# 冒煙：用暫存 DB 起一個 server
+SNIFFALPHA_DATABASE_URL=sqlite:////tmp/x/smoke.db SNIFFALPHA_DATA_DIR=/tmp/x \
+SNIFFALPHA_BOOTSTRAP_ADMIN_PASSWORD=admin1234 SNIFFALPHA_AUTO_SYNC_INSTRUMENTS=false \
+uv run uvicorn sniffalpha.main:app --port 8765
 ```
 
 ## 給其他成員的請求
-（尚無）
+- backend-core（`main.py`）：`routers/llm.py` 已存在，目前的 try/except ImportError 會自動註冊。建議改成一般 import：
+  `from .routers import admin, auth, instruments, llm, market, portfolio, reports, snapshots, system, watchlist`，並把 `llm` 加進 `for r in (...)` 的 tuple，刪掉 try/except 區塊。
+- backend-core（`services/reports.py`）：`resolve_provider(db, user, provider=None)` 已支援 `provider` 參數，`resolve_report_provider` 的 ImportError / TypeError 後備可以移除，直接 `return resolve_provider(db, user, provider=requested)`（mock 也由它處理）。
+- backend-core（`.env.example`、README）：可加一句「LLM key 建議在設定頁輸入；環境變數優先序最低」，並連到 `docs/backend/llm-providers.md` §6。

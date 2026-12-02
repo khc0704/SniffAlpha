@@ -17,12 +17,12 @@ export function roleLabel(role: Role) {
   return ROLES.find((r) => r.id === role) ?? { id: role, en: String(role).toUpperCase(), zh: "", desc: "" };
 }
 
-export function RoleBadge({ role }: { role: Role }) {
+export function RoleBadge({ role, compact = false }: { role: Role; compact?: boolean }) {
   const r = roleLabel(role);
   return (
     <span className={clsx("badge", ROLE_CLASS[role])}>
       {r.en}
-      {r.zh && <span className="zh font-body font-normal">{r.zh}</span>}
+      {r.zh && <span className={clsx("zh font-body font-normal", compact && "max-md:hidden")}>{r.zh}</span>}
     </span>
   );
 }

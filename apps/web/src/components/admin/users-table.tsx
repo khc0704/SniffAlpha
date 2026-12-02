@@ -24,17 +24,21 @@ export function UsersTable({
   onAction: (action: UserAction, user: User) => void;
 }) {
   return (
-    <div className="-mx-lg overflow-x-auto max-md:mx-0">
+    <div className="relative -mx-lg overflow-x-auto">
       <table className="data-table">
         <caption className="sr-only">使用者列表</caption>
         <thead>
           <tr>
-            <th scope="col" className="pl-lg">帳號 USERNAME</th>
+            <th scope="col" className="pl-lg">
+              帳號<span className="max-md:hidden"> USERNAME</span>
+            </th>
             <th scope="col" className="max-md:hidden">顯示名稱 NAME</th>
-            <th scope="col">角色 ROLE</th>
+            <th scope="col">
+              角色<span className="max-md:hidden"> ROLE</span>
+            </th>
             <th scope="col" className="max-md:hidden">狀態 STATUS</th>
             <th scope="col" className="max-xl:hidden">建立 CREATED</th>
-            <th scope="col" className="num pr-lg max-md:pr-md">
+            <th scope="col" className="num pr-lg">
               <span className="sr-only">操作</span>
             </th>
           </tr>
@@ -46,7 +50,12 @@ export function UsersTable({
               <tr key={u.id} className={clsx(!u.is_active && "text-ink-muted")}>
                 <td className="pl-lg">
                   <span className="inline-flex items-center gap-sm">
-                    <span className={u.is_active ? "text-ink" : "text-ink-muted line-through decoration-ink-faint"}>{u.username}</span>
+                    <span
+                      className={clsx("max-md:max-w-[120px] max-md:truncate", u.is_active ? "text-ink" : "text-ink-muted line-through decoration-ink-faint")}
+                      title={u.username}
+                    >
+                      {u.username}
+                    </span>
                     {isSelf && <span className="t-data-sm text-primary">[YOU]</span>}
                     {!u.is_active && <span className="t-data-sm text-ink-muted md:hidden">[OFF]</span>}
                   </span>
@@ -55,13 +64,13 @@ export function UsersTable({
                   <span className={u.is_active ? "text-ink" : "text-ink-muted"}>{u.display_name}</span>
                 </td>
                 <td>
-                  <RoleBadge role={u.role} />
+                  <RoleBadge role={u.role} compact />
                 </td>
                 <td className="max-md:hidden">
                   <ActiveTag active={u.is_active} />
                 </td>
                 <td className="t-data-sm text-ink-muted max-xl:hidden">{fmtDateTime(u.created_at)}</td>
-                <td className="num pr-lg max-md:pr-md">
+                <td className="num pr-lg">
                   <UserActionsMenu user={u} isSelf={isSelf} onAction={onAction} />
                 </td>
               </tr>

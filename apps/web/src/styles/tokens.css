@@ -28,10 +28,10 @@
   --color-chart-5: #ff8a3d;
   --color-chart-6: #7cffcb;
 
-  --font-display: "Orbitron", "Chakra Petch", sans-serif;
+  --font-display: "Orbitron", "Chakra Petch", "Noto Sans TC", sans-serif;
   --font-ui: "Chakra Petch", "Noto Sans TC", sans-serif;
   --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, "Noto Sans TC", monospace;
 
   --type-display-xl: 700 48px/1.05 var(--font-display);
   --type-display-xl-ls: 2px;

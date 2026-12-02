@@ -91,12 +91,9 @@ function UsersAdmin({ me }: { me: User }) {
       <Panel
         title="USER DIRECTORY 使用者列表"
         actions={q.data ? <Summary users={users} /> : undefined}
-        bodyClassName="p-lg max-md:px-0"
       >
         {q.isPending ? (
-          <div className="max-md:px-lg">
-            <SkeletonRows rows={4} cols={5} />
-          </div>
+          <SkeletonRows rows={4} cols={5} />
         ) : q.isError ? (
           <ErrorState message="無法取得使用者列表。" detail={errorMessage(q.error)} onRetry={() => q.refetch()} />
         ) : users.length === 0 ? (
@@ -104,7 +101,7 @@ function UsersAdmin({ me }: { me: User }) {
         ) : (
           <UsersTable users={users} meId={me.id} onAction={onAction} />
         )}
-        <Caption className="mt-md max-md:px-lg">
+        <Caption className="mt-md">
           ADMIN 全部權限 · TRADER 可編輯持倉 · RESEARCHER 持倉唯讀。停用或重設密碼會讓該使用者所有登入立即失效。
         </Caption>
       </Panel>

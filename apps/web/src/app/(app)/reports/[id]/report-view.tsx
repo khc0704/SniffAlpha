@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { errorMessage } from "@/lib/api";
+import { ApiError, errorMessage } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { useFeedback, useReport } from "@/lib/queries";
 import type { Evidence, Rating, Report, ReportStep } from "@/lib/types";
@@ -13,6 +13,7 @@ import {
   Button,
   ConfidenceBadge,
   DirectionBadge,
+  EmptyState,
   ErrorState,
   HudCorners,
   Panel,
@@ -148,7 +149,8 @@ function ValidationBanner({ report }: { report: Report }) {
             <ul className="flex flex-col gap-xxs">
               {warnings.map((w, i) => (
                 <li key={i}>
-                  <span className="t-data-sm mr-sm text-semantic-warning">[WARN] {WARNING_KIND[w.kind] ?? w.kind}</span>
+                  <span className="t-data-sm mr-xs text-semantic-warning">[WARN]</span>
+                  <span className="mr-sm text-semantic-warning">{WARNING_KIND[w.kind] ?? w.kind}</span>
                   <code className="t-data-sm mr-sm rounded-xs bg-surface-3 px-xs text-ink">{w.token}</code>
                   {w.message}
                 </li>
@@ -541,9 +543,21 @@ export function ReportView({ id }: { id: number }) {
     );
   }
   if (q.isError) {
+    const missing = q.error instanceof ApiError && q.error.status === 404;
     return (
       <Panel title="REPORT">
-        <ErrorState message={`無法讀取報告 #${id}。`} detail={errorMessage(q.error)} onRetry={() => q.refetch()} />
+        {missing ? (
+          <EmptyState
+            message={`找不到報告 #${id}`}
+            action={
+              <Link href="/reports" className="btn btn-secondary">
+                REPORTS <span className="zh">回到報告列表</span>
+              </Link>
+            }
+          />
+        ) : (
+          <ErrorState message={`無法讀取報告 #${id}。`} detail={errorMessage(q.error)} onRetry={() => q.refetch()} />
+        )}
       </Panel>
     );
   }

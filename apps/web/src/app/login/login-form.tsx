@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ApiError, errorMessage } from "@/lib/api";
 import { useLogin } from "@/lib/queries";
 import { Button, Field, HudCorners, Input } from "@/components/ui/primitives";
@@ -37,7 +37,14 @@ function safeNext(next: string | null): string {
   return next;
 }
 
+const noopSubscribe = () => () => {};
+
+function useHydrated() {
+  return useSyncExternalStore(noopSubscribe, () => true, () => false);
+}
+
 export function LoginForm() {
+  const hydrated = useHydrated();
   const router = useRouter();
   const params = useSearchParams();
   const login = useLogin();
@@ -116,7 +123,7 @@ export function LoginForm() {
             </p>
           )}
 
-          <Button type="submit" variant="primary" loading={login.isPending} className="w-full">
+          <Button type="submit" variant="primary" loading={login.isPending} disabled={!hydrated} className="w-full">
             LOGIN <span className="zh">登入</span>
           </Button>
           <p className="t-caption text-center text-ink-muted">帳號由管理員建立，不開放註冊。</p>

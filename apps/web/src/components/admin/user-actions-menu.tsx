@@ -49,10 +49,10 @@ export function UserActionsMenu({
   return (
     <DM.Root modal={false}>
       <DM.Trigger
-        className="btn btn-ghost btn-sm data-[state=open]:bg-surface-2 data-[state=open]:text-ink"
+        className="btn btn-ghost btn-sm min-w-11 data-[state=open]:bg-surface-2 data-[state=open]:text-ink"
         aria-label={`管理使用者 ${user.username}`}
       >
-        MANAGE <span aria-hidden>▾</span>
+        <span className="max-md:hidden">MANAGE</span> <span aria-hidden>▾</span>
       </DM.Trigger>
       <DM.Portal>
         <DM.Content
@@ -60,7 +60,7 @@ export function UserActionsMenu({
           sideOffset={4}
           className="z-50 min-w-[200px] rounded-sm border border-hairline-strong bg-surface-3 p-xs shadow-[var(--shadow-level-3)]"
         >
-          <DM.Label className="t-label px-md py-xs text-ink-muted">{user.username}</DM.Label>
+          <DM.Label className="t-data-sm truncate px-md py-xs text-ink-muted">{user.username}</DM.Label>
           <Item en="EDIT" zh="編輯名稱與角色" onSelect={() => onAction("edit", user)} />
           <Item
             en="RESET PW"

@@ -4,7 +4,7 @@
 - Next.js 16.5（App Router、Turbopack）、React 19、TypeScript strict、`@/*` → `src/*`。
 - Tailwind v4，經 `@tailwindcss/turbopack` loader（`next.config.ts` 的 `turbopack.rules`）。沒有 `postcss.config`。
 - TanStack Query 5（資料）、lightweight-charts 5（K 線）、Radix（Dialog、Tooltip）、react-markdown＋remark-gfm、clsx。
-- 字體：`@fontsource/*`，在 `src/app/layout.tsx` 匯入，不用 `next/font/google`。
+- 字體：`@fontsource/*`，在 `src/app/layout.tsx` 匯入，不用 `next/font/google`。`--font-mono` 與 `--font-display` 的 fallback 加了 Noto Sans TC，讓等寬或 Orbitron 文字中夾雜的中文有字形可用。
 - 未啟用 `cacheComponents`／`partialPrefetching`：所有頁面都在登入後由 client 取資料，沒有可預先渲染的內容。
 
 ## 目錄
@@ -13,7 +13,9 @@ src/
   app/
     layout.tsx               根版面：字體、Providers、掃描線
     page.tsx                 redirect → /board
-    login/                   登入頁（唯一允許 glitch 的地方）
+    login/                   登入頁（唯一允許 glitch 的地方；form 用 method="post"，未 hydrate 時送出也不會把密碼放進 URL）
+    not-found.tsx            404
+    (app)/error.tsx          執行期錯誤邊界（ErrorState＋retry）
     (app)/layout.tsx         AppShell：驗證登入＋側欄＋狀態列
     (app)/board/             看板
     (app)/coins/[symbol]/    單幣頁
@@ -85,4 +87,4 @@ npm run lint && npm run build
 # 端到端：需要後端與前端都在跑
 NODE_PATH=/opt/node-tools/node_modules WEB_URL=http://127.0.0.1:3000 node scripts/e2e-screenshots.cjs
 ```
-腳本流程：登入 → 看板 → 單幣頁 → 建立快照 → 產生深度報告 → 等報告完成 → 報告頁（含 tooltip）→ 報告列表，桌面 1440×900 與手機 390×844 各一輪，截圖存 `apps/web/.screenshots/`。環境變數：`SA_USER`、`SA_PASS`（預設 admin／admin1234）、`SA_SYMBOL`、`SA_REPORT_ID`（指定則不重新產生報告）。
+腳本流程：登入 → 看板 → 單幣頁 → 建立快照 → 產生深度報告 → 等報告完成 → 報告頁（含 tooltip）→ 以 `page.route` 改寫回應截取「檢查警告」「生成中」「失敗」三種狀態（`07-*-stub`，只用於視覺審查）→ 報告列表，桌面 1440×900 與手機 390×844 各一輪，截圖存 `apps/web/.screenshots/`。環境變數：`SA_USER`、`SA_PASS`（預設 admin／admin1234）、`SA_SYMBOL`、`SA_REPORT_ID`（指定則不重新產生報告）。
