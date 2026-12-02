@@ -161,3 +161,17 @@ backend-core、crypto-researcher 提前交付，追加以下工作。契約見 C
 **backend-core**：market 快照加入 `btc.` / `eth.` 前綴的 cross 與 options 證據；費率百分位與爆倉證據的 `meta` 欄位；測試與 `docs/backend/snapshot-and-evidence.md`。不動 `mock.py`（backend-llm 擁有）、`models.py` 與 `migrations/`（backend-quality 本 sprint 暫管）。完成後重啟 8000 埠 API。
 
 **crypto-researcher**：`daily-brief.yaml` 加入 `cross-market-premium`、`options-sentiment`（升 agent 版本）；兩個 skill 的 market 快照段落（前綴證據、BTC/ETH 分開判讀）；`derivatives-positioning` 用 `meta.ties` / `meta.samples` 判斷百分位可信度、爆倉用 `meta.truncated` 降級；`report-writer` 的 daily_brief 區塊說明對應更新。另請檢查主管在 `cross-market-premium` 1.1.1 對「USDT 折價」的修正是否與 evals 一致。
+
+---
+
+## Sprint 01.9（23:30 UTC 起，截止 00:20 UTC）：事件雷達 v0
+
+契約見 CONTRACTS v0.8 §3.11；視覺見 DESIGN.md「Radar」。
+
+| slot | 擁有（可寫） |
+|---|---|
+| backend-core | `services/radar.py`、`routers/radar.py`、`tests/test_radar.py`、`docs/backend/radar.md`、`main.py` 註冊 |
+| frontend-core | 看板 RADAR 面板、單幣頁事件區、`src/lib` 的型別與 hook、`docs/frontend/radar.md` |
+| crypto-researcher | 審閱 §3.11 訊號門檻與文案，意見寫進 `docs/RESEARCH_NOTES.md` 新增一節「雷達 v0 審閱」，需要改門檻就直接列出建議值給 backend-core |
+
+驗收：每個訊號至少一個觸發與一個不觸發的測試；單一幣種失敗不影響整體；前端 lint / build、桌面與手機截圖（含 ALL CLEAR 與有 HIGH 事件兩種狀態，後者可用 stub）。

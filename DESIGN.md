@@ -504,6 +504,14 @@ SniffAlpha 是公司內部給 quant trader 與研究員使用的加密貨幣投�
 - 篩選：天數（7 / 30 / 90）、交易對、供應商、是否包含 mock（預設包含，因為目前只有 mock）。
 - 頁面說明文字固定：「命中只看方向與事後漲跌，不代表報酬或策略績效；樣本少時不具統計意義。」
 
+### Radar
+- **看板頂部「RADAR 事件雷達」面板**（位於數據磚與觀察清單之間）：每個事件一列：severity 標籤（`HIGH` `{colors.semantic-danger}`、`MED` `{colors.accent-yellow}`、`LOW` `{colors.ink-muted}`，皆為外框 badge）、交易對 `ticker-chip`（市場層級事件顯示 `MARKET`）、標題（`{typography.body}`）、detail（`{typography.body-sm}` `{colors.ink-muted}`）、`direction_hint` 用小型方向徽章（null 時不顯示）、證據標籤（`evidence-chip`，hover 顯示值）。整列可點進單幣頁。
+- 沒有事件時顯示 `// ALL CLEAR — 觀察清單目前沒有異常訊號`（`{colors.semantic-success}` 的 label），這是正常狀態不是錯誤。
+- 有 `HIGH` 事件時面板外框改為 `{colors.semantic-danger}` 1px，不加閃爍（遵守 Motion 規則）。
+- 面板標題列右側顯示 `SCANNED n` 與資料時間；掃描失敗的幣種以一行 `[ERROR]` 小字列出。
+- **單幣頁**在數據磚下方顯示該幣的事件（同樣式，無事件時不顯示面板）。
+- 文案固定說明：「雷達只標示異常，不是交易訊號。」
+
 ### Decision Log
 - **列表**：時間軸式表格，欄位：時間、交易對、動作徽章（`open_long` ▲ LONG / `open_short` ▼ SHORT 用 market 色；`add` `reduce` `close` `hold` `stand_aside` 用 `badge-tag`）、論點摘要（單行截斷）、決策時價格、報告後漲跌（▲▼）、狀態（`OPEN` `{colors.primary}`、`CLOSED` `{colors.ink-muted}`、`INVALIDATED` `{colors.semantic-danger}`）、建立者。點開為右側抽屜（`panel-raised`）顯示完整論點、失效條件、連結報告、檢討日與事後備註。
 - **新增決策**：對話框表單；從報告頁進入時預先帶入 symbol 與 report，並在表單上方顯示報告的方向徽章與標題。論點欄必填，提示文字「為什麼做這個決定？依據哪些證據？」；失效條件提示「什麼情況代表我錯了？」。

@@ -1,5 +1,7 @@
-# SniffAlpha 介面契約（v0.7）
+# SniffAlpha 介面契約（v0.8）
 
+> v0.8（2026-12-02 23:30 UTC）：新增 §3.11 事件雷達 `/api/radar`。
+>
 > v0.7（2026-12-02 23:11 UTC）：§6.3 prompt 的證據 JSON 加入 `meta`（新聞去掉 `url`）。
 >
 > v0.6（2026-12-02 23:06 UTC）：§5 market 快照加入 BTC/ETH 的 cross 與 options 證據；費率百分位與爆倉證據的 meta 規範。
@@ -269,6 +271,46 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 - `price_at_decision` 在建立時由 Binance 現貨最新價寫入（失敗為 `null`，不阻擋建立）。`price_now` 與 `ret_since_pct` 在讀取時計算（列表用一次批次 ticker），定義同 §3.9。
 - `tags` 最多 8 個、每個 ≤ 24 字。`review_at` 為日期（台北時區語意，存 `YYYY-MM-DD`）。
 - researcher 唯讀；PATCH 只能改上表四個欄位（`extra` 欄位回 422），限建立者（仍須為 admin / trader）或 admin。建立者與 admin 都可把 `status` 設為任一值；不提供刪除（日誌不可抹除），admin 以 `invalidated` 取代刪除。`invalidation`、`outcome_note` 上限 2000 字。
+
+### 3.11 事件雷達（Radar v0）
+
+掃描觀察清單，找出「現在值得注意」的異常。v0 只用當下快照證據判斷（不存歷史、沒有持續時間條件），訊號定義來自 `docs/RESEARCH_NOTES.md` (b)。
+
+| Method | Path | 權限 | 回應 |
+|---|---|---|---|
+| GET | `/api/radar?symbols=BTCUSDT,ETHUSDT` | 登入 | `Radar`；省略 `symbols` 時掃描呼叫者的觀察清單（最多 20 檔） |
+
+`Radar`：
+```json
+{"as_of":"...","scanned":["BTCUSDT","ETHUSDT"],"errors":[{"symbol":"XYZUSDT","message":"..."}],
+ "events":[RadarEvent]}
+```
+`RadarEvent`：
+```json
+{"id":"funding_extreme:BTCUSDT","signal":"funding_extreme","title":"資金費率處於 30 日極端",
+ "symbol":"BTCUSDT"|null,"severity":"high"|"medium"|"low","direction_hint":"bullish"|"bearish"|"neutral"|null,
+ "detail":"一句中文說明，數字照抄證據值",
+ "evidence":[{"id":"deriv.funding_rate_pctl_30d","label":"...","value":98,"unit":"index"}],
+ "observed_at":"..."}
+```
+`direction_hint` 是「這個異常通常意味的風險方向」，不是交易建議；例如多方擁擠為 `bearish`（多殺多風險）。
+
+**v0 訊號**（門檻為起始值，研究員可調整；常數集中在後端一處並記錄在 `docs/backend/radar.md`）：
+
+| signal | 條件 | severity | direction_hint |
+|---|---|---|---|
+| `stablecoin_depeg` | `cross.usdt_usd` 偏離 1 超過 0.5%（市場層級，`symbol = null`） | high | null |
+| `hack_news` | 48h 內新聞標題含 hack / exploit / drained / breach / 駭 / 漏洞 且提到該幣：兩家以上媒體 → high；一家 → medium（detail 註明待確認） | high / medium | bearish |
+| `funding_extreme` | `deriv.funding_rate_pctl_30d` ≥ 98 或 ≤ 2，且 `meta.ties / meta.samples` < 0.3、`meta.coverage_days` ≥ 20；或 `deriv.funding_annualized` 絕對值 ≥ 50 | medium（兩者同時成立為 high） | 偏高 → bearish；偏低 → bullish |
+| `oi_build_no_move` | 以幣計 `deriv.oi_change_24h_pct` ≥ 8（BTC、ETH）或 ≥ 15（其他），且 `abs(price.ret_24h)` < `price.atr14_1d_pct` | medium | neutral |
+| `range_break` | `price.last` > `price.high_30d` 或 < `price.low_30d`，且 `price.volume_zscore_24h` ≥ 2 | medium | 突破 → bullish；跌破 → bearish |
+| `coinbase_premium_extreme` | `abs(cross.coinbase_premium_adj_pct)` ≥ 0.1 | low | 正 → bullish；負 → bearish |
+| `dvol_spike` | `options.dvol_pctl_30d` ≥ 95 且 `options.dvol_change_24h` > 0 | medium | neutral |
+| `exchange_spread` | `abs(cross.okx_binance_spread_pct)` > 0.5 | medium | null |
+
+- 排序：severity（high → low），同級依 symbol。
+- 個別幣種快照失敗不影響其他幣，寫入 `errors`。結果快取 60 秒（以 symbols 集合為 key）。
+- 前端每 60 秒輪詢；不推播、不發通知（v1 再議）。
 
 ## 4. LLM 輸出結構
 
