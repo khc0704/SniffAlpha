@@ -38,44 +38,43 @@ function Sidebar({ user }: { user: User }) {
   const pathname = usePathname();
   const items = NAV.filter((n) => !("admin" in n) || user.role === "admin");
   return (
-    <nav
-      aria-label="主要導覽"
-      className="fixed top-[2px] bottom-0 left-0 z-30 hidden w-[var(--size-nav-collapsed)] flex-col border-r border-hairline bg-surface-1 md:flex xl:w-[var(--size-nav)]"
-    >
-      <div className="flex h-[var(--size-status-bar)] items-center justify-center border-b border-hairline px-lg xl:justify-start">
-        <span className="hidden xl:block">
-          <Wordmark />
-        </span>
-        <span className="xl:hidden">
-          <Wordmark compact />
-        </span>
-      </div>
-      <ul className="flex flex-col gap-xxs py-md">
-        {items.map((item) => {
-          const active = isActive(pathname, item.href);
-          const Icon = item.icon;
-          return (
-            <li key={item.href}>
-              <Link
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className="nav-item justify-center xl:justify-start"
-                title={`${item.zh} ${item.en}`}
-              >
-                <Icon />
-                <span className="sr-only xl:not-sr-only xl:flex xl:items-baseline xl:gap-sm">
-                  <span className="zh">{item.zh}</span>
-                  <span className="t-label text-[11px] opacity-80">{item.en}</span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="mt-auto hidden border-t border-hairline p-lg xl:block">
-        <p className="t-caption text-ink-muted">內部研究參考，不構成投資建議。</p>
-      </div>
-    </nav>
+    <div className="absolute top-0 bottom-0 left-0 z-30 hidden w-[var(--size-nav-collapsed)] border-r border-hairline bg-surface-1 md:block xl:w-[var(--size-nav)]">
+      <nav aria-label="主要導覽" className="sticky top-[2px] flex h-[calc(100dvh-2px)] flex-col">
+        <div className="flex h-[var(--size-status-bar)] items-center justify-center border-b border-hairline px-lg xl:justify-start">
+          <span className="hidden xl:block">
+            <Wordmark />
+          </span>
+          <span className="xl:hidden">
+            <Wordmark compact />
+          </span>
+        </div>
+        <ul className="flex flex-col gap-xxs py-md">
+          {items.map((item) => {
+            const active = isActive(pathname, item.href);
+            const Icon = item.icon;
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className="nav-item justify-center xl:justify-start"
+                  title={`${item.zh} ${item.en}`}
+                >
+                  <Icon />
+                  <span className="sr-only xl:not-sr-only xl:flex xl:items-baseline xl:gap-sm">
+                    <span className="zh">{item.zh}</span>
+                    <span className="t-label text-[11px] opacity-80">{item.en}</span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-auto hidden border-t border-hairline p-lg xl:block">
+          <p className="t-caption text-ink-muted">內部研究參考，不構成投資建議。</p>
+        </div>
+      </nav>
+    </div>
   );
 }
 
@@ -153,7 +152,7 @@ function StatusBar({ user }: { user: User }) {
   const logout = useLogout();
   const { health, title } = healthFromSources(sources.data, sources.isError);
   const provider = llm.data?.default_provider;
-  const providerModel = llm.data?.providers.find((p) => p.provider === provider)?.model;
+  const providerModel = llm.data?.providers?.find((p) => p.provider === provider)?.model;
   const okCount = sources.data?.filter((s) => s.status === "ok").length ?? 0;
 
   return (
@@ -251,7 +250,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const user = me.data;
   return (
-    <>
+    <div className="relative min-h-dvh">
       <a
         href="#main"
         className="t-button sr-only z-50 bg-primary px-lg py-sm text-on-primary no-underline focus:not-sr-only focus:fixed focus:top-sm focus:left-sm"
@@ -268,7 +267,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="mx-auto w-full max-w-[1680px]">{children}</div>
       </main>
       <BottomNav user={user} />
-    </>
+    </div>
   );
 }
 

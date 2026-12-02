@@ -497,9 +497,16 @@ SniffAlpha 是公司內部給 quant trader 與研究員使用的加密貨幣投�
 - **生成中**：卡片 magenta glow ＋ 頂部 brand gradient 進度條 ＋ 終端風格的步驟日誌（`> running skill: derivatives-positioning … OK`）。
 - **回饋列**：報告底部三個 `button-secondary`：`有用`、`沒用`、`已採用`。
 
+### Scoreboard
+- **頁首數據磚**：`stat-tile` ×4：已到期命中率（`hits / matured`）、暫時命中率（標 `PROVISIONAL`，`{colors.accent-yellow}` label）、方向性報告數、已到期數。命中率用 `{typography.data-xl}`，分母小於 5 時旁邊加 `{typography.caption}`「樣本不足」並把數字降為 `{colors.ink-muted}`。
+- **分組表**：依信心度（HIGH / MED / LOW）與供應商各一張小表，欄位：方向性、已到期、命中、命中率。
+- **明細表**：交易對（`ticker-chip`）、方向徽章、信心度徽章、時間尺度、報告時價格、現價、報告後漲跌（`▲▼` ＋ market 色）、狀態（`MATURED` 用 `{colors.ink}`；未到期用 `PROVISIONAL` `{colors.accent-yellow}` 並顯示剩餘時間）、命中（`✓` `{colors.market-up}` / `✕` `{colors.market-down}` / `—` `{colors.ink-faint}`）。整列可點開報告。mock 報告加 `[MOCK]` 標籤。
+- 篩選：天數（7 / 30 / 90）、交易對、供應商、是否包含 mock（預設包含，因為目前只有 mock）。
+- 頁面說明文字固定：「命中只看方向與事後漲跌，不代表報酬或策略績效；樣本少時不具統計意義。」
+
 ### Navigation
 - **側邊導覽列**：`{colors.surface-1}`，頂部 Logo 字標（Orbitron，brand gradient）。項目 `nav-item`；選中 `nav-item-active`，左側 2px `{colors.primary}` 指示條。
-- 項目順序：`看板 BOARD`、`報告 REPORTS`、`持倉 PORTFOLIO`、`設定 SETTINGS`、（admin）`使用者 USERS`。
+- 項目順序：`看板 BOARD`、`報告 REPORTS`、`記分板 SCOREBOARD`、`持倉 PORTFOLIO`、`設定 SETTINGS`、（admin）`使用者 USERS`。
 - **頂部狀態列** `status-bar`：32px，`{typography.data-sm}`，見 Grid & Container。
 
 ### Menus

@@ -1,5 +1,7 @@
-# SniffAlpha 介面契約（v0.3）
+# SniffAlpha 介面契約（v0.4）
 
+> v0.4（2026-12-02 22:58 UTC）：新增 §3.9 訊號記分板 `/api/scoreboard`。
+>
 > v0.3（2026-12-02 22:55 UTC）：§5 新增相對位置與相對強弱證據、扣除 USDT 匯差的 Coinbase 溢價、日線指標只用已收盤 K 線；§4.3 釐清 `news_number` 計為已追溯。
 >
 > v0.2（2026-12-02 22:50 UTC）：§3.8 `validation.warnings`；§4.3 檢查規則收緊；§5 新聞 label 帶媒體名、資金費率週期、OI 以幣計、前綴證據的 group；§6.3 加入 `## Task Context`。
@@ -194,6 +196,40 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
  "feedback":{"useful":int,"not_useful":int,"adopted":int,"mine":"useful"|"not_useful"|"adopted"|null}}
 ```
 `evidence` 是該報告快照的完整證據清單，前端右側證據欄用它。
+
+### 3.9 訊號記分板（Scoreboard v0）
+
+追蹤已完成報告的方向判斷在事後是否被價格驗證。只統計 `coin_deep_dive`；資料全部由既有的 reports、snapshots 與即時價計算，不新增資料表。
+
+| Method | Path | 權限 | 回應 |
+|---|---|---|---|
+| GET | `/api/scoreboard?days=30&symbol=&provider=&include_mock=true` | 登入 | `Scoreboard` |
+
+`Scoreboard`：
+```json
+{"as_of":"...",
+ "summary":{"total":int,"directional":int,"matured":int,"hits":int,"hit_rate":float|null,
+            "provisional_hits":int,"provisional_hit_rate":float|null,
+            "by_confidence":{"high":Bucket,"medium":Bucket,"low":Bucket},
+            "by_provider":{"mock":Bucket,"gemini":Bucket}},
+ "items":[ScoreItem]}
+```
+`Bucket`：`{"directional":int,"matured":int,"hits":int,"hit_rate":float|null}`
+
+`ScoreItem`：
+```json
+{"report_id":int,"symbol":"BTCUSDT","created_at":"...","provider":"mock","model":"mock-v1","is_mock":true,
+ "direction":"bullish"|"bearish"|"neutral","confidence":"high","horizon":"swing","horizon_hours":168,
+ "price_at_report":59201.0,"price_now":60123.4,"ret_since_pct":1.56,
+ "matured":false,"hit":true|false|null}
+```
+規則：
+- `price_at_report`：報告快照的 `price.last`；`price_now`：Binance 現貨最新價（批次 ticker，失敗時為 `null`，相關欄位跟著 `null`）。
+- `ret_since_pct` = `price_now / price_at_report − 1`，以 % 表示，四捨五入到 2 位小數。
+- `horizon_hours`：`intraday` 24、`swing` 168、`position` 720。`matured` = 現在距 `created_at` ≥ `horizon_hours`。
+- `hit`：`bullish` 且 `ret_since_pct > 0`，或 `bearish` 且 `ret_since_pct < 0` 為 `true`；方向相反為 `false`；`neutral` 或缺價格為 `null`。未到期的報告也計算 `hit`（即「暫時」結果）。
+- `directional` 只算 bullish / bearish。`hits`、`hit_rate` 只算 `matured` 的；`provisional_*` 算全部 directional。分母為 0 時 rate 為 `null`。rate 為 0–1 的小數。
+- `include_mock=false` 時排除 `is_mock` 報告。`items` 依 `created_at` 新到舊。
 
 ## 4. LLM 輸出結構
 

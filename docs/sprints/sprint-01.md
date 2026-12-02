@@ -120,3 +120,18 @@ backend-core、crypto-researcher 提前交付，追加以下工作。契約見 C
 1. 更新使用新證據的 skill（升版號到 1.1.0）：derivatives-positioning（費率百分位、OI 7 日）、options-sentiment（DVOL 變化與百分位）、cross-market-premium（改以扣匯差溢價為主、`cross.usdt_usd` 的判讀）、price-structure 或 market-context（相對 BTC 強弱）。用百分位取代固定門檻的地方要寫清楚。
 2. 同步 `llm/README.md`、`docs/RESEARCH_NOTES.md`（標註哪些建議已採納）、兩份 evals 若受影響也更新。
 3. 審閱一份 mock 報告（`GET /api/reports/{id}`，API 在 127.0.0.1:8000 執行中，帳號 admin / admin1234），把「交易員讀起來不對勁」的地方寫進交接檔給 backend-core。
+
+---
+
+## Sprint 01.6（23:00 UTC 起，截止 00:15 UTC）：訊號記分板 v0
+
+契約見 CONTRACTS v0.4 §3.9；視覺見 DESIGN.md「Scoreboard」。
+
+| slot | 擁有（可寫） |
+|---|---|
+| backend-llm | `apps/api/src/sniffalpha/services/scoreboard.py`、`apps/api/src/sniffalpha/routers/scoreboard.py`、`apps/api/tests/test_scoreboard.py`、`docs/backend/scoreboard.md` |
+| frontend-admin | `apps/web/src/app/(app)/scoreboard/**`、`apps/web/src/components/scoreboard/**`、`docs/frontend/scoreboard.md` |
+| backend-core | 在 `main.py` 註冊 `routers/scoreboard.py`（一行） |
+| frontend-core | 側邊導覽加入 `記分板 SCOREBOARD`（`/scoreboard`，位於報告與持倉之間，含圖示） |
+
+驗收：後端測試涵蓋命中、到期、neutral、缺價格、分母為 0、include_mock；前端 lint / build 通過，桌面與手機截圖。

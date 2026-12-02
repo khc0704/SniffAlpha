@@ -69,6 +69,7 @@ export function useLogout() {
 
 export function useChangePassword() {
   return useMutation({
+    gcTime: 0,
     mutationFn: (body: { current_password: string; new_password: string }) =>
       api<void>("/api/auth/password", { method: "POST", body }),
   });
@@ -245,6 +246,7 @@ export function useLlmCredentials() {
 export function useSaveCredential() {
   const qc = useQueryClient();
   return useMutation({
+    gcTime: 0,
     mutationFn: (body: { scope: "user" | "org"; provider: string; api_key: string }) =>
       api<LlmCredential>("/api/llm/credentials", { method: "PUT", body }),
     onSuccess: () => {
@@ -272,6 +274,7 @@ export function useUsers(enabled: boolean) {
 export function useCreateUser() {
   const qc = useQueryClient();
   return useMutation({
+    gcTime: 0,
     mutationFn: (body: { username: string; display_name: string; password: string; role: string }) =>
       api<User>("/api/admin/users", { method: "POST", body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.users }),
@@ -281,6 +284,7 @@ export function useCreateUser() {
 export function useUpdateUser() {
   const qc = useQueryClient();
   return useMutation({
+    gcTime: 0,
     mutationFn: ({
       id,
       body,
