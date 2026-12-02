@@ -1,8 +1,24 @@
 # 交接檔：frontend-admin
 
-最後更新：2026-12-02 23:04 UTC
+最後更新：2026-12-02 23:50 UTC
 
-## 目前任務：Sprint 01.6 訊號記分板前端 `/scoreboard`（截止 00:15 UTC）
+## 目前任務：Sprint 01.10 任務 #13 單幣頁 K 線表格檢視（截止 00:25 UTC，23:50 已交付）
+- 任務單：`docs/sprints/sprint-01.md`「Sprint 01.10」第 13 項；`DESIGN.md` Known Gaps「圖表的無障礙替代（表格檢視）」。
+- 本次擁有：`apps/web/src/components/charts/kline-chart.tsx`（向 frontend-core 暫借，只為這次改動）、`apps/web/src/components/charts/kline-table.tsx`（新）、`docs/frontend/architecture.md`「K 線表格檢視」一段。單幣頁其他檔案（`coin-view.tsx` 等）不動。
+- 已完成：
+  - `KlineTable`：最近 20 根（`KLINE_TABLE_ROWS`），新到舊；時間 TPE、開高低收、漲跌（收盤相對開盤，`Change` 元件 ▲▼＋漲跌色）、成交量（幣）；`.data-table`、`<caption class="sr-only">`、表頭 `<Zh>`；外層 `relative overflow-x-auto`＋`tabIndex=0`＋`role="region"`。
+  - `KlineChart`：讀數列右側 `TABLE 表格` 切換鈕（`aria-pressed`、開啟時 `aria-controls`）；表格模式時圖表容器 `hidden` 但不卸載，讀數列換成說明文字；切換狀態放模組變數 `lastView`，切週期時元件被重新掛載仍保留。
+  - 驗證：`npm run lint`、`npm run build` 通過；Playwright 確認 20 列、caption、aria-pressed true/false、Enter 可切換、切回圖表 canvas 正常重畫、切週期後仍為表格、1440 頁寬 1440、390 頁寬 390（表格容器 724/324 內部捲動）、方向鍵可水平捲動、無 console error。
+  - 截圖：`.screenshots/chart-table-desktop.png`、`chart-table-mobile.png`（表格）、`chart-table-*-chart.png`（圖表模式＋按鈕）、`chart-table-*-full.png`（整頁）、`chart-table-mobile-scrolled.png`（手機水平捲到右側＋聚焦框）。腳本在 scratchpad，不進 repo。
+- 踩過的坑：
+  - 週期切換時 `ChartPanel` 會先顯示骨架、卸載 `KlineChart`，元件內 `useState` 會被重設回圖表；所以用模組變數記住選擇。
+  - 專案沒有 Prettier 設定，直接跑 `prettier --write` 會用 80 欄寬改掉 frontend-core 原本的排版；已從原檔重建，只留必要差異。要格式化請加 `--print-width 120` 且只對新檔。
+- 給 frontend-core 的請求（單幣頁其他部分，我沒改）：
+  1. 任務單要求切換鈕「放在週期按鈕旁」，但週期按鈕在 `coin-view.tsx` 的 Panel `actions`，不在我的範圍；目前放在圖表元件頂部讀數列右側（視覺上就在週期按鈕正下方、Tab 順序緊接週期按鈕）。若要移進 `actions`，可把 `view` 提升到 `ChartPanel` 並把 `view`／`onViewChange` 傳給 `KlineChart`。
+  2. `ChartPanel` 的 Caption 寫「時間為瀏覽器本地時區」，但 K 線讀數與表格都是 `fmtDateTime` 預設台北時間（TPE），兩者矛盾；建議改成「時間為台北時間（TPE）」。（圖表時間軸刻度仍是 lightweight-charts 依瀏覽器時區，若要一致可設 `localization.timeFormatter`，屬圖表元件，下次可由擁有者處理。）
+  3. `Change`／`trendOf` 對 −0.004% 會顯示「▼ −0.00%」（以原值判斷方向、以四捨五入後顯示）；表格與讀數都看得到。是共用格式行為，是否改為依四捨五入後判斷請 frontend-core 決定。
+
+## 前一任務：Sprint 01.6 訊號記分板前端 `/scoreboard`（截止 00:15 UTC）
 - 任務單：`docs/sprints/sprint-01.md` 最後的「Sprint 01.6」；契約 `docs/CONTRACTS.md` v0.4 §3.9；視覺 `DESIGN.md` › Components › Scoreboard。
 - 擁有：`apps/web/src/app/(app)/scoreboard/**`、`apps/web/src/components/scoreboard/**`（型別與 hook 也放這裡）、`docs/frontend/scoreboard.md`。
 - 側欄入口由 frontend-core 加；`/api/scoreboard` 由 backend-llm 平行開發，未上線前用 Playwright `page.route` 餵 fixture（fixture 只放 scratchpad，不進 repo）。

@@ -36,3 +36,6 @@ Sprint 01 期間各成員提出、主管決定延後的項目。排序為主管�
 23. 雷達證據 chip 在觸控裝置無法開啟 tooltip，點擊會落到整列並跳轉幣種頁。（frontend-core）
 24. 雷達快取以 symbols 集合為 key 未清理過期項目；同時兩個未命中請求會重複抓取（v0 可接受）。（主管審查）
 25. 市場層級 `exchange_hack` 雷達訊號（`symbol = null`）：交易所被駭依受害者歸屬規則不會算到任何幣，但有系統性影響；需交易所名稱清單與契約變更。（研究員 #22 審閱）
+26. 圖表說明寫「時間為瀏覽器本地時區」，但讀數與表格是台北時間、時間軸刻度跟瀏覽器；統一為台北時間或明確標示。（frontend-admin）
+27. 極小跌幅顯示「▼ −0.00%」：`trendOf`／`Change` 方向應依顯示值判斷。（frontend-admin）
+28. K 線 TABLE 切換鈕移進 `coin-view.tsx` 的 Panel `actions`，與週期按鈕同列。（frontend-admin → frontend-core）
