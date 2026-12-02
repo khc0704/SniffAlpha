@@ -20,7 +20,8 @@ run_report（services/reports.py，自己的 DB session）
 
 ## Prompt 組裝（CONTRACTS §6.3）
 - `system`：`llm/prompts/system/base.md`（固定前綴，利於快取）。
-- `user`：`SKILL.md` 本文 → `## Task Context`（report_type、scope、symbol、快照時間）→ `## Evidence`（依 `evidence_groups` 篩選，只含 id、label、value、unit、source、as_of；`evidence_groups` 空白代表全部）→ `## Upstream Skill Outputs`（`inputs_from_skills` 指定者；report-writer 未指定時給全部）→ `## Output`。
+- `user`：`SKILL.md` 本文 → `## Task Context`（report_type、scope、symbol、快照時間）→ `## Evidence`（依 `evidence_groups` 篩選，含 id、label、value、unit、source、as_of、meta；`evidence_groups` 空白代表全部）→ `## Upstream Skill Outputs`（`inputs_from_skills` 指定者；report-writer 未指定時給全部）→ `## Output`。
+- 證據的 `meta`（CONTRACTS v0.7 §6.3）：skill 需要 meta 判斷數值可不可信，例如資金費率百分位的 `samples`／`ties`／`coverage_days`、爆倉的 `records`／`coverage_from`／`truncated`、新聞的 `summary`。`llm/prompt.py::PROMPT_META_EXCLUDE` 列出依 group 從 prompt 拿掉的 meta 鍵：目前只有新聞的 `url`（對判讀沒有用，只會佔 token，也避免模型把網址寫進報告）。只過濾送進 prompt 的副本，快照與報告保存的證據 meta 不變（前端仍拿得到 url）。meta 裡的數字不可寫進報告，檢查器只比對 `value`。
 - `schema`：`llm/schemas.py::strict_json_schema(SkillOutput | ReportOutput)`，內嵌、無 `$ref`、全部欄位 required、`additionalProperties: false`，三家供應商的結構化輸出都可直接使用。
 - 供應商輸出一律再用 Pydantic 驗證；不符 schema 視為該步驟失敗。
 

@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-EVIDENCE_FIELDS = ("id", "label", "value", "unit", "source", "as_of")
+EVIDENCE_FIELDS = ("id", "label", "value", "unit", "source", "as_of", "meta")
+PROMPT_META_EXCLUDE = {"news": frozenset({"url"})}
 
 FALLBACK_WRITER_BODY = (
     "# report-writer（後端內建備用指示）\n\n"
@@ -21,8 +22,13 @@ def filter_evidence(evidence: list[dict[str, Any]], groups: list[str]) -> list[d
     return [e for e in evidence if e.get("group") in wanted]
 
 
+def _prompt_meta(e: dict[str, Any]) -> dict[str, Any]:
+    drop = PROMPT_META_EXCLUDE.get(e.get("group") or "", frozenset())
+    return {k: v for k, v in (e.get("meta") or {}).items() if k not in drop}
+
+
 def evidence_for_prompt(evidence: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [{k: e.get(k) for k in EVIDENCE_FIELDS} for e in evidence]
+    return [{**{k: e.get(k) for k in EVIDENCE_FIELDS}, "meta": _prompt_meta(e)} for e in evidence]
 
 
 def build_user_prompt(

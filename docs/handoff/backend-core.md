@@ -1,6 +1,6 @@
 # 交接檔：backend-core（後端 A）
 
-最後更新：2026-12-02 23:09 UTC
+最後更新：2026-12-02 23:12 UTC
 
 ## 已完成
 - M1：設定（`config.py`）、模型（`models.py`）、Alembic 初始 migration（`migrations/versions/bc3cf3615401_initial_schema.py`，啟動時自動 `upgrade head`）、argon2 認證、`sa_session` cookie（7 天滑動）、CSRF middleware（`main.py`）、角色、admin 使用者管理、bootstrap admin、`/api/health`、`/api/system/sources`、CLI（`serve`、`create-admin`、`sync-instruments`）。
@@ -46,6 +46,12 @@
 - `docs/backend/snapshot-and-evidence.md` 已更新（百分位 meta、爆倉 truncated、market 快照內容與抓取順序）。
 - 23:07 重啟 API：scoreboard、decisions、llm/status、system/sources 都回 200。冒煙（真實資料，mock）：每日晨報（agent 1.1.0）113/113、BTC 80/80、SOL 71/71，全部 `passed=true`、`warnings=[]`。
 - `uv run pytest` 207 passed、`uv run ruff check` 全過（23:07）。
+
+## 契約 v0.7 §6.3（23:10）
+- `llm/prompt.py`：`EVIDENCE_FIELDS` 加 `meta`；`PROMPT_META_EXCLUDE = {"news": {"url"}}`，只過濾送進 prompt 的副本，快照與報告保存的 meta 不變。
+- 測試：`test_prompt_evidence_includes_meta_without_news_url`（單元）；coin 端到端測試從 `llm_calls` 解析 prompt 的 Evidence JSON，確認 derivatives-positioning 拿得到百分位與爆倉 meta、news-triage 的新聞沒有 url 但有 summary。
+- `docs/backend/report-pipeline.md` 的 Prompt 組裝段落已更新。
+- `uv run pytest` 208 passed、`ruff check` 全過；23:11 重啟 API（scoreboard、decisions、llm/status、system/sources 皆 200）；冒煙（mock）：每日晨報 113/113、BTC 80/80，`passed=true`、`warnings=[]`；實際 `llm_calls` 確認 prompt 帶 meta、新聞無 url。
 
 進行中：
 - 無。

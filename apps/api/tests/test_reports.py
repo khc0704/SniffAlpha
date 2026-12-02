@@ -60,6 +60,14 @@ def test_coin_deep_dive_mock_end_to_end(admin: TestClient, sources) -> None:
         assert all(c.status == "ok" and c.input["system"] and "## Evidence" in c.input["user"] for c in calls)
         writer = next(c for c in calls if c.step == "report-writer")
         assert "## Upstream Skill Outputs" in writer.input["user"]
+        deriv = _prompt_evidence(next(c for c in calls if c.step == "derivatives-positioning").input["user"])
+        pctl = next(e for e in deriv if e["id"] == "deriv.funding_rate_pctl_30d")
+        assert {"samples", "ties", "coverage_days"} <= set(pctl["meta"])
+        liq = next(e for e in deriv if e["id"] == "deriv.liq_long_usd_24h")
+        assert {"records", "coverage_from", "truncated"} <= set(liq["meta"])
+        news = [e for e in _prompt_evidence(next(c for c in calls if c.step == "news-triage").input["user"])
+                if e["id"].startswith("news.item_")]
+        assert news and all("url" not in e["meta"] and e["meta"]["summary"] is not None for e in news)
 
     summaries = admin.get("/api/reports", params={"symbol": "BTC"}).json()
     assert summaries[0]["id"] == report["id"] and summaries[0]["direction"] == out.direction
@@ -96,6 +104,30 @@ def test_report_validation_errors(admin: TestClient) -> None:
     assert admin.post("/api/reports", json={"type": "coin_deep_dive"}, headers=CSRF).status_code == 422
     assert admin.post("/api/reports", json={"type": "weekly"}, headers=CSRF).status_code == 422
     assert admin.get("/api/reports/12345").status_code == 404
+
+
+def _prompt_evidence(user_prompt: str) -> list[dict]:
+    block = user_prompt.split("## Evidence\n```json\n", 1)[1].split("\n```", 1)[0]
+    return json.loads(block)
+
+
+def test_prompt_evidence_includes_meta_without_news_url() -> None:
+    from sniffalpha.llm.prompt import build_user_prompt
+
+    evidence = [
+        {"id": "deriv.funding_rate_pctl_30d", "group": "deriv", "label": "百分位", "value": 48.0, "unit": "index",
+         "source": "okx", "as_of": "2026-12-02T22:00:00Z", "observed_at": "2026-12-02T22:00:05Z",
+         "meta": {"samples": 90, "ties": 3, "coverage_days": 30}},
+        {"id": "news.item_1", "group": "news", "label": "新聞 1（CoinDesk）", "value": "Title", "unit": "text",
+         "source": "rss", "as_of": "2026-12-02T21:00:00Z", "observed_at": "2026-12-02T22:00:05Z",
+         "meta": {"url": "https://example.com/a", "source": "CoinDesk", "published_at": "2026-12-02T21:00:00Z",
+                  "summary": "Summary"}},
+    ]
+    items = _prompt_evidence(build_user_prompt("# skill", {"report_type": "coin_deep_dive"}, evidence, None, "S"))
+    assert [set(i) for i in items] == [{"id", "label", "value", "unit", "source", "as_of", "meta"}] * 2
+    assert items[0]["meta"] == {"samples": 90, "ties": 3, "coverage_days": 30}
+    assert items[1]["meta"] == {"source": "CoinDesk", "published_at": "2026-12-02T21:00:00Z", "summary": "Summary"}
+    assert evidence[1]["meta"]["url"] == "https://example.com/a"
 
 
 def test_loader_reads_fixture_library() -> None:

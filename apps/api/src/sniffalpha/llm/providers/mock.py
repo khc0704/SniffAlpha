@@ -181,9 +181,9 @@ def ma_sentence(ev: Ev) -> str:
     above = [f"{name}（{ev.f(eid)}）" for eid, name, v in mas if last >= v]
     parts = []
     if below and not above:
-        parts.append(f"最新價 {ev.f('price.last')} 位於 {'、'.join(below)} 之下")
+        parts.append(f"最新價 {ev.f('price.last')} 位於 {'、'.join(below)}之下")
     elif above and not below:
-        parts.append(f"最新價 {ev.f('price.last')} 站在 {'、'.join(above)} 之上")
+        parts.append(f"最新價 {ev.f('price.last')} 站在 {'、'.join(above)}之上")
     else:
         parts.append(f"最新價 {ev.f('price.last')} 高於 {'、'.join(above)}，低於 {'、'.join(below)}")
     m20, m50, m200 = ev.n("price.ma20_1d"), ev.n("price.ma50_1d"), ev.n("price.ma200_1d")
@@ -832,10 +832,6 @@ def _public(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [{k: v for k, v in r.items() if k != "short"} for r in rows]
 
 
-def _matrix_ev(evs: list[Ev]) -> Ev:
-    return evs[0]
-
-
 def _cross_validation(up: dict[str, dict[str, Any]], ev: Ev) -> dict[str, Any]:
     phase1 = {k: v for k, v in up.items() if k not in PHASE2}
     valid = [k for k, v in phase1.items() if v.get("stance") != "insufficient_data" and k != "portfolio-impact"]
@@ -1060,7 +1056,7 @@ def _scenarios(pe: Ev, direction: str) -> list[dict[str, Any]]:
             lo24[0], "deriv.oi_change_24h_pct")
         add("基準：低檔整理", f"{who}價格在 {_level_text(pe, lo24)} 與 {_level_text(pe, res)} 之間",
             "空方動能放緩但結構未改，整理期間槓桿可能持續去化", lo24[0], res[0])
-        add(f"反彈：站回 {res[1]}", f"{who}價格收盤站回 {_level_text(pe, res)}",
+        add("反彈：站回均線" if res[0] != hi24[0] else "反彈：站上 24h 高點", f"{who}價格收盤站回 {_level_text(pe, res)}",
             "可能是空單回補推動的反彈，能否延續取決於扣匯差 Coinbase 溢價是否轉正", res[0], "cross.coinbase_premium_adj_pct")
     elif direction == "bullish":
         sup = ma_down or lo24
@@ -1093,8 +1089,7 @@ def _invalidation(pe: Ev, direction: str) -> list[dict[str, Any]]:
 
     if direction == "bearish":
         if pe.has("price.ma20_1d"):
-            add(f"{who}價格收盤站回 MA20（{pe.f('price.ma20_1d')}）且 price.trend_1d 轉為 range 或 up".replace("price.trend_1d", "日線趨勢"),
-                "price.ma20_1d", "price.trend_1d")
+            add(f"{who}價格收盤站回 MA20（{pe.f('price.ma20_1d')}）且日線趨勢轉為 range 或 up", "price.ma20_1d", "price.trend_1d")
         add(f"{who}{prem_name}（目前 {pe.f(prem)}）轉為明顯正值，美國現貨轉為淨買", prem)
         add(f"{who}價格上漲同時 OI 24h 變化為正、資金費率百分位回升，代表新多單進場", "deriv.oi_change_24h_pct", "deriv.funding_rate_pctl_30d")
     elif direction == "bullish":
@@ -1133,11 +1128,18 @@ def _portfolio_impact(ev: Ev, base: str | None, direction: str, report_type: str
                    f"可能部分抵銷 {subject} {SIDE_ZH.get(str(own_side), own_side)}的曝險（假設兩者同向波動）")
         else:
             rel = f"與 {subject} {dir_zh}方向{'一致' if side == want else '相反'}，若兩者同向波動會放大同一方向的曝險"
-        items.append({"symbol": f"{b.upper()}USDT", "note": f"{text}{rel}"})
-    if report_type == "daily_brief" or own in positions:
-        against = [b.upper() for b in order if want and ev.v(f"portfolio.{b}.side") != want]
-        summary = (f"{'、'.join(against)} 部位與本報告{dir_zh}方向相反，需要重新檢視；其餘部位方向一致或可能形成對沖。"
-                   if against else f"現有部位與本報告{dir_zh}方向一致或中性。")
+        items.append({"symbol": f"{b.upper()}USDT", "note": f"{text}，{rel}"})
+    if want is None:
+        summary = "本報告方向中性，對現有部位沒有明確支持或反對。"
+    elif report_type == "daily_brief":
+        against = [b.upper() for b in order if ev.v(f"portfolio.{b}.side") != want]
+        summary = (f"{'、'.join(against)} 部位與本報告{dir_zh}方向相反，需要重新檢視；其餘部位方向一致。"
+                   if against else f"現有部位與本報告{dir_zh}方向一致。")
+    elif own in positions:
+        own_zh = f"{subject} {SIDE_ZH.get(str(own_side), own_side)}"
+        summary = (f"{own_zh}與本報告{dir_zh}方向一致" if own_side == want
+                   else f"{own_zh}與本報告{dir_zh}方向相反，需要重新檢視")
+        summary += "；其他部位與本幣的關係見各項說明。" if len(order) > 1 else "。"
     else:
         summary = f"目前沒有 {subject} 持倉；其他部位與 {subject} 的關係見各項說明。"
     return {"summary": summary, "items": items}
