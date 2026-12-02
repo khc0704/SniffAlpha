@@ -1,5 +1,6 @@
-# SniffAlpha 介面契約（v0.8）
+# SniffAlpha 介面契約（v0.9）
 
+> v0.9（2026-12-02 23:40 UTC）：§3.11 採納研究員雷達 v0 審閱的門檻與文字規則（大小幣分級、絕對值確認、ATR 緩衝、穩定幣依方向分級、hack 關鍵字整字比對）。
 > v0.8（2026-12-02 23:30 UTC）：新增 §3.11 事件雷達 `/api/radar`。
 >
 > v0.7（2026-12-02 23:11 UTC）：§6.3 prompt 的證據 JSON 加入 `meta`（新聞去掉 `url`）。
@@ -295,19 +296,22 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 ```
 `direction_hint` 是「這個異常通常意味的風險方向」，不是交易建議；例如多方擁擠為 `bearish`（多殺多風險）。
 
-**v0 訊號**（門檻為起始值，研究員可調整；常數集中在後端一處並記錄在 `docs/backend/radar.md`）：
+**v0 訊號**（v0.9 採納研究員審閱後的門檻；常數集中在後端一處並記錄在 `docs/backend/radar.md`）。「大幣」指 BTC、ETH，其餘為「小幣」：
 
 | signal | 條件 | severity | direction_hint |
 |---|---|---|---|
-| `stablecoin_depeg` | `cross.usdt_usd` 偏離 1 超過 0.5%（市場層級，`symbol = null`） | high | null |
-| `hack_news` | 48h 內新聞標題含 hack / exploit / drained / breach / 駭 / 漏洞 且提到該幣：兩家以上媒體 → high；一家 → medium（detail 註明待確認） | high / medium | bearish |
-| `funding_extreme` | `deriv.funding_rate_pctl_30d` ≥ 98 或 ≤ 2，且 `meta.ties / meta.samples` < 0.3、`meta.coverage_days` ≥ 20；或 `deriv.funding_annualized` 絕對值 ≥ 50 | medium（兩者同時成立為 high） | 偏高 → bearish；偏低 → bullish |
-| `oi_build_no_move` | 以幣計 `deriv.oi_change_24h_pct` ≥ 8（BTC、ETH）或 ≥ 15（其他），且 `abs(price.ret_24h)` < `price.atr14_1d_pct` | medium | neutral |
-| `range_break` | `price.last` > `price.high_30d` 或 < `price.low_30d`，且 `price.volume_zscore_24h` ≥ 2 | medium | 突破 → bullish；跌破 → bearish |
-| `coinbase_premium_extreme` | `abs(cross.coinbase_premium_adj_pct)` ≥ 0.1 | low | 正 → bullish；負 → bearish |
-| `dvol_spike` | `options.dvol_pctl_30d` ≥ 95 且 `options.dvol_change_24h` > 0 | medium | neutral |
-| `exchange_spread` | `abs(cross.okx_binance_spread_pct)` > 0.5 | medium | null |
+| `stablecoin_depeg` | `cross.usdt_usd` < 0.995 或 > 1.005（市場層級，`symbol = null`） | 折價 high；溢價 medium | null |
+| `hack_news` | 48h 內新聞標題提到該幣，且英文關鍵字整字命中 hack / hacked / exploit / exploited / drained / security breach / data breach，或含 駭 / 漏洞（單獨的 breach 不算）。high：兩家以上媒體且 `meta.published_at` 都在 24h 內；其餘 medium，title 加「（待確認）」。BTC、ETH 最多 medium | high / medium | bearish |
+| `funding_extreme` | 百分位分支：`deriv.funding_rate_pctl_30d` ≥ 98 且 `deriv.funding_annualized` ≥ 20，或 ≤ 2 且 `deriv.funding_rate` < 0；兩者都需 `meta.ties / meta.samples` < 0.3、`meta.coverage_days` ≥ 20。年化分支：`abs(deriv.funding_annualized)` ≥ 50（大幣）／ ≥ 100（小幣） | medium（兩分支同時成立為 high） | 偏高 → bearish；偏低 → bullish |
+| `oi_build_no_move` | 以幣計 `deriv.oi_change_24h_pct` ≥ 8（大幣）／ ≥ 15（小幣，另需 `price.quote_volume_24h` ≥ 20,000,000），且 `abs(price.ret_24h)` < 0.5 × `price.atr14_1d_pct`；evidence 附 `deriv.funding_rate` | medium | neutral |
+| `range_break` | `price.last` > `price.high_30d` × (1 + 0.25 × `price.atr14_1d_pct` / 100)，或 < `price.low_30d` × (1 − 0.25 × `price.atr14_1d_pct` / 100)，且 `price.volume_zscore_24h` ≥ 2；title 標「盤中」，detail 註明尚未經日線收盤確認 | medium | 突破 → bullish；跌破 → bearish |
+| `coinbase_premium_extreme` | `abs(cross.coinbase_premium_adj_pct)` ≥ 0.1（大幣）／ ≥ 0.3（小幣）；title「Coinbase 溢價明顯偏離」，detail 寫美國現貨買盤偏強／偏弱 | low | 正 → bullish；負 → bearish |
+| `dvol_spike` | `options.dvol_pctl_30d` ≥ 95 且 `options.dvol_change_24h` ≥ 3（BTC）／ ≥ 4（ETH）；detail 提醒可能是排程事件定價 | medium | neutral |
+| `exchange_spread` | `abs(cross.okx_binance_spread_pct)` > 0.5（大幣）／ > 1.0（小幣） | medium | null |
 
+- detail 只放證據原值，不放推導數字；`evidence` 放觸發條件用到的全部證據。
+- 前端把 `direction_hint` 顯示為「風險方向：偏空／偏多／中性」，不單獨顯示 bullish / bearish。
+- v0 是「現在符合條件的清單」，沒有狀態：不記錄首次出現時間，條件在門檻附近時事件可能忽隱忽現（v0.1 再加行程內 `first_seen_at` 與退出門檻）。
 - 排序：severity（high → low），同級依 symbol。
 - 個別幣種快照失敗不影響其他幣，寫入 `errors`。結果快取 60 秒（以 symbols 集合為 key）。
 - 前端每 60 秒輪詢；不推播、不發通知（v1 再議）。

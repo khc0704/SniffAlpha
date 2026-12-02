@@ -1,6 +1,6 @@
 # 交接檔：crypto-researcher
 
-最後更新：2026-12-02 23:10 UTC（Sprint 01.8）
+最後更新：2026-12-02 23:40 UTC（Sprint 01.9）
 
 ## 已完成
 ### Sprint 01（已由主管驗收、已提交）
@@ -31,10 +31,16 @@
 - evals：新增 `llm/skills/derivatives-positioning/evals/case-2.json`（BTC 平靜期：百分位 90 期中 51 期同值、爆倉 truncated；`prompt_requirements` 註明需要 meta）；case-1 兩份加入 v0.6 的 meta（未截斷、同值很少），`skill_version` 更新。
 - README 版本紀錄、RESEARCH_NOTES §0 採納表已同步。
 
+### Sprint 01.9（CONTRACTS v0.8 §3.11 雷達 v0）
+- `docs/RESEARCH_NOTES.md` 新增「雷達 v0 審閱」：拿掉持續時間條件的損失表、8 個訊號逐條審閱（門檻、severity、direction_hint、誤報情境）、title / detail 文字原則、5 項給主管決定的契約事項。
+- 門檻建議已用 SendMessage 直接送 backend-core（agent `a278ff4afe256fe54`），共 8 項：funding 百分位分支加絕對值確認、年化分支小幣 100、OI 價格條件 0.5 倍日 ATR 與小幣 `price.quote_volume_24h` ≥ 2000 萬（原本寫 oi_usd，發現雷達 light 模式不抓 OI 後已更正並補送）、range_break 加 0.25 倍 ATR 突破幅度、溢價與價差小幣門檻放寬、DVOL 24h 變化 BTC ≥ 3 / ETH ≥ 4、hack_news 關鍵字與 24h 時間窗。stablecoin_depeg 門檻不變。
+- RESEARCH_NOTES §0：meta 進 prompt 移到「已採納」（v0.7）；清掉一段重複的舊表格。
+
 ## 進行中
 - 無。
 
 ## 下一步（若有人接手）
+0. 雷達 v0 上線後，對照 `docs/backend/radar.md` 的常數與 RESEARCH_NOTES「雷達 v0 審閱」，用真實輪詢結果看哪些訊號長期掛著不消失（`coinbase_premium_extreme`、`funding_extreme` 年化分支最可能），再調門檻。
 1. 後端實作 v0.3 證據後，重跑 BTC、SOL 深度報告與晨報，確認 mock 有引用新證據，再對照下方審閱清單逐項檢查。
 2. 真實模型可用時，用兩份 eval 跑 1.1.0 版 skill。
 3. 新增 eval：price-structure（盤中跌破但尚未收盤）、report-writer（偏空報告的反方論點）。
@@ -47,8 +53,11 @@
 
 ## 給其他成員的請求
 
-### backend-core（Sprint 01.8 新增，優先）
-- **把 `meta` 送進 prompt**：`apps/api/src/sniffalpha/llm/prompt.py` 的 `EVIDENCE_FIELDS` 加 `"meta"`。沒有它，derivatives-positioning 1.2.0 的百分位可信度與爆倉截斷規則都用不上（skill 目前依「沒有 meta」的規則保守判讀）。擔心長度的話，可以只對 deriv、news 群組帶 meta，或刪掉 news 的 `url`。
+### backend-core（Sprint 01.9 雷達）
+- 門檻建議見 SendMessage 與 RESEARCH_NOTES「雷達 v0 審閱」；severity 與契約事項等主管決定。後端實作後請把最終常數寫進 `docs/backend/radar.md`，我再對照。
+
+### backend-core（Sprint 01.8，已於 v0.7 完成）
+- ~~**把 `meta` 送進 prompt**：`apps/api/src/sniffalpha/llm/prompt.py` 的 `EVIDENCE_FIELDS` 加 `"meta"`。沒有它，derivatives-positioning 1.2.0 的百分位可信度與爆倉截斷規則都用不上（skill 目前依「沒有 meta」的規則保守判讀）。擔心長度的話，可以只對 deriv、news 群組帶 meta，或刪掉 news 的 `url`。~~ 已完成。
 
 ### backend-llm（mock.py 擁有者）
 - daily-brief 1.1.0 開始在 market 快照跑 cross-market-premium、options-sentiment，但 `mock.py` 的 `generate()` 對這兩個 skill 用 `Ev(evidence)`（無前綴），晨報會找不到 `btc.cross.*` / `btc.options.*`，輸出 `insufficient_data`。options 的訊息「本幣種不適用」在晨報也不對。建議比照 price-structure 用 `_scored(skill, ..., evs, ...)` 分 BTC、ETH 判讀；report-writer 的晨報 BTC、ETH 兩節依 report-writer 1.2.0 納入跨市場與選擇權。

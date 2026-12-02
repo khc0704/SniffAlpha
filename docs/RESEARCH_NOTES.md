@@ -1,12 +1,12 @@
 # 研究筆記（crypto-researcher）
 
-最後更新：2026-12-02 23:09 UTC（Sprint 01.8）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。標示「已採納」的項目已進入 CONTRACTS v0.2 / v0.3。
+最後更新：2026-12-02 23:40 UTC（Sprint 01.9）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。標示「已採納」的項目已進入 CONTRACTS v0.2 / v0.3。
 
 ---
 
 ## 0. 對契約的建議與採納狀態
 
-最後核對：2026-12-02 23:09 UTC，對照 CONTRACTS v0.6 與後端程式。
+最後核對：2026-12-02 23:40 UTC，對照 CONTRACTS v0.8 與後端程式。雷達 v0 的審閱與待決事項見「雷達 v0 審閱」。
 
 ### 已採納
 | 建議 | 採納於 | skill 端的對應 |
@@ -24,22 +24,15 @@
 | 爆倉證據加 `meta.records`、`meta.coverage_from`、`meta.truncated` | 契約 v0.6 §5 | derivatives-positioning 1.2.0：截斷時爆倉降級 |
 | 資金費率百分位加 `meta.samples`、`meta.ties`、`meta.coverage_days` | 契約 v0.6 §5 | derivatives-positioning 1.2.0：依同值比例判斷百分位可信度 |
 | 晨報 market 快照加入 BTC、ETH 的 cross 與 options 證據 | 契約 v0.6 §5 | daily-brief 1.1.0 加跑 cross-market-premium、options-sentiment（兩者 1.2.0 新增晨報段落） |
+| prompt 的 Evidence 加入 `meta`（news 去掉 `url`） | 契約 v0.7 §6.3 | derivatives-positioning 1.2.0 的百分位可信度與爆倉截斷規則生效 |
 
 ### 尚未採納（待主管決定）
 | # | 建議 | 理由 |
 |---|---|---|
-| 1 | **prompt 的 Evidence 加入 `meta`**（`apps/api/src/sniffalpha/llm/prompt.py` 的 `EVIDENCE_FIELDS` 加 `"meta"`；若擔心長度，可只對 deriv、news 群組加，或刪除 news 的 `url`） | v0.6 的百分位與爆倉 meta 只有進到 prompt，LLM 才看得到；目前 skill 只能依「沒有 meta」的規則保守判讀。新聞的 `meta.summary` 也能讓 news-triage 少靠標題猜測。 |
-| 2 | ReportOutput 加 `data_gaps: [str]`（v0.4 之後的版本） | 讓「缺什麼資料」成為結構化欄位。 |
-| 3 | 檢查器加簡體字偵測與禁用字詞（保證、必漲、必跌）掃描 | 部分模型會混入簡體字或確定性語氣。 |
-| 4 | 證據目錄其餘建議（交割合約年化基差、25-delta skew、期限結構、韓國溢價、一手公告來源等），見下方 (a) | 價值高但需要新的端點或收集器。 |
+| 1 | ReportOutput 加 `data_gaps: [str]`（v0.4 之後的版本） | 讓「缺什麼資料」成為結構化欄位。 |
+| 2 | 檢查器加簡體字偵測與禁用字詞（保證、必漲、必跌）掃描 | 部分模型會混入簡體字或確定性語氣。 |
+| 3 | 證據目錄其餘建議（交割合約年化基差、25-delta skew、期限結構、韓國溢價、一手公告來源等），見下方 (a) | 價值高但需要新的端點或收集器。 |
 
----|---|---|
-| 1 | 爆倉證據加 `meta.coverage_from`、`meta.truncated` | OKX 爆倉端點回傳筆數有限（未確認上限），劇烈行情時 24h 總和可能被截斷而低估；目前 skill 只能比較多空兩邊。 |
-| 2 | 晨報 market 快照加入 `btc.cross.coinbase_premium_adj_pct`、`btc.options.dvol` / `dvol_change_24h` / `dvol_pctl_30d` | 美國現貨需求與 BTC 的隱含波動是晨報最常被問到的兩件事；加入後 daily-brief 可加跑 cross-market-premium、options-sentiment。 |
-| 3 | ReportOutput 加 `data_gaps: [str]`（v0.4） | 讓「缺什麼資料」成為結構化欄位。 |
-| 4 | 檢查器加簡體字偵測與禁用字詞（保證、必漲、必跌）掃描 | 部分模型會混入簡體字或確定性語氣。 |
-| 5 | `deriv.funding_rate_pctl_30d` 的 `meta` 附上 30 日內的期數與「與當期同值的期數」 | 平靜期資金費率常停在基準利率，同值很多時百分位會大幅跳動；skill 目前用「當期與 7 日平均都在常態時不解讀中段百分位」來防範。 |
-| 6 | 證據目錄其餘建議（交割合約年化基差、25-delta skew、期限結構、韓國溢價、一手公告來源等），見下方 (a) | 價值高但需要新的端點或收集器。 |
 
 ---
 
@@ -151,6 +144,52 @@
 | 12 | 代幣解鎖 | 7 日內解鎖量佔流通量比例 | ≥ 2% | 中（山寨） | 資料來源待定；部分解鎖由團隊長期持有、不會立即賣出 |
 
 建議第一批上線 1、3、4、5、7（資料都已在現有來源或易取得，誤報可控），其餘等收集器與歷史資料到位。
+
+---
+
+## 雷達 v0 審閱（CONTRACTS v0.8 §3.11）
+
+審閱時間：2026-12-02 23:40 UTC。對照後端 `services/radar.py`（`THRESHOLDS` 與起始值相同；`hack_keywords` 為未加字界的 `hack|exploit|drained|breach|駭|漏洞`；衍生品用 light 模式）與 `services/snapshot.py` 的計算方式：Coinbase、OKX 價格都取最新成交價（`price` / `last`），各自快取 15 秒；資金費率百分位用 midrank，比較對象是 30 日內「每期」費率；年化費率已依實際週期換算。
+
+### 拿掉持續時間條件後少了什麼
+| 原構想的條件 | v0 的替代 | 失去的保護 | 影響程度 |
+|---|---|---|---|
+| 穩定幣中價偏離持續 15 分鐘 | 單一時點的 Coinbase USDT-USD 成交價 | 冷門時段單筆異常成交、快取中的舊價會直接觸發 **high** | 最大：誤報落在最高等級訊號上 |
+| 駭客新聞 2 小時內兩家以上 | 48 小時內兩家以上 | 舊事件後續報導（追回資金、駭客歸還、調查進度）會讓 high 延續兩天 | 大 |
+| 收盤突破且幅度 ≥ 0.5 倍日 ATR | 盤中 `price.last` 超過 30 日高低點 | 假突破（插針後收回）無法排除 | 中 |
+| Coinbase 溢價跨越門檻並持續 2 小時（翻轉） | 單點絕對值 ≥ 0.1 | 原本是「美國買盤態度轉變」的事件，v0 變成「狀態」：溢價持續期間每次輪詢都會出現；三個來源抓價時間不同，急漲急跌時光是時間差就能造成 0.1% | 中（severity 已是 low） |
+| 交易所價差持續 10 分鐘並比對 `as_of` | 單點絕對值 > 0.5 | 兩邊抓價時間差、山寨幣冷門成交價 | 中 |
+| OI 1h 急增、價格小於 1h ATR | OI 24h 變化、價格小於日 ATR | 失去「爆發前兆」的即時性，但雜訊也少；方向正確 | 小 |
+| DVOL 24h 變化 z ≥ 2 | 百分位 ≥ 95 且變化 > 0 | 緩慢墊高到 30 日高點也會觸發，不一定是「急升」 | 中 |
+| 資金費率百分位 | 同 | 百分位本來就含歷史，失去的不多；但當期費率是尚未結算的進行中數值，結算前可能變動 | 小 |
+
+共通的損失：沒有狀態，就沒有「首次出現時間」，也沒有遲滯區間。條件在門檻附近來回時，前端每 60 秒輪詢會看到事件忽隱忽現；同一個持續中的狀況每天都會重複出現。使用者看雷達時要知道它是「現在符合條件的清單」，不是「新事件通知」。
+
+### 逐條審閱
+| signal | 判斷 | 主要誤報情境 | 建議 |
+|---|---|---|---|
+| `stablecoin_depeg` | 門檻 0.5% 合理（Coinbase USDT-USD 平時在 0.999–1.001） | 單筆異常成交、資料過時 | 門檻不變。改用買賣中價（Coinbase ticker 有 `bid` / `ask`）；`as_of` 超過 5 分鐘不觸發。**severity 依方向分**：折價（< 0.995）high；溢價（> 1.005）medium，因為溢價通常是資金想進場換 USDT，系統性風險較低。另外這個訊號看不到 USDC（Coinbase 上 USDC 與 USD 1:1 兌換，沒有市價），USDC 脫鉤是已知盲點 |
+| `hack_news` | 方向 `bearish` 對被攻擊的協議或交易所成立 | ① `breach` 常用在價格標題（「BTC breaches $100K」），會把突破新聞誤判成駭客事件；② `hack` 未整字比對會命中 hackathon；③ BTC、ETH 常因「駭客把贓款換成 ETH」被提到，被攻擊的不是該幣本身 | 拿掉單獨的 `breach`（只接受 security breach / data breach）；英文關鍵字整字比對。high 需兩家媒體且 `meta.published_at` 都在 24 小時內；只有 24–48 小時前的報導時最多 medium。**BTC、ETH 最多 medium**。標題全文是外部資料，前端一律以純文字呈現 |
+| `funding_extreme` | 可信度條件與 derivatives-positioning 1.2.0 一致 | 百分位分支沒有絕對值確認：30 日內費率都在基準附近時，當期略低（仍為正）就會到 ≤ 2，並被標成 `bullish`（空方擁擠），但實際上仍是多方付費；同理，略高於基準也可能到 ≥ 98 | 百分位 ≥ 98 時，另需 `deriv.funding_annualized` ≥ 20（約每 8 小時 0.018%，明顯高於 0.01% 基準）；≤ 2 時另需 `deriv.funding_rate` < 0。年化分支：BTC、ETH 維持 50，其他幣改 100，因為小幣年化 50% 以上很常見。若 OKX 在 30 日內改過結算週期，每期費率不可直接比較，後端計算百分位前應先換算成年化（契約 §5 補一句即可） |
+| `oi_build_no_move` | 以幣計的 OI 是對的 | `abs(ret_24h) < atr14_1d_pct` 幾乎每天都成立（日 ATR 是高低幅度，收盤到收盤的變動通常只有它的六到七成），篩不掉什麼；小幣 OI 基數小，15% 很容易達到 | 價格條件改為小於 0.5 倍日 ATR；BTC、ETH 以外加 `price.quote_volume_24h` ≥ 20,000,000（雷達用 light 模式不抓 `deriv.oi_usd`，改用已有的現貨成交額過濾流動性）。`direction_hint` 維持 `neutral`，但 evidence 帶上 `deriv.funding_rate`，讓讀者看出新增部位偏哪邊（費率為正，多方較可能是加倉的一方） |
+| `range_break` | 量能條件合理 | 盤中插針突破後收回；`volume_zscore_24h` 是滾動 24 小時，可能是突破前的量 | 改為 `price.last` > `price.high_30d` ×（1 + 0.25 × `price.atr14_1d_pct` / 100），跌破對稱。title 加「盤中」，detail 註明「尚未經日線收盤確認」 |
+| `coinbase_premium_extreme` | 名稱的「extreme」與 0.1 的門檻不相稱 | 抓價時間差；山寨幣在 Coinbase 的價差本來就寬 | BTC、ETH 維持 0.1；其他幣改 0.3。title 改「Coinbase 溢價明顯偏離」（signal id 可保留）。`direction_hint` 正 → bullish、負 → bearish 合理，但 detail 要寫「美國現貨買盤偏強／偏弱」，不要寫成價格方向 |
+| `dvol_spike` | 方向 `neutral` 正確（BTC 現貨與 IV 的相關性會隨行情轉向） | 緩漲到 30 日高點；FOMC、季度到期前的排程性墊高 | `options.dvol_change_24h` 由 > 0 改為 BTC ≥ 3、ETH ≥ 4（指數點），讓它在百分位極端之外還要是「急」升。detail 提醒「可能是排程事件定價」 |
+| `exchange_spread` | 0.5% 對 BTC、ETH 合理，真的出現多半代表充提暫停或單一交易所事件 | 兩邊抓價時間差；山寨幣用最新成交價 | BTC、ETH 維持 0.5；其他幣改 1.0。用兩邊買賣中價（OKX ticker 有 `bidPx` / `askPx`）；兩邊 `as_of` 相差超過 30 秒不觸發 |
+
+### 文字（title / detail）
+- detail 只放證據原值，不放推導出的數字（例如「0.5 倍 ATR」換算出的價格、ties / samples 的比例），與 LLM 的數字規則一致，也避免讀者拿推導值去對證據對不上。
+- 每個事件的 `evidence` 放「觸發條件用到的全部證據」：`funding_extreme` 放 funding_rate、pctl、annualized；`range_break` 放 last、high_30d 或 low_30d、volume_zscore_24h、atr14_1d_pct。
+- `direction_hint` 在畫面上的文字建議是「風險方向：偏空／偏多／中性」，不要只顯示 bullish / bearish，避免被當成交易方向。
+- 避免「必定」「確定」等語氣；`hack_news` 為 medium 時 title 用「疑似駭客／漏洞事件（待確認）」。
+
+### 給主管決定的契約事項（我沒有改契約）
+1. `stablecoin_depeg` 的 severity 依方向分（折價 high、溢價 medium）。
+2. `hack_news` 在 BTC、ETH 最多 medium；high 條件改為兩家媒體且都在 24 小時內。
+3. 跨來源價格（Coinbase、OKX、USDT-USD）改用買賣中價並檢查 `as_of` 差距：影響 §5 的 `cross.*` 定義，報告與雷達都會受益。
+4. v0.1 加一個行程內（不進資料庫）的 `first_seen_at` 快取與退出門檻（例如回到進場門檻的八成以下才移除），解決事件忽隱忽現；`RadarEvent` 需新增 `first_seen_at`。
+5. 原構想第 1 項（交易所上下架公告）是我建議的第一批中價值最高的，v0 沒有，需要一手公告來源；連環爆倉在 `meta.truncated` 常為 true 的情況下不適合用快照做，等收集器。
+
 
 ---
 

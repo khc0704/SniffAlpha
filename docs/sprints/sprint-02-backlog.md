@@ -28,3 +28,7 @@ Sprint 01 期間各成員提出、主管決定延後的項目。排序為主管�
 15. MockProvider 把 7 日 OI 變化 6.71% 說成「沒有明顯變化」；mock 的 OI 判讀門檻要和 derivatives-structure SKILL 對齊。（主管驗收）
 16. OKX 爆倉資料分頁：目前只取第一頁，高波動日會被 `meta.truncated` 截斷，需補分頁或改用彙總端點。（主管驗收）
 17. 雷達 v1：加入需要歷史或持續時間的訊號（資金費率連續極端、OI 連續累積、鏈上大額轉入交易所），需要極小量的訊號歷史儲存。（研究員）
+18. 跨來源價格（Coinbase、OKX、USDT-USD）改用買賣中價並檢查各來源 `as_of` 差距；`stablecoin_depeg` 資料超過 5 分鐘不觸發。影響 §5 `cross.*`。（研究員雷達審閱 #3）
+19. 雷達 v0.1：行程內 `first_seen_at` 快取與退出門檻（回到進場門檻八成以下才移除），`RadarEvent` 新增 `first_seen_at`。（研究員雷達審閱 #4）
+20. 一手交易所上下架公告來源（OKX `/api/v5/support/announcements` 等），供雷達與 news-triage 使用。（研究員雷達審閱 #5）
+21. OKX 30 日內改過結算週期時，資金費率百分位先換算年化再排序。（研究員）
