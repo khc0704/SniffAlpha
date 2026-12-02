@@ -24,6 +24,7 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { FlashCell } from "@/components/board/flash-cell";
 import { InstrumentSearch } from "@/components/board/instrument-search";
+import { RadarPanel } from "@/components/radar/radar-panel";
 import { useGenerateReport } from "@/components/report/use-generate-report";
 
 const STALE_MS = 3 * 60_000;
@@ -251,6 +252,7 @@ export function BoardView() {
         }
       />
       <OverviewTiles />
+      <RadarPanel className="mb-lg" />
       <WatchTable />
     </>
   );

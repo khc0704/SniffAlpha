@@ -23,6 +23,7 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { EvidenceRows, groupEvidence, groupLabel } from "@/components/evidence/evidence";
 import { LogDecisionButton } from "@/components/decisions/log-decision";
+import { RadarPanel } from "@/components/radar/radar-panel";
 import { useGenerateReport } from "@/components/report/use-generate-report";
 import { ReportStatusTag } from "@/components/report/report-status";
 
@@ -259,6 +260,7 @@ export function CoinView({ symbol }: { symbol: string }) {
       </div>
 
       <HeaderTiles symbol={sym} />
+      <RadarPanel symbol={sym} className="mb-lg" />
       <ChartPanel symbol={sym} />
 
       {snapshot ? (

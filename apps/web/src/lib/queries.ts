@@ -15,6 +15,7 @@ import type {
   LlmStatus,
   MarketOverview,
   Position,
+  Radar,
   Rating,
   Report,
   ReportSummary,
@@ -42,6 +43,7 @@ export const qk = {
   snapshot: (id: number) => ["snapshots", id] as const,
   decisions: (filters: DecisionFilters) => ["decisions", "list", filters] as const,
   decision: (id: number) => ["decisions", "one", id] as const,
+  radar: (scope: string) => ["radar", scope] as const,
 };
 
 export function useMe() {
@@ -145,6 +147,7 @@ export function useAddWatch() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.watchlist });
       qc.invalidateQueries({ queryKey: qk.board });
+      qc.invalidateQueries({ queryKey: qk.radar("watchlist") });
     },
   });
 }
@@ -156,6 +159,7 @@ export function useRemoveWatch() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.watchlist });
       qc.invalidateQueries({ queryKey: qk.board });
+      qc.invalidateQueries({ queryKey: qk.radar("watchlist") });
     },
   });
 }
@@ -351,5 +355,14 @@ export function useUpdateDecision() {
       qc.setQueryData(qk.decision(d.id), d);
       qc.invalidateQueries({ queryKey: ["decisions", "list"] });
     },
+  });
+}
+
+export function useRadar(symbols?: string[]) {
+  const scope = symbols?.length ? [...new Set(symbols.map((s) => s.toUpperCase()))].sort().join(",") : "watchlist";
+  return useQuery({
+    queryKey: qk.radar(scope),
+    queryFn: ({ signal }) => api<Radar>(scope === "watchlist" ? "/api/radar" : `/api/radar?symbols=${scope}`, { signal }),
+    refetchInterval: 60_000,
   });
 }

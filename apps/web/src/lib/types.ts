@@ -257,3 +257,31 @@ export interface Decision {
   created_at: string;
   updated_at: string;
 }
+
+export type RadarSeverity = "high" | "medium" | "low";
+
+export interface RadarEvidence {
+  id: string;
+  label: string;
+  value: number | string | null;
+  unit: string;
+}
+
+export interface RadarEvent {
+  id: string;
+  signal: string;
+  title: string;
+  symbol: string | null;
+  severity: RadarSeverity;
+  direction_hint: Direction | null;
+  detail: string;
+  evidence: RadarEvidence[];
+  observed_at: string;
+}
+
+export interface Radar {
+  as_of: string;
+  scanned: string[];
+  errors: { symbol: string; message: string }[];
+  events: RadarEvent[];
+}
