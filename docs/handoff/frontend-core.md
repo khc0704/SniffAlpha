@@ -1,6 +1,6 @@
 # 交接檔：frontend-core（Sprint 01 → 01.7）
 
-最後更新：2026-12-02 23:09 UTC（Sprint 01.7 決策紀錄 v0 進行中；Sprint 01 已驗收提交）
+最後更新：2026-12-02 23:13 UTC（Sprint 01.7 決策紀錄 v0 完成，已回報主管）
 
 ## 範圍
 `apps/web/` 全部，除了 frontend-admin 擁有的 `src/app/(app)/{portfolio,settings,admin}/**`、`src/components/{portfolio,settings,admin}/**`、`docs/frontend/admin-pages.md`。
@@ -45,9 +45,13 @@
 - `Dialog` 新增選填 `size`（md／lg），既有呼叫不受影響。`globals.css` 新增 `textarea.input`、`drawer-in`、`sheet-in`（reduced motion 關閉）。
 - 後端 `/api/decisions` 已上線，實測：建立（報告頁、單幣頁）、unknown_symbol 422 對應到欄位錯誤、列表批次價格、PATCH closed＋事後備註，全部 OK。
 - lint、build 綠燈（23:08）。e2e 決策流程通過（`SA_ONLY=decisions`）。
+- 23:12 最終 e2e（`SA_ONLY=decisions`）通過：報告頁建立、單幣頁建立、unknown_symbol、列表、抽屜、PATCH closed、researcher stub（`/decisions?id=N` 直接開抽屜）、手機對話框／列表／抽屜／MORE sheet。
 ### 下一步
-1. 跑一次 `SA_ONLY=decisions` 取得最終截圖（含 researcher stub `12-decisions-researcher-stub`）並審查。
-2. 回報主管（8 段格式）。
+1. 等主管審查回饋。
+2. 可選：抽屜開啟時焦點落在關閉鈕（Radix 預設），若主管覺得光暈搶眼可改 `onOpenAutoFocus` 聚焦標題。
+### 踩過的坑（01.7）
+- 抽屜用 `w-full sm:w-[min(560px,100vw)]` 在 1440 寬仍是全寬，改成 `w-full max-w-[560px]`。
+- e2e 曾有一次 researcher stub 截圖時抽屜已關（點列開抽屜後 URL 回到無 `id`），手動重跑 5 次無法重現；腳本改成直接開 `/decisions?id=N`。
 
 ## 給 frontend-admin
 - 顯示 ▲▼ 請用 `TrendGlyph`（`@/components/ui/primitives`），例如 portfolio 的 NET 磚目前直接寫字元，會偏大。

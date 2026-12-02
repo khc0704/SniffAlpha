@@ -296,6 +296,25 @@ def _funding_level(fr: float) -> str:
     return "略偏離常態"
 
 
+def _meta(ev: Ev, eid: str) -> dict[str, Any]:
+    return (ev.by_id.get(ev.id(eid)) or {}).get("meta") or {}
+
+
+def funding_trust(ev: Ev) -> str:
+    meta = _meta(ev, "deriv.funding_rate_pctl_30d")
+    samples, ties, days = meta.get("samples"), meta.get("ties"), meta.get("coverage_days")
+    if not isinstance(samples, int | float) or samples <= 0:
+        return "medium"
+    hours = _meta(ev, "deriv.funding_rate").get("interval_hours") or 8
+    expected = 30 * 24 / float(hours)
+    if (isinstance(days, int | float) and days <= 20) or samples < expected / 2:
+        return "low"
+    share = (ties or 0) / samples
+    if share >= 0.3:
+        return "low"
+    return "medium" if share >= 0.1 else "high"
+
+
 def deriv_facts(ev: Ev) -> dict[str, Any]:
     alt = ev.base() not in ("BTC", "ETH")
     atr = ev.n("price.atr14_1d_pct")
@@ -303,24 +322,38 @@ def deriv_facts(ev: Ev) -> dict[str, Any]:
     r24, r7 = ev.n("price.ret_24h"), ev.n("price.ret_7d")
     oi24, oi7 = ev.n("deriv.oi_change_24h_pct"), ev.n("deriv.oi_change_7d_pct")
     thr24, thr7 = (5, 20) if alt else (3, 10)
-    fr, pctl = ev.n("deriv.funding_rate"), ev.n("deriv.funding_rate_pctl_30d")
+    fr, raw_pctl = ev.n("deriv.funding_rate"), ev.n("deriv.funding_rate_pctl_30d")
+    trust = funding_trust(ev)
+    pctl = None if trust == "low" else raw_pctl
+    hot, cold = (90, 10) if trust == "high" else (95, 5)
     basis, tbr = ev.n("deriv.basis_pct"), ev.n("deriv.taker_buy_sell_ratio_24h")
     lsr = ev.n("deriv.long_short_account_ratio")
     ll, ls = ev.n("deriv.liq_long_usd_24h"), ev.n("deriv.liq_short_usd_24h")
+    liq_meta = _meta(ev, "deriv.liq_long_usd_24h")
+    truncated = bool(liq_meta.get("truncated"))
+    records = liq_meta.get("records")
+    liq_usable = ll is not None and ls is not None and not (isinstance(records, int) and records < 10)
     trend = ev.v("price.trend_1d")
     p24, p7 = _sign(r24, flat), _sign(r7, 2 * flat)
     o24, o7 = _sign(oi24, thr24), _sign(oi7, thr7)
-    trend_down = trend == "down" or (trend != "up" and r7 is not None and r7 < 0)
-    long_liq = ll is not None and ls is not None and ll > 0 and ll >= 3 * ls
-    short_liq = ll is not None and ls is not None and ls > 0 and ls >= 3 * ll
-    crowded_long = fr is not None and fr >= 0.03 and (pctl is None or pctl >= 90)
-    crowded_short = fr is not None and fr < 0 and ((pctl is not None and pctl <= 10) or fr <= -0.03)
+    trend_down = trend == "down" or (trend != "up" and r7 is not None and r7 < 0 and p7 < 0)
+    long_liq = liq_usable and ll > 0 and ll >= 3 * ls
+    short_liq = liq_usable and ls > 0 and ls >= 3 * ll
+    if pctl is None:
+        crowded_long = fr is not None and fr >= 0.05
+        crowded_short = fr is not None and fr <= -0.03
+    else:
+        crowded_long = fr is not None and fr >= 0.03 and pctl >= hot
+        crowded_short = fr is not None and ((fr < 0 and pctl <= cold) or fr <= -0.03)
+    retail_long = lsr is not None and lsr >= 2.5
+    discount = basis is not None and basis < 0
     return {
         "r24": r24, "r7": r7, "oi24": oi24, "oi7": oi7, "p24": p24, "p7": p7, "o24": o24, "o7": o7,
-        "fr": fr, "pctl": pctl, "basis": basis, "tbr": tbr, "lsr": lsr, "ll": ll, "ls": ls,
+        "fr": fr, "pctl": pctl, "trust": trust, "basis": basis, "tbr": tbr, "lsr": lsr, "ll": ll, "ls": ls,
+        "truncated": truncated, "liq_meta": bool(liq_meta),
         "long_liq": long_liq, "short_liq": short_liq, "crowded_long": crowded_long, "crowded_short": crowded_short,
-        "not_capitulated": bool(trend_down and lsr is not None and lsr >= 2.5 and long_liq
-                                and basis is not None and basis < 0),
+        "not_capitulated": bool(trend_down and retail_long and discount and (long_liq or truncated)),
+        "long_flush": bool(long_liq and discount),
         "deleveraged": (p24 < 0 or p7 < 0) and o24 < 0 and o7 < 0 and fr is not None and fr <= 0.015
         and (pctl is None or pctl <= 20),
         "new_longs": p24 > 0 and o24 > 0 and not crowded_long,
@@ -343,29 +376,50 @@ def _quad(p: int, o: int) -> str:
     return "價格與部位都沒有明顯變化"
 
 
-def derivatives(ev: Ev) -> tuple[float, list, list, int]:
+def _liq_scope(x: dict[str, Any]) -> str:
+    return "最近一段時間（OKX 資料截斷）" if x["truncated"] else "24h "
+
+
+def _liq_side(x: dict[str, Any]) -> str:
+    return "多單" if x["long_liq"] else "空單" if x["short_liq"] else ""
+
+
+def derivatives(ev: Ev) -> tuple[float, list, list, int, dict[str, Any]]:
     L = _label(ev)
     x = deriv_facts(ev)
     if x["fr"] is None and x["oi24"] is None:
-        return 0, [], [], 0
+        return 0, [], [], 0, {}
     findings, risks = [], []
-    score, n = 0.0, 0
+    score, n, downgrade, cap_low = 0.0, 0, False, False
     if x["oi24"] is not None:
         n += 1
-        text = f"{L}價格與 OI：24h 報酬 {ev.f('price.ret_24h')}、OI 24h 變化 {ev.f('deriv.oi_change_24h_pct')}，{_quad(x['p24'], x['o24'])}"
+        q24 = _quad(x["p24"], x["o24"])
+        text = f"{L}價格與 OI：24h 報酬 {ev.f('price.ret_24h')}、OI 24h 變化 {ev.f('deriv.oi_change_24h_pct')}，{q24}"
         ids = ev.ids("price.ret_24h", "deriv.oi_change_24h_pct")
         if x["oi7"] is not None:
-            text += f"；7d 報酬 {ev.f('price.ret_7d')}、以幣計 OI 7d 變化 {ev.f('deriv.oi_change_7d_pct')}，{_quad(x['p7'], x['o7'])}"
+            q7 = _quad(x["p7"], x["o7"])
+            text += f"；7d 報酬 {ev.f('price.ret_7d')}、以幣計 OI 7d 變化 {ev.f('deriv.oi_change_7d_pct')}，"
+            text += "7d 同樣如此" if q7 == q24 else q7
             ids += ev.ids("price.ret_7d", "deriv.oi_change_7d_pct")
         findings.append(_finding(text, ids))
+    scope = _liq_scope(x)
     if x["not_capitulated"]:
         score -= 2
+        downgrade = x["truncated"]
+        liq_part = (f"{scope}多單爆倉 {ev.f('deriv.liq_long_usd_24h')} 遠大於空單 {ev.f('deriv.liq_short_usd_24h')}，"
+                    if x["long_liq"] else "")
         findings.append(_finding(
             f"{L}多頭尚未投降：價格處於下跌趨勢，多空帳戶比 {ev.f('deriv.long_short_account_ratio')} 顯示散戶仍偏多，"
-            f"24h 多單爆倉 {ev.f('deriv.liq_long_usd_24h')} 遠大於空單 {ev.f('deriv.liq_short_usd_24h')}，"
-            f"基差 {ev.f('deriv.basis_pct')} 為永續折價；下行仍有可清算的多單",
+            f"{liq_part}基差 {ev.f('deriv.basis_pct')} 為負（永續低於現貨指數）；下行仍有可清算的多單",
             ev.ids("price.trend_1d", "deriv.long_short_account_ratio", "deriv.liq_long_usd_24h",
                    "deriv.liq_short_usd_24h", "deriv.basis_pct")))
+    elif x["long_flush"]:
+        score -= 1
+        cap_low = x["truncated"]
+        findings.append(_finding(
+            f"{L}{scope}多單爆倉 {ev.f('deriv.liq_long_usd_24h')} 遠大於空單 {ev.f('deriv.liq_short_usd_24h')}，"
+            f"且基差 {ev.f('deriv.basis_pct')} 為負，賣壓集中在多方",
+            ev.ids("deriv.liq_long_usd_24h", "deriv.liq_short_usd_24h", "deriv.basis_pct")))
     if x["new_shorts"]:
         score -= 1
     if x["new_longs"]:
@@ -380,29 +434,33 @@ def derivatives(ev: Ev) -> tuple[float, list, list, int]:
         n += 1
         pctl = x["pctl"]
         text = f"{L}資金費率 {ev.f('deriv.funding_rate')}"
+        ids = ev.ids("deriv.funding_rate")
         if pctl is not None:
             text += f"，位於近 30 日百分位 {_num(pctl)}"
+            ids += ev.ids("deriv.funding_rate_pctl_30d")
         text += f"，絕對水準{_funding_level(fr)}"
         avg = ev.n("deriv.funding_rate_avg_7d")
         if avg is not None:
             near = abs(fr - avg) <= max(0.002, abs(avg) * 0.25)
-            text += f"；與 7d 平均 {ev.f('deriv.funding_rate_avg_7d')}{'相近' if near else '相比' + ('偏高' if fr > avg else '偏低')}"
+            text += f"；與 7d 平均 {ev.f('deriv.funding_rate_avg_7d')} {'相近' if near else '相比' + ('偏高' if fr > avg else '偏低')}"
+            ids += ev.ids("deriv.funding_rate_avg_7d")
         if x["crowded_long"]:
             score -= 1
-            text += "。相對與絕對都高，多方擁擠"
+            text += "。多方擁擠"
         elif x["crowded_short"]:
             score += 1
-            text += "。空方付費且相對偏低，軋空條件成形"
-        elif pctl is not None and pctl >= 90:
+            text += "。空方付費，軋空條件成形"
+        elif pctl is not None and x["trust"] == "high" and pctl >= 90:
             text += "。相對近期升溫，但絕對成本不高，擁擠正在累積"
-        elif pctl is not None and pctl <= 10:
+        elif pctl is not None and x["trust"] == "high" and pctl <= 10:
             text += "。相對近期降溫，熱度消退"
         elif _funding_level(fr) == "常態":
             text += "。多方沒有付費追價"
-        findings.append(_finding(text, ev.ids("deriv.funding_rate", "deriv.funding_rate_pctl_30d", "deriv.funding_rate_avg_7d")))
+        findings.append(_finding(text, ids))
     basis = x["basis"]
-    if basis is not None:
-        what = "永續折價，空方主導或避險需求" if basis < -0.05 else "永續溢價，多方追價積極" if basis > 0.05 else "在常態範圍"
+    if basis is not None and not x["not_capitulated"] and not x["long_flush"]:
+        what = ("永續折價，空方主導或避險需求" if basis < -0.05 else "永續溢價，多方追價積極" if basis > 0.05
+                else "在常態範圍" if abs(basis) < 0.03 else "略偏折價" if basis < 0 else "略偏溢價")
         findings.append(_finding(f"{L}永續相對現貨指數基差 {ev.f('deriv.basis_pct')}，{what}", ev.ids("deriv.basis_pct")))
     tbr = x["tbr"]
     if tbr is not None:
@@ -423,12 +481,14 @@ def derivatives(ev: Ev) -> tuple[float, list, list, int]:
                 else "散戶帳戶明顯偏空（帳戶數比例，反向參考）" if lsr <= 0.8 else "帳戶分布未見極端")
         findings.append(_finding(f"{L}多空帳戶比 {ev.f('deriv.long_short_account_ratio')}，{what}",
                                  ev.ids("deriv.long_short_account_ratio")))
-    if x["ll"] is not None and x["ls"] is not None and not x["not_capitulated"] and (x["ll"] or x["ls"]):
-        what = "以多單被清算為主" if x["long_liq"] else "以空單被清算為主" if x["short_liq"] else "多空兩邊相近"
+    if x["ll"] is not None and x["ls"] is not None and not x["not_capitulated"] and not x["long_flush"] and (x["ll"] or x["ls"]):
+        side = _liq_side(x)
+        what = f"以{side}被清算為主" if side else "多空兩邊相近，沒有明確訊號"
         findings.append(_finding(
-            f"{L}OKX 可取得範圍內，24h 多單爆倉 {ev.f('deriv.liq_long_usd_24h')}、空單爆倉 {ev.f('deriv.liq_short_usd_24h')}，{what}",
+            f"{L}OKX {scope}多單爆倉 {ev.f('deriv.liq_long_usd_24h')}、空單爆倉 {ev.f('deriv.liq_short_usd_24h')}，{what}",
             ev.ids("deriv.liq_long_usd_24h", "deriv.liq_short_usd_24h")))
-    long_side = x["crowded_long"] or x["not_capitulated"] or (lsr is not None and lsr >= 2.5) or (fr is not None and fr > 0 and not x["crowded_short"])
+    long_side = x["crowded_long"] or x["not_capitulated"] or x["long_flush"] or (lsr is not None and lsr >= 2.5) \
+        or (fr is not None and fr > 0 and not x["crowded_short"])
     if x["crowded_short"] or not long_side:
         if ev.has("price.high_24h"):
             risks.append(_finding(f"{L}空單連環回補（軋空）的風險較高：若價格站上 24h 高點 {ev.f('price.high_24h')}，空單停損可能推升價格",
@@ -436,63 +496,136 @@ def derivatives(ev: Ev) -> tuple[float, list, list, int]:
     elif ev.has("price.low_24h"):
         risks.append(_finding(f"{L}多單連環爆倉的風險較高：若價格跌破 24h 低點 {ev.f('price.low_24h')}，仍偏多的槓桿部位可能被清算",
                               ev.ids("price.low_24h", "deriv.long_short_account_ratio", "deriv.funding_rate")))
+    if x["truncated"] and x["ll"] is not None:
+        risks.append(_finding(f"{L}爆倉資料被 OKX 單次筆數上限截斷，金額為下限，只反映最近一段時間的多空比例",
+                              ev.ids("deriv.liq_long_usd_24h", "deriv.liq_short_usd_24h")))
     conflict = (x["crowded_long"] and x["trend_up"]) or (x["crowded_short"] and x["trend_down"] and not x["not_capitulated"])
-    return (score if not conflict else 0.0), findings, risks, n + (10 if conflict else 0)
+    notes = []
+    if x["trust"] == "low" and ev.has("deriv.funding_rate_pctl_30d"):
+        notes.append(f"{L}資金費率百分位參考性低（近 30 日多數期數同值或樣本不足）")
+    if x["ll"] is not None and not x["liq_meta"]:
+        notes.append(f"{L}無法確認爆倉資料是否完整")
+    extra = {"conflict": conflict, "downgrade": downgrade, "notes": notes, "cap": "low" if cap_low else None}
+    return (0.0 if conflict else score), findings, risks, n, extra
 
 
-def _cross(ev: Ev) -> dict[str, Any]:
+def _prem_key(ev: Ev) -> str:
+    return "cross.coinbase_premium_adj_pct" if ev.has("cross.coinbase_premium_adj_pct") else "cross.coinbase_premium_pct"
+
+
+def _prem_dir(ev: Ev) -> int | None:
+    prem = ev.n(_prem_key(ev))
+    if prem is None:
+        return None
+    thr = 0.05 if ev.base() in ("BTC", "ETH") else 0.1
+    return 1 if prem >= thr else -1 if prem <= -thr else 0
+
+
+def _usdt_finding(ev: Ev) -> tuple[list, list, float]:
+    usdt = ev.n("cross.usdt_usd")
+    if usdt is None:
+        return [], [], 0.0
+    ids = ev.ids("cross.usdt_usd")
+    if usdt < 0.995:
+        return [], [_finding(f"USDT 兌美元 {ev.f('cross.usdt_usd')}，處於穩定幣壓力區，視為系統性風險", ids)], -1.0
+    if usdt < 0.999:
+        what = "小幅折價，離岸資金偏保守"
+    elif usdt > 1.001:
+        what = "USDT 溢價，離岸資金進場需求較強"
+    else:
+        what = "維持常態"
+    return [_finding(f"USDT 兌美元 {ev.f('cross.usdt_usd')}，{what}", ids)], [], 0.0
+
+
+def _cross_coin(ev: Ev, who: str) -> tuple[float, list, list]:
     findings, risks = [], []
-    score = 0.0
-    key = "cross.coinbase_premium_adj_pct" if ev.has("cross.coinbase_premium_adj_pct") else "cross.coinbase_premium_pct"
+    key = _prem_key(ev)
+    d = _prem_dir(ev)
+    if d is None:
+        return 0.0, [], []
+    what = "扣除 USDT/USD 匯差後的 Coinbase 溢價" if key.endswith("adj_pct") else "Coinbase 原始溢價（未扣匯差）"
+    r24 = ev.n("price.ret_24h")
+    combo = ""
+    if d and r24:
+        combo = {
+            (1, True): "，美國現貨買盤推動上漲",
+            (1, False): "，價格下跌但美國現貨在承接",
+            (-1, True): "，上漲主要由離岸市場推動，美國現貨未跟進",
+            (-1, False): "，美國現貨賣壓參與下跌",
+        }[(d, r24 > 0)]
+    level = {1: "美國現貨買盤較強", -1: "美國現貨偏賣", 0: "在雜訊範圍內，美國現貨需求中性"}[d]
+    ids = ev.ids(key)
+    if combo:
+        ids += ev.ids("price.ret_24h")
+    findings.append(_finding(f"{who}{what} {ev.f(key)}，{level}{combo}", ids))
+    raw = ev.n("cross.coinbase_premium_pct")
     prem = ev.n(key)
     thr = 0.05 if ev.base() in ("BTC", "ETH") else 0.1
-    if prem is not None:
-        what = "扣除 USDT/USD 匯差後的 Coinbase 溢價" if key.endswith("adj_pct") else "Coinbase 原始溢價（未扣匯差）"
-        if prem >= thr:
-            score += 1
-            findings.append(_finding(f"{what} {ev.f(key)}，美國現貨買盤較強", ev.ids(key)))
-        elif prem <= -thr:
-            score -= 1
-            findings.append(_finding(f"{what} {ev.f(key)}，美國現貨偏賣、離岸市場主導", ev.ids(key)))
-        else:
-            findings.append(_finding(f"{what} {ev.f(key)}，在雜訊範圍內，美國現貨需求中性", ev.ids(key)))
-        raw = ev.n("cross.coinbase_premium_pct")
-        if key.endswith("adj_pct") and raw is not None and (abs(raw) >= thr) != (abs(prem) >= thr):
-            findings.append(_finding(
-                f"原始溢價 {ev.f('cross.coinbase_premium_pct')} 與扣匯差溢價 {ev.f(key)} 判讀不同，差異來自 USDT 兌美元偏離，以扣匯差溢價為準",
-                ev.ids("cross.coinbase_premium_pct", key, "cross.usdt_usd")))
-    usdt = ev.n("cross.usdt_usd")
-    if usdt is not None:
-        if usdt < 0.995:
-            score -= 1
-            risks.append(_finding(f"USDT 兌美元 {ev.f('cross.usdt_usd')}，處於穩定幣壓力區，視為系統性風險", ev.ids("cross.usdt_usd")))
-        elif usdt < 0.999:
-            findings.append(_finding(f"USDT 兌美元 {ev.f('cross.usdt_usd')}，小幅折價，離岸資金偏保守", ev.ids("cross.usdt_usd")))
-        elif usdt > 1.001:
-            findings.append(_finding(f"USDT 兌美元 {ev.f('cross.usdt_usd')}，USDT 溢價，離岸資金進場需求較強", ev.ids("cross.usdt_usd")))
-        else:
-            findings.append(_finding(f"USDT 兌美元 {ev.f('cross.usdt_usd')}，維持常態", ev.ids("cross.usdt_usd")))
+    if key.endswith("adj_pct") and raw is not None and (abs(raw) >= thr) != (abs(prem) >= thr):
+        findings.append(_finding(
+            f"{who}原始溢價 {ev.f('cross.coinbase_premium_pct')} 與扣匯差溢價 {ev.f(key)} 判讀不同，差異來自 USDT 兌美元偏離，以扣匯差溢價為準",
+            ev.ids("cross.coinbase_premium_pct", key)))
     sp = ev.n("cross.okx_binance_spread_pct")
     if sp is not None:
-        findings.append(_finding(f"OKX 相對 Binance 現貨價差 {ev.f('cross.okx_binance_spread_pct')}，交易所間定價{'一致' if abs(sp) < 0.1 else '出現偏離'}",
+        findings.append(_finding(f"{who}OKX 相對 Binance 現貨價差 {ev.f('cross.okx_binance_spread_pct')}，交易所間定價{'一致' if abs(sp) < 0.1 else '出現偏離'}",
                                  ev.ids("cross.okx_binance_spread_pct")))
         if abs(sp) >= 0.1:
-            risks.append(_finding(f"交易所間價差 {ev.f('cross.okx_binance_spread_pct')} 偏大，先確認資料品質，再考慮流動性或區域性事件",
+            risks.append(_finding(f"{who}交易所間價差 {ev.f('cross.okx_binance_spread_pct')} 偏大，先確認資料品質，再考慮流動性或區域性事件",
                                   ev.ids("cross.okx_binance_spread_pct")))
-    if prem is None:
+    return float(d), findings, risks
+
+
+def _cross(evs: list[Ev]) -> dict[str, Any]:
+    market = len(evs) > 1
+    coins = [(ev, f"{ev.base()}：" if market else "") for ev in evs if _prem_dir(ev) is not None]
+    usdt_ev = next((ev for ev in evs if ev.has("cross.usdt_usd")), evs[0])
+    findings, risks, usdt_score = _usdt_finding(usdt_ev)
+    if not coins:
         return _out("cross-market-premium", "insufficient_data", "low", findings, risks,
                     "Coinbase 溢價資料缺漏，無法判讀美國現貨需求。")
-    return _out("cross-market-premium", _stance_from_score(score), "medium" if abs(score) >= 1 else "low", findings, risks,
-                "以扣除 USDT/USD 匯差後的 Coinbase 溢價衡量美國現貨需求；缺少時退回原始溢價。")
+    dirs = {}
+    for ev, who in coins:
+        d, f, r = _cross_coin(ev, who)
+        dirs[ev.base()] = d
+        findings += f
+        risks += r
+    notes = ["以扣除 USDT/USD 匯差後的 Coinbase 溢價衡量美國現貨需求；缺少時退回原始溢價。"]
+    stance_score = dirs.get("BTC", next(iter(dirs.values()))) + usdt_score
+    stance = _stance_from_score(stance_score)
+    conf = "medium" if abs(stance_score) >= 1 else "low"
+    if market:
+        btc, eth = dirs.get("BTC"), dirs.get("ETH")
+        if btc is not None and eth is not None:
+            ids = [i for ev, _ in coins for i in ev.ids(_prem_key(ev))]
+            if btc and btc == eth:
+                cmp = f"BTC 與 ETH 的扣匯差溢價同為{'正' if btc > 0 else '負'}且明顯，美國現貨對主流幣整體{'有需求' if btc > 0 else '有賣壓'}"
+            elif btc > 0 and eth <= 0:
+                cmp = "美國買盤集中在 BTC，ETH 沒有跟進"
+            elif btc < 0 and eth > 0:
+                cmp = "美國資金相對偏好 ETH；ETH 在 Coinbase 的流動性較低，需確認是否超出雜訊"
+            elif eth and not btc:
+                cmp = f"BTC 溢價在雜訊範圍內，只有 ETH 溢價明顯{'為正' if eth > 0 else '為負'}"
+            else:
+                cmp = "BTC 與 ETH 的溢價都在雜訊範圍內，美國現貨沒有明確表態"
+            findings.append(_finding(cmp, ids))
+            if btc and eth and btc == -eth:
+                stance = "mixed"
+                notes.append("BTC 與 ETH 的扣匯差溢價方向相反且都明顯，判讀為多空分歧。")
+            usdt_b, usdt_e = Ev(list(evs[0].by_id.values()), "btc.").n("cross.usdt_usd"), Ev(list(evs[0].by_id.values()), "eth.").n("cross.usdt_usd")
+            if usdt_b is not None and usdt_e is not None and abs(usdt_b - usdt_e) >= 0.0005:
+                notes.append("BTC 與 ETH 段的 USDT 報價不同，可能是抓取時間不同。")
+        else:
+            conf = CONF_ORDER[max(CONF_ORDER.index(conf) - 1, 0)]
+            notes.append(f"只有 {coins[0][0].base()} 有跨市場資料，另一個幣種缺資料。")
+    return _out("cross-market-premium", stance, conf, findings, risks, "".join(notes))
 
 
-def _options(ev: Ev) -> dict[str, Any]:
-    if not (ev.has("options.dvol") or ev.has("options.put_call_oi_ratio")):
-        return _out("options-sentiment", "insufficient_data", "low", [], [], "僅 BTC / ETH 有 Deribit 選擇權資料，本幣種不適用或資料缺漏。")
+def _options_coin(ev: Ev, who: str) -> tuple[str, list, list]:
     findings, risks = [], []
-    score = 0.0
     eth = ev.base() == "ETH"
     dvol, pctl, chg = ev.n("options.dvol"), ev.n("options.dvol_pctl_30d"), ev.n("options.dvol_change_24h")
+    r24, pc = ev.n("price.ret_24h"), ev.n("options.put_call_oi_ratio")
+    mild, strong = (4, 8) if eth else (3, 6)
     if dvol is not None:
         lo, hi = (50, 75) if eth else (40, 60)
         level = "偏高" if dvol >= hi else "偏低" if dvol < lo else "常態"
@@ -500,46 +633,80 @@ def _options(ev: Ev) -> dict[str, Any]:
             rel = ("近 30 日最高區段" if pctl >= 95 else "相對偏高" if pctl >= 80 else "近 30 日最低區段" if pctl <= 5
                    else "相對偏低" if pctl <= 20 else "常態範圍")
             findings.append(_finding(
-                f"DVOL 隱含波動率指數 {ev.f('options.dvol')}，位於近 30 日百分位 {_num(pctl)}（{rel}），絕對水準{level}",
+                f"{who}DVOL 隱含波動率指數 {ev.f('options.dvol')}，位於近 30 日百分位 {_num(pctl)}（{rel}），絕對水準{level}",
                 ev.ids("options.dvol", "options.dvol_pctl_30d")))
             if pctl >= 95:
-                risks.append(_finding(f"DVOL 位於近 30 日最高區段（百分位 {_num(pctl)}），市場正在為事件或恐慌付費", ev.ids("options.dvol_pctl_30d")))
-            elif pctl <= 5:
-                risks.append(_finding(f"DVOL 位於近 30 日最低區段（百分位 {_num(pctl)}），波動壓縮後常見擴張，方向不確定", ev.ids("options.dvol_pctl_30d")))
+                risks.append(_finding(f"{who}DVOL 位於近 30 日最高區段（百分位 {_num(pctl)}），市場正在為事件或恐慌付費",
+                                      ev.ids("options.dvol_pctl_30d")))
+            elif pctl <= 20:
+                risks.append(_finding(f"{who}DVOL 百分位 {_num(pctl)} 偏低，波動壓縮後常見擴張，方向不確定",
+                                      ev.ids("options.dvol_pctl_30d")))
         else:
-            findings.append(_finding(f"DVOL 隱含波動率指數 {ev.f('options.dvol')}，絕對水準{level}", ev.ids("options.dvol")))
+            findings.append(_finding(f"{who}DVOL 隱含波動率指數 {ev.f('options.dvol')}，絕對水準{level}", ev.ids("options.dvol")))
+        rv = ev.n("price.realized_vol_30d")
+        if rv:
+            cmp = "明顯高於" if dvol > rv * 1.15 else "明顯低於" if dvol < rv * 0.85 else "接近"
+            what = {"明顯高於": "市場預期未來比過去更動盪", "明顯低於": "選擇權相對便宜，市場可能低估波動",
+                    "接近": "沒有額外訊號"}[cmp]
+            findings.append(_finding(f"{who}DVOL {cmp} 30 日實現波動率 {ev.f('price.realized_vol_30d')}，{what}",
+                                     ev.ids("options.dvol", "price.realized_vol_30d")))
     if chg is not None:
-        mild, strong = (4, 8) if eth else (3, 6)
         size = "劇烈" if abs(chg) >= strong else "明顯" if abs(chg) >= mild else "有限"
-        r24 = ev.n("price.ret_24h")
         combo = ""
         if abs(chg) >= mild and r24:
             combo = {
                 (False, True): "，價格走弱同時波動被重新定價，反映恐慌與避險需求",
                 (True, True): "，價格走強同時上行波動被定價，常見於軋空或過熱階段",
-                (False, False): "，價格走弱但市場不恐慌",
-                (True, False): "，價格走強且波動被賣出，留意自滿風險",
+                (False, False): "，有秩序的下跌，市場不恐慌",
+                (True, False): "，平穩上漲且波動被賣出，留意自滿風險",
             }[(r24 > 0, chg > 0)]
-            if r24 < 0 < chg:
-                score -= 0.5
         findings.append(_finding(
-            f"DVOL 24h 變化 {ev.f('options.dvol_change_24h')} 點（{size}），同期 24h 報酬 {ev.f('price.ret_24h')}{combo}",
+            f"{who}DVOL 24h 變化 {ev.f('options.dvol_change_24h')} 點（{size}），同期 24h 報酬 {ev.f('price.ret_24h')}{combo}",
             ev.ids("options.dvol_change_24h", "price.ret_24h")))
-    pc = ev.n("options.put_call_oi_ratio")
     if pc is not None:
-        if pc > 0.9:
-            score -= 1
-            what = "下檔避險需求明顯偏高"
-        elif pc < 0.45:
-            score += 1
-            what = "買權明顯偏多，投機情緒濃"
-        elif pc > 0.75:
-            what = "略高於常態，避險需求偏高"
-        else:
-            what = "位於常態範圍"
-        findings.append(_finding(f"Put/Call 未平倉比 {ev.f('options.put_call_oi_ratio')}，{what}", ev.ids("options.put_call_oi_ratio")))
-    return _out("options-sentiment", _stance_from_score(score), "medium" if abs(score) >= 1 else "low", findings, risks,
-                "DVOL 高低以近 30 日百分位為主、絕對水準為輔；Put/Call 比為全到期日加總的未平倉口數比。")
+        what = ("下檔避險需求明顯偏高" if pc > 0.9 else "買權明顯偏多，投機情緒濃" if pc < 0.45
+                else "略高於常態，避險需求偏高" if pc > 0.75 else "位於常態範圍")
+        findings.append(_finding(f"{who}Put/Call 未平倉比 {ev.f('options.put_call_oi_ratio')}，{what}",
+                                 ev.ids("options.put_call_oi_ratio")))
+        risks.append(_finding(f"{who}Put/Call 比為全到期日存量，缺少 skew 與期限結構，只能當輔助訊號",
+                              ev.ids("options.put_call_oi_ratio")))
+    stance = "neutral"
+    if r24 is not None and pc is not None:
+        if r24 < 0 and chg is not None and chg >= mild and pc > 0.75:
+            stance = "bearish"
+        elif r24 > 0 and pc < 0.45 and (pctl is None or pctl < 95):
+            stance = "bullish"
+        elif r24 > 0 and pc > 0.9:
+            stance = "mixed"
+    return stance, findings, risks
+
+
+def _has_options(ev: Ev) -> bool:
+    return ev.has("options.dvol") or ev.has("options.put_call_oi_ratio")
+
+
+def _options(evs: list[Ev]) -> dict[str, Any]:
+    market = len(evs) > 1
+    coins = [ev for ev in evs if _has_options(ev)]
+    if not coins:
+        return _out("options-sentiment", "insufficient_data", "low", [], [], "此幣沒有 Deribit 選擇權資料（僅 BTC / ETH 提供）。")
+    findings, risks, stances = [], [], {}
+    for ev in coins:
+        st, f, r = _options_coin(ev, f"{ev.base()}：" if market else "")
+        stances[ev.base()] = st
+        findings += f
+        risks += r
+    notes = ["DVOL 高低以近 30 日百分位為主、絕對水準為輔；Put/Call 比為全到期日加總的未平倉口數比。"]
+    stance = stances.get("BTC", next(iter(stances.values())))
+    if market:
+        if len(coins) < len(evs):
+            notes.append(f"只有 {coins[0].base()} 有選擇權資料。")
+        b, e = stances.get("BTC"), stances.get("ETH")
+        if b in OPPOSITE and e == OPPOSITE[b]:
+            stance = "mixed"
+            notes.append("BTC 與 ETH 的選擇權結論方向相反。")
+    conf = "medium" if stance in OPPOSITE else "low"
+    return _out("options-sentiment", stance, conf, findings, risks, "".join(notes))
 
 
 NEWS_CATS = [
@@ -674,12 +841,15 @@ def _portfolio(ev: Ev, base: str | None) -> dict[str, Any]:
 
 
 def _scored(skill: str, fn, evs: list[Ev], notes: str) -> dict[str, Any]:
-    total, n_total, conflict = 0.0, 0, False
-    findings, risks = [], []
+    total, n_total, conflict, downgrade, cap = 0.0, 0, False, False, None
+    findings, risks, extra_notes = [], [], []
     for ev in evs:
-        s, f, r, n = fn(ev)
-        if n >= 10:
-            conflict, n = True, n - 10
+        s, f, r, n, *rest = fn(ev)
+        extra = rest[0] if rest else {}
+        conflict |= bool(extra.get("conflict"))
+        downgrade |= bool(extra.get("downgrade"))
+        cap = cap or extra.get("cap")
+        extra_notes += extra.get("notes") or []
         total += s
         n_total += n
         findings += f
@@ -687,10 +857,15 @@ def _scored(skill: str, fn, evs: list[Ev], notes: str) -> dict[str, Any]:
     if not n_total:
         return _out(skill, "insufficient_data", "low", [], [], "相關證據缺漏，無法判讀。")
     total = total / len(evs)
-    conf = _conf(n_total, total)
-    if skill == "derivatives-positioning" and conf == "high":
-        conf = "medium"
-    return _out(skill, _stance_from_score(total, conflict), conf, findings, risks, notes)
+    level = CONF_ORDER.index(_conf(n_total, total))
+    if skill == "derivatives-positioning":
+        level = min(level, 1)
+    if downgrade:
+        level -= 1
+    if cap:
+        level = min(level, CONF_ORDER.index(cap))
+    notes = notes + "".join(f"{x}。" for x in extra_notes)
+    return _out(skill, _stance_from_score(total, conflict), CONF_ORDER[max(level, 0)], findings, risks, notes)
 
 
 def _row(signal: str, direction: str, note: str, ids: list[str], short: str) -> dict[str, Any]:
@@ -1311,9 +1486,9 @@ class MockProvider:
             elif skill == "derivatives-positioning":
                 out = _scored(skill, derivatives, evs, "衍生品資料僅來自 OKX USDT 永續合約；爆倉金額只涵蓋 API 可取得的近期紀錄。")
             elif skill == "cross-market-premium":
-                out = _cross(Ev(evidence))
+                out = _cross(evs)
             elif skill == "options-sentiment":
-                out = _options(Ev(evidence))
+                out = _options(evs)
             elif skill == "news-triage":
                 out = _news(Ev(evidence), base)
             elif skill == "market-context":
@@ -1321,9 +1496,9 @@ class MockProvider:
             elif skill == "portfolio-impact":
                 out = _portfolio(Ev(evidence), base)
             elif skill == "cross-validation":
-                out = _cross_validation(up, evs[0])
+                out = _cross_validation(up, evs)
             elif skill == "devils-advocate":
-                out = _devils_advocate(up, evs[0])
+                out = _devils_advocate(up, evs)
             else:
                 out = _generic(skill, Ev(evidence))
             out["skill"] = skill
