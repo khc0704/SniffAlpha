@@ -1,0 +1,320 @@
+# SniffAlpha 介面契約（v0.1）
+
+這份文件是前端、後端、研究員三方共同遵守的契約。**改動契約要先改這份文件**，並在 PR 說明中標註。
+
+## 1. Repo 結構與執行方式
+
+```
+SniffAlpha/
+├─ DESIGN.md                 # 視覺規範
+├─ docs/                     # 架構、契約
+├─ apps/api/                 # FastAPI（uv 專案，套件名 sniffalpha）
+│  ├─ pyproject.toml
+│  ├─ alembic.ini, migrations/
+│  ├─ src/sniffalpha/
+│  └─ tests/
+├─ apps/web/                 # Next.js
+├─ llm/                      # prompt、skill、報告定義（研究員維護）
+│  ├─ prompts/system/base.md
+│  ├─ skills/<skill-name>/SKILL.md
+│  └─ agents/<report-type>.yaml
+└─ data/                     # 執行期資料（gitignore）：sniffalpha.db、cache
+```
+
+| 項目 | 值 |
+|---|---|
+| API | `http://127.0.0.1:8000`，所有路由前綴 `/api` |
+| Web | `http://127.0.0.1:3000`，`next.config` 把 `/api/:path*` rewrite 到 API |
+| 啟動 API | `cd apps/api && uv run sniffalpha serve`（等同 uvicorn `sniffalpha.main:app`） |
+| 建立管理員 | `cd apps/api && uv run sniffalpha create-admin --username admin --password <pw>` |
+| 開發用自動建管理員 | 環境變數 `SNIFFALPHA_BOOTSTRAP_ADMIN_PASSWORD` 有值且資料庫沒有使用者時，啟動時建立 `admin` |
+| 測試 | `cd apps/api && uv run pytest`；`cd apps/web && npm run lint && npm run build` |
+
+### 後端環境變數（皆有預設值，`.env.example` 列出）
+
+| 變數 | 預設 | 說明 |
+|---|---|---|
+| `SNIFFALPHA_ENV` | `dev` | `dev` / `prod`；prod 時 cookie 加 `Secure` |
+| `SNIFFALPHA_DATABASE_URL` | `sqlite:///../../data/sniffalpha.db` | 相對於 `apps/api` |
+| `SNIFFALPHA_MASTER_KEY` | dev 時自動產生並存到 `data/master.key` | Fernet 金鑰，加密 LLM key |
+| `SNIFFALPHA_LLM_DIR` | `../../llm` | prompt / skill / agent 目錄 |
+| `SNIFFALPHA_LLM_PROVIDER` | `mock` | 預設供應商：`mock` / `gemini` / `anthropic` / `openai` |
+| `GEMINI_API_KEY`、`ANTHROPIC_API_KEY`、`OPENAI_API_KEY` | 無 | 環境層級 key（優先序最低） |
+| `GEMINI_MODEL` | `gemini-flash-latest` | |
+| `ANTHROPIC_MODEL` | `claude-opus-5-5` | |
+| `OPENAI_MODEL` | `gpt-5.5` | |
+
+## 2. 共通規則
+
+- JSON 欄位一律 `snake_case`；時間一律 ISO 8601 UTC（`2026-12-03T01:23:45Z`）；K 線時間用毫秒整數 `t`。
+- 錯誤格式：`{"detail": "人看得懂的訊息", "code": "machine_code"}`，HTTP 狀態碼照語意。
+- 認證：cookie `sa_session`（httpOnly、SameSite=Lax、prod 加 Secure，效期 7 天，每次使用自動延長）。
+- **CSRF**：所有 `POST/PUT/PATCH/DELETE` 必須帶標頭 `X-Requested-With: sniffalpha`，否則 403。
+- 未登入呼叫受保護路由回 401；權限不足回 403。
+- 交易對代號用 Binance 現貨格式（`BTCUSDT`），`base` 為 `BTC`。
+
+## 3. REST API
+
+### 3.1 健康與系統
+
+| Method | Path | 權限 | 回應 |
+|---|---|---|---|
+| GET | `/api/health` | 公開 | `{"status":"ok","version":"0.1.0"}` |
+| GET | `/api/system/sources` | 登入 | `[SourceHealth]` |
+
+`SourceHealth`：`{"source":"okx","status":"ok"|"error"|"unknown","last_ok_at":str|null,"last_error":str|null,"latency_ms":int|null}`
+
+### 3.2 認證與使用者
+
+| Method | Path | 權限 | Body | 回應 |
+|---|---|---|---|---|
+| POST | `/api/auth/login` | 公開 | `{"username","password"}` | `User`，並設定 cookie |
+| POST | `/api/auth/logout` | 登入 | — | 204 |
+| GET | `/api/auth/me` | 登入 | — | `User` |
+| POST | `/api/auth/password` | 登入 | `{"current_password","new_password"}` | 204 |
+| GET | `/api/admin/users` | admin | — | `[User]` |
+| POST | `/api/admin/users` | admin | `{"username","display_name","password","role"}` | `User` |
+| PATCH | `/api/admin/users/{id}` | admin | `{"display_name"?,"role"?,"is_active"?,"password"?}` | `User` |
+
+`User`：`{"id":int,"username":str,"display_name":str,"role":"admin"|"trader"|"researcher","is_active":bool,"created_at":str}`
+
+### 3.3 商品與觀察清單
+
+| Method | Path | 權限 | 說明 / 回應 |
+|---|---|---|---|
+| GET | `/api/instruments?q=BTC&limit=20` | 登入 | `[Instrument]`，依代號前綴與 base 搜尋 |
+| POST | `/api/instruments/sync` | admin | 從 Binance 現貨同步 USDT 交易對，回 `{"count":int}` |
+| GET | `/api/watchlist` | 登入 | `[WatchlistItem]`（每人一份；新使用者預設 BTC、ETH、SOL、BNB、XRP） |
+| POST | `/api/watchlist` | 登入 | `{"symbol","note"?}` → `WatchlistItem` |
+| DELETE | `/api/watchlist/{id}` | 登入 | 204 |
+
+`Instrument`：`{"symbol":"BTCUSDT","base":"BTC","quote":"USDT","venue":"binance","market":"spot","asset_class":"crypto","status":"TRADING"}`
+
+`WatchlistItem`：`{"id":int,"symbol":str,"base":str,"note":str|null,"added_at":str}`
+
+### 3.4 市場資料
+
+| Method | Path | 權限 | 回應 |
+|---|---|---|---|
+| GET | `/api/market/board` | 登入 | `[BoardRow]`，目前使用者觀察清單的即時看板 |
+| GET | `/api/market/klines?symbol=BTCUSDT&interval=1h&limit=300` | 登入 | `[Kline]`，interval：`15m`、`1h`、`4h`、`1d` |
+| GET | `/api/market/overview` | 登入 | `MarketOverview` |
+
+`BoardRow`：
+```json
+{"symbol":"BTCUSDT","base":"BTC","last_price":97123.5,"change_24h_pct":2.41,
+ "high_24h":98000.0,"low_24h":94500.0,"quote_volume_24h":1.23e9,
+ "funding_rate_pct":0.0100,"open_interest_usd":4.5e9,
+ "updated_at":"2026-12-03T01:00:00Z","sources":["binance_spot","okx"]}
+```
+衍生品欄位取不到時為 `null`，不可讓整列失敗。
+
+`Kline`：`{"t":1764720000000,"o":97000.1,"h":97500.0,"l":96800.0,"c":97123.5,"v":1234.5}`
+
+`MarketOverview`：
+```json
+{"fear_greed":{"value":72,"label":"Greed","as_of":"..."}|null,
+ "btc_dominance_pct":57.3|null,"total_mcap_usd":3.4e12|null,"total_mcap_change_24h_pct":1.2|null,
+ "stablecoin_mcap_usd":2.6e11|null,"as_of":"..."}
+```
+
+### 3.5 資料快照
+
+| Method | Path | 權限 | 回應 |
+|---|---|---|---|
+| POST | `/api/snapshots` | 登入 | Body `{"scope":"coin","symbol":"BTCUSDT"}` 或 `{"scope":"market"}` → `Snapshot` |
+| GET | `/api/snapshots/{id}` | 登入 | `Snapshot` |
+
+`Snapshot`：
+```json
+{"id":int,"scope":"coin"|"market","symbol":"BTCUSDT"|null,"created_at":"...",
+ "evidence":[Evidence],"errors":[{"source":"deribit","message":"timeout"}]}
+```
+
+`Evidence`：
+```json
+{"id":"deriv.funding_rate","group":"deriv","label":"永續資金費率（每 8 小時）",
+ "value":0.0100,"unit":"%","source":"okx","as_of":"...","observed_at":"...","meta":{}}
+```
+- `value`：數字、字串或 `null`；`unit` 取值：`USDT`、`USD`、`%`、`ratio`、`index`、`count`、`text`、`z`、`date`。
+- `as_of` 是來源資料的時間；`observed_at` 是我們抓取的時間。
+
+### 3.6 持倉（手動輸入，全公司共用一份）
+
+| Method | Path | 權限 | 說明 |
+|---|---|---|---|
+| GET | `/api/portfolio/positions` | 登入 | `[Position]` |
+| POST | `/api/portfolio/positions` | admin、trader | 新增 |
+| PATCH | `/api/portfolio/positions/{id}` | admin、trader | 修改 |
+| DELETE | `/api/portfolio/positions/{id}` | admin、trader | 204 |
+
+`Position`：`{"id":int,"symbol":"BTCUSDT","side":"long"|"short","weight_pct":12.5,"entry_price":90000.0|null,"leverage":2.0|null,"note":str|null,"updated_at":"..."}`
+
+### 3.7 LLM 設定
+
+| Method | Path | 權限 | 說明 |
+|---|---|---|---|
+| GET | `/api/llm/status` | 登入 | `{"default_provider":"mock","providers":[{"provider":"gemini","available":bool,"key_source":"user"|"org"|"env"|null,"model":str}]}` |
+| GET | `/api/llm/credentials` | 登入 | 自己的 user key ＋ 公司 org key（遮罩） |
+| PUT | `/api/llm/credentials` | 登入（org 需 admin） | `{"scope":"user"|"org","provider","api_key"}` → `LlmCredential` |
+| DELETE | `/api/llm/credentials/{id}` | 本人或 admin | 204 |
+
+`LlmCredential`：`{"id":int,"scope":"user"|"org","provider":"gemini","key_last4":"ab12","created_at":"...","created_by":"admin"}`——**永不回傳完整 key**。
+
+Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒有則該供應商不可用。
+
+### 3.8 報告
+
+| Method | Path | 權限 | 說明 |
+|---|---|---|---|
+| POST | `/api/reports` | 登入 | `{"type":"coin_deep_dive","symbol":"BTCUSDT","provider"?:"gemini"}` 或 `{"type":"daily_brief"}` → 202 `Report`（status `queued`） |
+| GET | `/api/reports?type=&symbol=&limit=50` | 登入 | `[ReportSummary]`，新到舊 |
+| GET | `/api/reports/{id}` | 登入 | `Report`；前端在 `queued` / `running` 時每 1.5 秒輪詢 |
+| POST | `/api/reports/{id}/feedback` | 登入 | `{"rating":"useful"|"not_useful"|"adopted","comment"?}` → 204（每人每份報告一筆，可覆寫） |
+
+`ReportSummary`：`{"id","type","symbol","status","title","direction","confidence","provider","model","created_at","created_by"}`（`title` / `direction` / `confidence` 未完成時為 `null`）
+
+`Report`：
+```json
+{"id":int,"type":"coin_deep_dive"|"daily_brief","symbol":"BTCUSDT"|null,
+ "status":"queued"|"running"|"completed"|"failed","error":str|null,
+ "provider":"mock","model":"mock-v1","is_mock":true,
+ "created_by":{"id":1,"username":"admin"},"created_at":"...","completed_at":"..."|null,
+ "snapshot_id":int|null,"agent":"coin-deep-dive","agent_version":"1.0.0",
+ "skill_versions":{"price-structure":"1.0.0"},
+ "steps":[{"name":"snapshot","kind":"snapshot"|"skill"|"synthesis"|"validation","status":"pending"|"running"|"ok"|"error"|"skipped","started_at":str|null,"finished_at":str|null,"error":str|null}],
+ "output":ReportOutput|null,
+ "validation":{"passed":bool,"numbers_total":int,"numbers_traced":int,"untraced":[str],"unknown_evidence_ids":[str]}|null,
+ "evidence":[Evidence],
+ "feedback":{"useful":int,"not_useful":int,"adopted":int,"mine":"useful"|"not_useful"|"adopted"|null}}
+```
+`evidence` 是該報告快照的完整證據清單，前端右側證據欄用它。
+
+## 4. LLM 輸出結構
+
+### 4.1 SkillOutput（每個 skill 的輸出）
+
+```json
+{"skill":"derivatives-positioning","stance":"bullish"|"bearish"|"neutral"|"mixed"|"insufficient_data",
+ "confidence":"low"|"medium"|"high",
+ "findings":[{"point":"資金費率處於 7 日高點，多方槓桿擁擠","evidence_ids":["deriv.funding_rate","deriv.funding_rate_avg_7d"]}],
+ "risks":[{"point":"...","evidence_ids":["..."]}],
+ "matrix":[{"signal":"...","direction":"bullish"|"bearish"|"neutral","agrees":true|false|null,"note":"...","evidence_ids":["..."]}],
+ "notes":"..."}
+```
+- `matrix` 只有 `cross-validation` skill 會填，其餘為空陣列。
+- `evidence_ids` 必須是快照中存在的證據編號。
+
+### 4.2 ReportOutput（最終報告，由 `report-writer` 產生）
+
+```json
+{"title":"BTC 深度報告：槓桿推動的上漲，結構偏脆弱",
+ "summary":"一句話結論",
+ "direction":"bullish"|"bearish"|"neutral",
+ "confidence":"low"|"medium"|"high",
+ "confidence_reason":"...",
+ "horizon":"intraday"|"swing"|"position",
+ "key_evidence":[{"claim":"...","evidence_ids":["..."]}],
+ "cross_validation":[{"signal":"...","direction":"bullish","agrees":true,"note":"...","evidence_ids":["..."]}],
+ "counter_arguments":[{"point":"...","evidence_ids":["..."]}],
+ "scenarios":[{"name":"多方延續","trigger":"...","implication":"...","evidence_ids":["..."]}],
+ "invalidation":[{"condition":"...","evidence_ids":["..."]}],
+ "portfolio_impact":{"summary":"...","items":[{"symbol":"BTCUSDT","note":"..."}]}|null,
+ "sections":[{"heading":"價格結構","body_md":"Markdown 內文","evidence_ids":["..."]}],
+ "disclaimer":"本報告為內部研究參考，不構成投資建議。"}
+```
+- `horizon`：`intraday` 日內、`swing` 數日到兩週、`position` 數週以上。
+- 報告語言：繁體中文，專有名詞保留英文。
+
+### 4.3 自動檢查（validation）
+
+- 報告所有文字欄位中的數字（含小數、百分比、或絕對值 ≥ 100 的整數）都必須能在快照證據值中找到（允許四捨五入誤差：相對 1% 或小數位截斷）。日期、年份、`1h/4h/24h/7d/30d` 這類時間標記不算。
+- 所有 `evidence_ids` 都必須存在於快照。
+- 檢查結果寫入 `Report.validation`；未通過不會讓報告失敗，但前端要標示警告。
+
+## 5. 證據目錄（Evidence Catalog v0.1）
+
+`coin` 快照的證據編號格式為 `{group}.{name}`；`market` 快照中，個別幣種的證據加上小寫 base 前綴，例如 `btc.price.ret_24h`。
+
+| 編號 | 單位 | 來源 | 說明 |
+|---|---|---|---|
+| `price.last` | USDT | binance_spot | 最新價 |
+| `price.ret_1h` / `ret_24h` / `ret_7d` / `ret_30d` | % | binance_spot | 報酬率 |
+| `price.high_24h` / `low_24h` | USDT | binance_spot | 24 小時高低 |
+| `price.quote_volume_24h` | USDT | binance_spot | 24 小時成交額 |
+| `price.volume_zscore_24h` | z | binance_spot | 近 24 小時成交額相對前 30 日的 z 分數 |
+| `price.ma20_1d` / `ma50_1d` / `ma200_1d` | USDT | binance_spot | 日線均線 |
+| `price.dist_ma200_pct` | % | 計算 | 與 200 日均線距離 |
+| `price.rsi14_1d` / `rsi14_1h` | index | 計算 | RSI(14) |
+| `price.atr14_1d_pct` | % | 計算 | ATR(14) / 價格 |
+| `price.realized_vol_30d` | % | 計算 | 30 日年化實現波動率 |
+| `price.high_30d` / `low_30d` | USDT | 計算 | 30 日高低 |
+| `price.pos_in_30d_range` | ratio | 計算 | 0 = 30 日低點，1 = 30 日高點 |
+| `price.trend_1d` | text | 計算 | `up` / `down` / `range`（依均線排列與斜率） |
+| `deriv.funding_rate` | % | okx | 當期資金費率（每 8 小時） |
+| `deriv.funding_rate_avg_7d` | % | okx | 7 日平均資金費率 |
+| `deriv.funding_annualized` | % | 計算 | 年化資金費率 |
+| `deriv.oi_usd` | USD | okx | 未平倉量 |
+| `deriv.oi_change_24h_pct` | % | okx | 未平倉量 24 小時變化 |
+| `deriv.long_short_account_ratio` | ratio | okx | 多空帳戶比 |
+| `deriv.taker_buy_sell_ratio_24h` | ratio | okx | 主動買賣量比 |
+| `deriv.liq_long_usd_24h` / `liq_short_usd_24h` | USD | okx | 多單／空單爆倉金額（OKX 可取得的範圍內） |
+| `deriv.basis_pct` | % | okx | 永續標記價相對現貨指數的基差 |
+| `cross.coinbase_premium_pct` | % | coinbase + binance_spot | Coinbase USD 價相對 Binance USDT 價的溢價 |
+| `cross.okx_binance_spread_pct` | % | okx + binance_spot | 交易所間價差 |
+| `options.dvol` | index | deribit | 隱含波動率指數（BTC / ETH） |
+| `options.put_call_oi_ratio` | ratio | deribit | Put/Call 未平倉比 |
+| `market.fear_greed` | index | alternative_me | 恐懼貪婪指數 0–100 |
+| `market.fear_greed_label` | text | alternative_me | |
+| `market.btc_dominance_pct` | % | coingecko | |
+| `market.total_mcap_usd` | USD | coingecko | |
+| `market.total_mcap_change_24h_pct` | % | coingecko | |
+| `market.stablecoin_mcap_usd` | USD | defillama | |
+| `market.stablecoin_mcap_change_7d_pct` | % | defillama | |
+| `news.count_48h` | count | rss | 48 小時內相關新聞數 |
+| `news.item_1` … `news.item_10` | text | rss | 值為標題；`meta`：`url`、`source`、`published_at`、`summary` |
+| `portfolio.{base}.side` | text | manual | 例如 `portfolio.btc.side` = `long` |
+| `portfolio.{base}.weight_pct` | % | manual | |
+| `portfolio.{base}.pnl_pct` | % | 計算 | 有進場價時才有 |
+| `portfolio.gross_exposure_pct` | % | 計算 | 權重絕對值總和 |
+
+`coin` 快照包含：price、deriv、cross、options（僅 BTC / ETH）、market、news（以 base 與幣名過濾）、portfolio。`market` 快照包含：market、BTC 與 ETH 的 price / deriv（加前綴）、news（全部）、portfolio。新增證據時必須同步更新本表。
+
+## 6. Skill 與報告定義格式
+
+### 6.1 `llm/skills/<name>/SKILL.md`
+
+```markdown
+---
+name: derivatives-positioning
+version: 1.0.0
+description: 判斷合約市場的槓桿擁擠度與爆倉風險
+evidence_groups: [deriv, price]      # 要送進這個 skill 的證據群組
+inputs_from_skills: []                # 需要哪些前一階段 skill 的輸出（交叉驗證、反方、撰寫用）
+---
+（Markdown 本文：任務、分析步驟、判讀規則、輸出要求）
+```
+
+### 6.2 `llm/agents/<report>.yaml`
+
+```yaml
+name: coin-deep-dive
+version: 1.0.0
+report_type: coin_deep_dive
+title: 單幣深度報告
+scope: coin
+stages:
+  - parallel: [price-structure, derivatives-positioning, cross-market-premium, options-sentiment, news-triage, market-context, portfolio-impact]
+  - parallel: [cross-validation, devils-advocate]
+  - synthesis: report-writer
+```
+
+### 6.3 Prompt 組裝順序（後端實作）
+
+1. `llm/prompts/system/base.md`（共用規則，放在最前面以利 prompt 快取）
+2. `SKILL.md` 本文
+3. `## Evidence`：依 `evidence_groups` 篩選後的證據 JSON（`id`、`label`、`value`、`unit`、`source`、`as_of`）
+4. `## Upstream Skill Outputs`：`inputs_from_skills` 指定的 SkillOutput JSON
+5. 輸出以 JSON Schema 約束（SkillOutput 或 ReportOutput）
+
+每一次 LLM 呼叫都寫入 `llm_calls` 表：報告編號、步驟、供應商、模型、完整輸入、輸出、token 數、耗時，供稽核與重現。
