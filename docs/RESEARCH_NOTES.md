@@ -1,12 +1,12 @@
 # 研究筆記（crypto-researcher）
 
-最後更新：2026-12-02 23:40 UTC（Sprint 01.9）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。標示「已採納」的項目已進入 CONTRACTS v0.2 / v0.3。
+最後更新：2026-12-02 23:34 UTC（Sprint 01.9）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。標示「已採納」的項目已進入 CONTRACTS（v0.2–v0.9）。
 
 ---
 
 ## 0. 對契約的建議與採納狀態
 
-最後核對：2026-12-02 23:40 UTC，對照 CONTRACTS v0.8 與後端程式。雷達 v0 的審閱與待決事項見「雷達 v0 審閱」。
+最後核對：2026-12-02 23:34 UTC，對照 CONTRACTS v0.9 與後端程式。雷達 v0 的審閱與待決事項見「雷達 v0 審閱」。
 
 ### 已採納
 | 建議 | 採納於 | skill 端的對應 |
@@ -25,6 +25,9 @@
 | 資金費率百分位加 `meta.samples`、`meta.ties`、`meta.coverage_days` | 契約 v0.6 §5 | derivatives-positioning 1.2.0：依同值比例判斷百分位可信度 |
 | 晨報 market 快照加入 BTC、ETH 的 cross 與 options 證據 | 契約 v0.6 §5 | daily-brief 1.1.0 加跑 cross-market-premium、options-sentiment（兩者 1.2.0 新增晨報段落） |
 | prompt 的 Evidence 加入 `meta`（news 去掉 `url`） | 契約 v0.7 §6.3 | derivatives-positioning 1.2.0 的百分位可信度與爆倉截斷規則生效 |
+| 雷達 v0 審閱中只用現有證據的門檻與文字建議（funding 絕對值確認、年化分支小幣 100、OI 0.5 倍日 ATR 與小幣成交額過濾、range_break 0.25 倍 ATR 與「盤中」、DVOL 24h 變化 BTC ≥ 3 / ETH ≥ 4、溢價與價差小幣門檻、hack 關鍵字字界） | 契約 v0.9 §3.11 | 雷達不經 LLM；本表僅記錄 |
+| `stablecoin_depeg` severity 依方向分（折價 high、溢價 medium） | 契約 v0.9 §3.11 | — |
+| `hack_news` high 需兩家媒體且都在 24 小時內；BTC、ETH 最多 medium | 契約 v0.9 §3.11 | — |
 
 ### 尚未採納（待主管決定）
 | # | 建議 | 理由 |
@@ -149,7 +152,7 @@
 
 ## 雷達 v0 審閱（CONTRACTS v0.8 §3.11）
 
-審閱時間：2026-12-02 23:40 UTC。對照後端 `services/radar.py`（`THRESHOLDS` 與起始值相同；`hack_keywords` 為未加字界的 `hack|exploit|drained|breach|駭|漏洞`；衍生品用 light 模式）與 `services/snapshot.py` 的計算方式：Coinbase、OKX 價格都取最新成交價（`price` / `last`），各自快取 15 秒；資金費率百分位用 midrank，比較對象是 30 日內「每期」費率；年化費率已依實際週期換算。
+審閱時間：2026-12-02 23:33 UTC。對照後端 `services/radar.py`（`THRESHOLDS` 與起始值相同；`hack_keywords` 為未加字界的 `hack|exploit|drained|breach|駭|漏洞`；衍生品用 light 模式）與 `services/snapshot.py` 的計算方式：Coinbase、OKX 價格都取最新成交價（`price` / `last`），各自快取 15 秒；資金費率百分位用 midrank，比較對象是 30 日內「每期」費率；年化費率已依實際週期換算。
 
 ### 拿掉持續時間條件後少了什麼
 | 原構想的條件 | v0 的替代 | 失去的保護 | 影響程度 |
@@ -183,12 +186,17 @@
 - `direction_hint` 在畫面上的文字建議是「風險方向：偏空／偏多／中性」，不要只顯示 bullish / bearish，避免被當成交易方向。
 - 避免「必定」「確定」等語氣；`hack_news` 為 medium 時 title 用「疑似駭客／漏洞事件（待確認）」。
 
-### 給主管決定的契約事項（我沒有改契約）
-1. `stablecoin_depeg` 的 severity 依方向分（折價 high、溢價 medium）。
-2. `hack_news` 在 BTC、ETH 最多 medium；high 條件改為兩家媒體且都在 24 小時內。
-3. 跨來源價格（Coinbase、OKX、USDT-USD）改用買賣中價並檢查 `as_of` 差距：影響 §5 的 `cross.*` 定義，報告與雷達都會受益。
-4. v0.1 加一個行程內（不進資料庫）的 `first_seen_at` 快取與退出門檻（例如回到進場門檻的八成以下才移除），解決事件忽隱忽現；`RadarEvent` 需新增 `first_seen_at`。
-5. 原構想第 1 項（交易所上下架公告）是我建議的第一批中價值最高的，v0 沒有，需要一手公告來源；連環爆倉在 `meta.truncated` 常為 true 的情況下不適合用快照做，等收集器。
+### 給主管決定的契約事項（主管已於 2026-12-02 決定，契約 v0.9）
+| # | 建議 | 決定 |
+|---|---|---|
+| 1 | `stablecoin_depeg` 的 severity 依方向分（折價 high、溢價 medium） | 已採納（v0.9 §3.11） |
+| 2 | `hack_news` 在 BTC、ETH 最多 medium；high 條件改為兩家媒體且都在 24 小時內 | 已採納（v0.9 §3.11） |
+| 3 | 跨來源價格改用買賣中價並檢查 `as_of` 差距（影響 §5 `cross.*`） | 移到 `docs/sprints/sprint-02-backlog.md` #18；連帶的「`stablecoin_depeg` 資料超過 5 分鐘不觸發」本輪不做，與中價一起處理 |
+| 4 | 行程內 `first_seen_at` 快取與退出門檻（回到進場門檻八成以下才移除），`RadarEvent` 新增 `first_seen_at` | 移到 backlog #19 |
+| 5 | 一手交易所上下架公告來源；連環爆倉等收集器 | 上下架公告移到 backlog #20；連環爆倉維持等收集器 |
+| — | OKX 30 日內改過結算週期時，資金費率百分位先換算年化再排序 | 移到 backlog #21 |
+
+在中價與 `as_of` 檢查（#18）上線前，`stablecoin_depeg`、`coinbase_premium_extreme`、`exchange_spread` 仍可能因單筆成交或抓價時間差誤報；看到這三個事件時先對照來源價格再判斷。
 
 
 ---
