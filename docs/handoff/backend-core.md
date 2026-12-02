@@ -1,6 +1,6 @@
 # 交接檔：backend-core（後端 A）
 
-最後更新：2026-12-02 23:12 UTC
+最後更新：2026-12-02 23:24 UTC
 
 ## 已完成
 - M1：設定（`config.py`）、模型（`models.py`）、Alembic 初始 migration（`migrations/versions/bc3cf3615401_initial_schema.py`，啟動時自動 `upgrade head`）、argon2 認證、`sa_session` cookie（7 天滑動）、CSRF middleware（`main.py`）、角色、admin 使用者管理、bootstrap admin、`/api/health`、`/api/system/sources`、CLI（`serve`、`create-admin`、`sync-instruments`）。
@@ -52,6 +52,13 @@
 - 測試：`test_prompt_evidence_includes_meta_without_news_url`（單元）；coin 端到端測試從 `llm_calls` 解析 prompt 的 Evidence JSON，確認 derivatives-positioning 拿得到百分位與爆倉 meta、news-triage 的新聞沒有 url 但有 summary。
 - `docs/backend/report-pipeline.md` 的 Prompt 組裝段落已更新。
 - `uv run pytest` 208 passed、`ruff check` 全過；23:11 重啟 API（scoreboard、decisions、llm/status、system/sources 皆 200）；冒煙（mock）：每日晨報 113/113、BTC 80/80，`passed=true`、`warnings=[]`；實際 `llm_calls` 確認 prompt 帶 meta、新聞無 url。
+
+## 本機執行手冊（23:13 起）
+- 新增 `docs/RUNBOOK.md`（我擁有）：事前準備、第一次設定、啟動、LLM key、資料與備份、測試、常見問題、升級。所有指令都在沙盒跑過；WSL 專屬、sudo 系統安裝、遠端安裝腳本（uv、nvm）標「未在沙盒驗證」（auto mode 不允許在沙盒執行 `curl … | sh`）。
+- 新增 `scripts/dev.sh`（我擁有）：檢查 uv／node／npm 與 Node ≥ 20.9、缺 `node_modules` 時先 `npm ci`、同時啟動 API 與 `next dev`，Ctrl-C 或任一邊失敗時兩邊一起停；`API_PORT`／`WEB_PORT` 可改 port，前端自動帶 `SNIFFALPHA_API_URL`。
+- 根目錄 `README.md` 的「如何執行」改為指向 RUNBOOK。
+- 驗證方式：把 repo 複製到 scratchpad（不含 node_modules、.venv、data），在乾淨副本上跑 `uv sync`、`npm ci`、`.env` 產生主金鑰、`create-admin`（新建與重設）、`sync-instruments`、`dev.sh`（8100／3200，含 Ctrl-C 與 port 衝突）、分開啟動、`npm run lint`／`build`、SQLite 備份與還原、e2e 截圖（測試資料庫，40 張，約 1 分鐘）。沒有動到正在跑的 8000 API 與前端團隊的 3100。
+- 發現：`next dev` 預設會擋來自 `127.0.0.1` 的開發資源請求（log：`Blocked cross-origin request to Next.js dev resource /_next/hmr from "127.0.0.1"`），頁面無法 hydrate，登入按鈕停在 disabled。RUNBOOK 一律寫 `localhost`；若要支援 127.0.0.1，前端可在 `next.config.ts` 加 `allowedDevOrigins: ["127.0.0.1"]`（前端擁有，未改）。e2e 腳本預設 `WEB_URL=http://127.0.0.1:3000`，搭配預設 host 的 `next dev` 會失敗。
 
 進行中：
 - 無。
