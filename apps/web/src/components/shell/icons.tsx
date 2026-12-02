@@ -1,4 +1,3 @@
-// Minimal 1.5px-stroke line icons (terminal style). Decorative: always paired with a text label or aria-label.
 import type { SVGProps } from "react";
 
 const base: SVGProps<SVGSVGElement> = {

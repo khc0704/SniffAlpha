@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-// Self-hosted fonts via @fontsource (no Google Fonts CDN — DESIGN.md › Note on Font Substitutes).
 import "@fontsource/orbitron/700.css";
 import "@fontsource/chakra-petch/500.css";
 import "@fontsource/chakra-petch/600.css";

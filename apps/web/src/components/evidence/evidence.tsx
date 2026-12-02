@@ -18,7 +18,6 @@ export const GROUP_LABEL: Record<string, string> = {
 
 export const GROUP_ORDER = ["price", "deriv", "cross", "options", "market", "news", "portfolio"];
 
-/** Group key for an evidence id; market-snapshot ids carry a base prefix (`btc.price.ret_24h`). */
 export function groupOf(e: Evidence): string {
   return e.group || e.id.split(".")[0];
 }
@@ -68,7 +67,6 @@ export function EvidenceValue({ e }: { e: Evidence }) {
   );
 }
 
-/** Evidence chip with hover tooltip (value, unit, source, time). Click scrolls to the evidence rail. */
 export function EvidenceChip({
   id,
   evidence,
@@ -146,20 +144,19 @@ export function TooltipProvider({ children }: { children: ReactNode }) {
   return <Tooltip.Provider delayDuration={120}>{children}</Tooltip.Provider>;
 }
 
-/** Evidence rows: id · label · value · source · time. Used on the coin page and the report rail. */
 export function EvidenceRows({
   items,
-  dense = false,
   highlight,
   domIds = false,
+  columns = false,
 }: {
   items: Evidence[];
-  dense?: boolean;
   highlight?: { id: string; n: number } | null;
   domIds?: boolean;
+  columns?: boolean;
 }) {
   return (
-    <ul className="flex flex-col">
+    <ul className={clsx(columns ? "gap-x-xl md:columns-2 xl:columns-3" : "flex flex-col")}>
       {items.map((e) => {
         const isNews = e.group === "news" || e.id.includes("news.item_");
         const published = isNews ? metaString(e.meta, "published_at") : null;
@@ -170,9 +167,9 @@ export function EvidenceRows({
             key={hl ? `${e.id}-${highlight?.n}` : e.id}
             id={domIds ? evidenceDomId(e.id) : undefined}
             className={clsx(
-              "flex scroll-mt-[96px] flex-col gap-xxs border-b border-hairline py-sm last:border-b-0",
+              "flex scroll-mt-[96px] break-inside-avoid flex-col gap-xxs border-b border-hairline px-xs py-sm",
+              !columns && "last:border-b-0",
               hl && "evidence-highlight",
-              dense ? "px-xs" : "px-xs",
             )}
           >
             <div className="flex items-start justify-between gap-md">

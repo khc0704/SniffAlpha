@@ -14,7 +14,6 @@ import {
 import { DASH, fmtSignedPct, trendArrow, trendOf } from "@/lib/format";
 import type { Confidence, Direction } from "@/lib/types";
 
-// ---------------------------------------------------------------- Buttons (DESIGN.md › Buttons)
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
@@ -65,7 +64,6 @@ export function ButtonLink({
   );
 }
 
-// ---------------------------------------------------------------- Panels (DESIGN.md › Panels & Cards)
 export function Panel({
   title,
   actions,
@@ -111,7 +109,6 @@ export function Panel({
   );
 }
 
-/** HUD corner brackets. On chamfered corners (top-right / bottom-left) they are pulled inside the cut. */
 export function HudCorners({ chamfer = "sm" }: { chamfer?: "sm" | "md" | "lg" }) {
   return (
     <>
@@ -150,7 +147,6 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-// ---------------------------------------------------------------- Stat tile
 export function StatTile({
   label,
   value,
@@ -176,7 +172,7 @@ export function StatTile({
         {loading ? (
           <div className="skeleton h-[31px] w-3/4" />
         ) : (
-          <div className="t-data-xl truncate text-ink" aria-label={ariaValue}>
+          <div className="t-data-xl truncate text-ink max-md:text-[22px]" aria-label={ariaValue}>
             {value}
           </div>
         )}
@@ -190,7 +186,6 @@ export function StatTile({
   );
 }
 
-// ---------------------------------------------------------------- Market change (▲▼ + color, never color alone)
 export function Change({ value, digits = 2, className }: { value: number | null | undefined; digits?: number; className?: string }) {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return <span className={clsx("text-ink-muted", className)}>{DASH}</span>;
@@ -212,7 +207,6 @@ export function Change({ value, digits = 2, className }: { value: number | null 
   );
 }
 
-// ---------------------------------------------------------------- Badges
 const DIR_TEXT: Record<Direction, string> = { bullish: "▲ 看多", bearish: "▼ 看空", neutral: "◆ 中性" };
 export function DirectionBadge({ direction }: { direction: Direction | null | undefined }) {
   if (!direction) return null;
@@ -240,7 +234,6 @@ export function TickerChip({ symbol, href }: { symbol: string; href?: string }) 
   return <span className="ticker-chip">{symbol}</span>;
 }
 
-// ---------------------------------------------------------------- Status light (dot + text, never dot alone)
 export type Health = "live" | "stale" | "error" | "mock" | "unknown";
 const HEALTH_COLOR: Record<Health, string> = {
   live: "text-semantic-success",
@@ -258,7 +251,6 @@ export function StatusLight({ health, label, title }: { health: Health; label?: 
   );
 }
 
-// ---------------------------------------------------------------- Forms
 export function Field({
   label,
   error,
@@ -308,7 +300,6 @@ export function useFieldId(prefix: string) {
   return `${prefix}-${id}`;
 }
 
-// ---------------------------------------------------------------- Empty / error / loading states
 export function EmptyState({ message, action }: { message: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center gap-md px-lg py-xxl text-center">

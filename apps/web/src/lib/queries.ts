@@ -38,7 +38,6 @@ export const qk = {
   snapshot: (id: number) => ["snapshots", id] as const,
 };
 
-// ---------- auth ----------
 export function useMe() {
   return useQuery({
     queryKey: qk.me,
@@ -75,7 +74,6 @@ export function useChangePassword() {
   });
 }
 
-// ---------- system ----------
 export function useSources() {
   return useQuery({
     queryKey: qk.sources,
@@ -92,7 +90,6 @@ export function useLlmStatus() {
   });
 }
 
-// ---------- market ----------
 export function useBoard() {
   return useQuery({
     queryKey: qk.board,
@@ -119,7 +116,6 @@ export function useKlines(symbol: string, interval: KlineInterval) {
   });
 }
 
-// ---------- instruments & watchlist ----------
 export function useInstrumentSearch(q: string) {
   const term = q.trim();
   return useQuery({
@@ -157,7 +153,6 @@ export function useRemoveWatch() {
   });
 }
 
-// ---------- snapshots ----------
 export function useCreateSnapshot() {
   return useMutation({
     mutationFn: (body: { scope: "coin"; symbol: string } | { scope: "market" }) =>
@@ -165,7 +160,6 @@ export function useCreateSnapshot() {
   });
 }
 
-// ---------- reports ----------
 export function useReports(filters: { type?: string; symbol?: string; limit?: number }) {
   const params = new URLSearchParams();
   if (filters.type) params.set("type", filters.type);
@@ -212,7 +206,6 @@ export function useFeedback(id: number) {
   });
 }
 
-// ---------- portfolio ----------
 export type PositionInput = {
   symbol: string;
   side: "long" | "short";
@@ -245,7 +238,6 @@ export function useDeletePosition() {
   });
 }
 
-// ---------- llm credentials ----------
 export function useLlmCredentials() {
   return useQuery({ queryKey: qk.llmCredentials, queryFn: () => api<LlmCredential[]>("/api/llm/credentials") });
 }
@@ -273,7 +265,6 @@ export function useDeleteCredential() {
   });
 }
 
-// ---------- admin users ----------
 export function useUsers(enabled: boolean) {
   return useQuery({ queryKey: qk.users, queryFn: () => api<User[]>("/api/admin/users"), enabled });
 }

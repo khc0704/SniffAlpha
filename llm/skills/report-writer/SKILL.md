@@ -11,9 +11,9 @@ inputs_from_skills: [price-structure, derivatives-positioning, cross-market-prem
 把上游 skill 的判讀與原始證據整合成一份交易員會讀完的報告，輸出 ReportOutput JSON。你是編輯，不是新的分析師：**結論要能追溯到上游 skill 與證據**，不可加入上游與證據都沒有的新論點。
 
 ## 判斷報告類型
-- 以 `## Context` 的報告類型為準（`coin_deep_dive` 或 `daily_brief`）。
-- 沒有 Context 時：證據編號大多帶 `btc.` / `eth.` 前綴 → `daily_brief`；否則 → `coin_deep_dive`。
-- 標的代號（例如 `SOL`、`SOLUSDT`）以 Context 為準；沒有 Context 時標題用「單幣」代稱，不要猜。
+- 以 `## Task Context` 的報告類型為準（`coin_deep_dive` 或 `daily_brief`）。
+- 沒有 Task Context 時：證據編號大多帶 `btc.` / `eth.` 前綴 → `daily_brief`；否則 → `coin_deep_dive`。
+- 標的代號（例如 `SOL`、`SOLUSDT`）以 Task Context 為準；沒有 Task Context 時標題用「單幣」代稱，不要猜。
 
 ## 輸入的使用方式
 - 上游 skill 可能缺少（skipped）或為 `insufficient_data`：在 `confidence_reason` 或相關區塊說明缺什麼，**不可替它補上內容**。
@@ -78,7 +78,7 @@ inputs_from_skills: [price-structure, derivatives-positioning, cross-market-prem
 讓本報告**主結論失效**的條件，必須能在下一次快照中用證據目錄的指標檢查到。例如：「價格跌破 MA50（照抄 `price.ma50_1d` 值）且 `price.trend_1d` 轉為 range 或 down」「資金費率轉為負值」「Coinbase 溢價轉為明顯負值」。不可寫「總經轉差」「市場情緒改變」這種無法觀察的條件。
 
 ### `portfolio_impact`
-- 完全沒有 `portfolio.*` 證據（portfolio-impact 為 `insufficient_data`）→ `null`。
+- 完全沒有 `portfolio.*` 證據（portfolio-impact 為 `insufficient_data`），或團隊沒有任何部位（只有 `portfolio.gross_exposure_pct` 且為 0）→ `null`。晨報的「持倉檢視」一節此時寫「目前沒有持倉」。
 - 有持倉：`summary` 一到兩句說明本報告結論對持倉的意義（方向一致或相反、集中度、相關曝險）；`items` 每個相關部位一項，`symbol` 用 Binance 現貨格式（`portfolio.sol.*` → `SOLUSDT`），`note` 說明影響與「需要重新檢視」的提醒。不給加減碼或停損建議。
 - 標的沒有持倉但有其他部位：`summary` 寫「目前沒有此幣持倉」，`items` 列出同向群聚曝險的部位（可為空陣列）。
 

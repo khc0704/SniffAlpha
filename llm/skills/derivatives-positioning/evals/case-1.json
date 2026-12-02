@@ -26,7 +26,7 @@
     {
       "id": "price.ret_1h",
       "group": "price",
-      "label": "1h 報酬率",
+      "label": "1 小時報酬率",
       "value": 0.85,
       "unit": "%",
       "source": "binance_spot",
@@ -37,7 +37,7 @@
     {
       "id": "price.ret_24h",
       "group": "price",
-      "label": "24h 報酬率",
+      "label": "24 小時報酬率",
       "value": 6.84,
       "unit": "%",
       "source": "binance_spot",
@@ -48,7 +48,7 @@
     {
       "id": "price.ret_7d",
       "group": "price",
-      "label": "7d 報酬率",
+      "label": "7 日報酬率",
       "value": 14.2,
       "unit": "%",
       "source": "binance_spot",
@@ -59,7 +59,7 @@
     {
       "id": "price.ret_30d",
       "group": "price",
-      "label": "30d 報酬率",
+      "label": "30 日報酬率",
       "value": 22.6,
       "unit": "%",
       "source": "binance_spot",
@@ -70,7 +70,7 @@
     {
       "id": "price.high_24h",
       "group": "price",
-      "label": "24h 最高價",
+      "label": "24 小時最高價",
       "value": 241.1,
       "unit": "USDT",
       "source": "binance_spot",
@@ -81,7 +81,7 @@
     {
       "id": "price.low_24h",
       "group": "price",
-      "label": "24h 最低價",
+      "label": "24 小時最低價",
       "value": 222.35,
       "unit": "USDT",
       "source": "binance_spot",
@@ -92,7 +92,7 @@
     {
       "id": "price.quote_volume_24h",
       "group": "price",
-      "label": "24h 成交額",
+      "label": "24 小時成交額",
       "value": 1284000000,
       "unit": "USDT",
       "source": "binance_spot",
@@ -103,7 +103,7 @@
     {
       "id": "price.volume_zscore_24h",
       "group": "price",
-      "label": "24h 成交額 z 分數（相對前 30 日）",
+      "label": "24 小時成交額 z 分數（相對前 30 日）",
       "value": 2.41,
       "unit": "z",
       "source": "binance_spot",
@@ -114,7 +114,7 @@
     {
       "id": "price.ma20_1d",
       "group": "price",
-      "label": "日線 MA20",
+      "label": "20 日均線",
       "value": 214.6,
       "unit": "USDT",
       "source": "computed",
@@ -125,7 +125,7 @@
     {
       "id": "price.ma50_1d",
       "group": "price",
-      "label": "日線 MA50",
+      "label": "50 日均線",
       "value": 201.3,
       "unit": "USDT",
       "source": "computed",
@@ -136,7 +136,7 @@
     {
       "id": "price.ma200_1d",
       "group": "price",
-      "label": "日線 MA200",
+      "label": "200 日均線",
       "value": 178.9,
       "unit": "USDT",
       "source": "computed",
@@ -147,7 +147,7 @@
     {
       "id": "price.dist_ma200_pct",
       "group": "price",
-      "label": "與 MA200 距離",
+      "label": "與 200 日均線距離",
       "value": 33.27,
       "unit": "%",
       "source": "computed",
@@ -169,7 +169,7 @@
     {
       "id": "price.rsi14_1h",
       "group": "price",
-      "label": "1h RSI(14)",
+      "label": "1 小時 RSI(14)",
       "value": 68.2,
       "unit": "index",
       "source": "computed",
@@ -180,7 +180,7 @@
     {
       "id": "price.atr14_1d_pct",
       "group": "price",
-      "label": "日線 ATR(14) / 價格",
+      "label": "日線 ATR(14) 佔價格比",
       "value": 5.12,
       "unit": "%",
       "source": "computed",
@@ -224,7 +224,7 @@
     {
       "id": "price.pos_in_30d_range",
       "group": "price",
-      "label": "30 日區間位置（0=低點，1=高點）",
+      "label": "30 日區間位置（0=低點、1=高點）",
       "value": 0.949,
       "unit": "ratio",
       "source": "computed",
@@ -257,7 +257,7 @@
     {
       "id": "deriv.funding_rate_avg_7d",
       "group": "deriv",
-      "label": "7 日平均資金費率",
+      "label": "7 日平均資金費率（每期）",
       "value": 0.0185,
       "unit": "%",
       "source": "okx",
@@ -290,7 +290,7 @@
     {
       "id": "deriv.oi_change_24h_pct",
       "group": "deriv",
-      "label": "未平倉量 24h 變化",
+      "label": "未平倉量 24 小時變化（以幣計）",
       "value": 18.6,
       "unit": "%",
       "source": "okx",
@@ -312,7 +312,7 @@
     {
       "id": "deriv.taker_buy_sell_ratio_24h",
       "group": "deriv",
-      "label": "24h 主動買賣量比",
+      "label": "24 小時主動買賣量比",
       "value": 1.03,
       "unit": "ratio",
       "source": "okx",
@@ -323,7 +323,7 @@
     {
       "id": "deriv.liq_long_usd_24h",
       "group": "deriv",
-      "label": "24h 多單爆倉金額（OKX）",
+      "label": "24 小時多單爆倉金額（OKX 可取得範圍）",
       "value": 4120000,
       "unit": "USD",
       "source": "okx",
@@ -334,7 +334,7 @@
     {
       "id": "deriv.liq_short_usd_24h",
       "group": "deriv",
-      "label": "24h 空單爆倉金額（OKX）",
+      "label": "24 小時空單爆倉金額（OKX 可取得範圍）",
       "value": 18750000,
       "unit": "USD",
       "source": "okx",
@@ -345,7 +345,7 @@
     {
       "id": "deriv.basis_pct",
       "group": "deriv",
-      "label": "永續基差（標記價相對指數價）",
+      "label": "永續標記價相對現貨指數基差",
       "value": 0.071,
       "unit": "%",
       "source": "okx",
@@ -356,7 +356,7 @@
     {
       "id": "cross.coinbase_premium_pct",
       "group": "cross",
-      "label": "Coinbase 溢價（USD 對 USDT）",
+      "label": "Coinbase 溢價（USD 對 Binance USDT）",
       "value": 0.036,
       "unit": "%",
       "source": "coinbase+binance_spot",
@@ -367,7 +367,7 @@
     {
       "id": "cross.okx_binance_spread_pct",
       "group": "cross",
-      "label": "OKX 與 Binance 價差",
+      "label": "OKX 相對 Binance 現貨價差",
       "value": 0.021,
       "unit": "%",
       "source": "okx+binance_spot",
@@ -422,7 +422,7 @@
     {
       "id": "market.total_mcap_change_24h_pct",
       "group": "market",
-      "label": "總市值 24h 變化",
+      "label": "總市值 24 小時變化",
       "value": 1.86,
       "unit": "%",
       "source": "coingecko",
@@ -444,7 +444,7 @@
     {
       "id": "market.stablecoin_mcap_change_7d_pct",
       "group": "market",
-      "label": "穩定幣市值 7d 變化",
+      "label": "穩定幣市值 7 日變化",
       "value": 0.42,
       "unit": "%",
       "source": "defillama",
@@ -455,7 +455,7 @@
     {
       "id": "news.count_48h",
       "group": "news",
-      "label": "48h 相關新聞數",
+      "label": "48 小時內相關新聞數",
       "value": 9,
       "unit": "count",
       "source": "rss",
@@ -466,7 +466,7 @@
     {
       "id": "news.item_1",
       "group": "news",
-      "label": "新聞 1",
+      "label": "新聞 1（CoinDesk）",
       "value": "Solana DEX volume hits record as memecoin frenzy returns",
       "unit": "text",
       "source": "rss",
@@ -482,7 +482,7 @@
     {
       "id": "news.item_2",
       "group": "news",
-      "label": "新聞 2",
+      "label": "新聞 2（The Block）",
       "value": "Traders pile into SOL perpetuals as open interest jumps",
       "unit": "text",
       "source": "rss",
@@ -498,7 +498,7 @@
     {
       "id": "news.item_3",
       "group": "news",
-      "label": "新聞 3",
+      "label": "新聞 3（Cointelegraph）",
       "value": "SOL price prediction: can Solana hit new highs this month?",
       "unit": "text",
       "source": "rss",
@@ -536,7 +536,7 @@
     {
       "id": "portfolio.sol.pnl_pct",
       "group": "portfolio",
-      "label": "SOL 未實現損益",
+      "label": "SOL 未實現損益（未含槓桿）",
       "value": 21.4,
       "unit": "%",
       "source": "computed",
@@ -569,7 +569,7 @@
     {
       "id": "portfolio.btc.pnl_pct",
       "group": "portfolio",
-      "label": "BTC 未實現損益",
+      "label": "BTC 未實現損益（未含槓桿）",
       "value": 12.3,
       "unit": "%",
       "source": "computed",

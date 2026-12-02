@@ -1,13 +1,11 @@
-// Number / time formatting. All numeric output is meant to be rendered in a `t-data*` (mono + tnum) element.
 
 export const DASH = "—";
-const MINUS = "−"; // typographic minus, DESIGN.md: `+` / `−`
+const MINUS = "−";
 
 function isNum(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
 }
 
-/** Price with sensible precision: large prices 2dp, small prices up to 6 significant digits. */
 export function fmtPrice(v: number | null | undefined): string {
   if (!isNum(v)) return DASH;
   const abs = Math.abs(v);
@@ -22,26 +20,22 @@ export function fmtPrice(v: number | null | undefined): string {
   });
 }
 
-/** Plain number with fixed decimals and thousands separators. */
 export function fmtNum(v: number | null | undefined, digits = 2): string {
   if (!isNum(v)) return DASH;
   return v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace("-", MINUS);
 }
 
-/** Signed percent, e.g. `+2.41%` / `−0.35%`. */
 export function fmtSignedPct(v: number | null | undefined, digits = 2): string {
   if (!isNum(v)) return DASH;
   const sign = v > 0 ? "+" : v < 0 ? MINUS : "";
   return `${sign}${Math.abs(v).toFixed(digits)}%`;
 }
 
-/** Percent without forced sign. */
 export function fmtPct(v: number | null | undefined, digits = 2): string {
   if (!isNum(v)) return DASH;
   return `${v < 0 ? MINUS : ""}${Math.abs(v).toFixed(digits)}%`;
 }
 
-/** Compact currency: $1.23B, $4.50T. */
 export function fmtCompactUsd(v: number | null | undefined, digits = 2): string {
   if (!isNum(v)) return DASH;
   const abs = Math.abs(v);
@@ -69,7 +63,6 @@ export function trendArrow(t: Trend): string {
   return t === "up" ? "▲" : t === "down" ? "▼" : "◆";
 }
 
-/** Evidence value with its unit (CONTRACTS §3.5 units). */
 export function fmtEvidenceValue(value: number | string | null, unit: string): string {
   if (value === null || value === undefined || value === "") return DASH;
   if (typeof value === "string") return value;
@@ -77,7 +70,7 @@ export function fmtEvidenceValue(value: number | string | null, unit: string): s
     case "%":
       return fmtPct(value, Math.abs(value) < 0.1 ? 4 : 2);
     case "USDT":
-      return fmtPrice(value);
+      return Math.abs(value) >= 1e7 ? fmtCompactUsd(value).replace("$", "") : fmtPrice(value);
     case "USD":
       return Math.abs(value) >= 1e6 ? fmtCompactUsd(value) : `$${fmtNum(value, 2)}`;
     case "ratio":
@@ -92,7 +85,6 @@ export function fmtEvidenceValue(value: number | string | null, unit: string): s
   }
 }
 
-/** Unit suffix to show next to a formatted value (when not already implied by the format). */
 export function unitSuffix(unit: string): string {
   if (unit === "%" || unit === "USD" || unit === "text" || unit === "date") return "";
   return unit;
@@ -128,7 +120,6 @@ export function fmtClock(d: Date, tz: "utc" | "tpe"): string {
   }).format(d);
 }
 
-/** "3 分鐘前" style relative time. */
 export function fmtAgo(iso: string | null | undefined, now = Date.now()): string {
   if (!iso) return DASH;
   const t = new Date(iso).getTime();

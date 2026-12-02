@@ -29,7 +29,7 @@ router = APIRouter(prefix="/api/reports", tags=["reports"])
 
 
 @router.post("", status_code=202)
-def create_report(body: ReportCreateIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+async def create_report(body: ReportCreateIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     symbol = None
     if body.type == "coin_deep_dive":
         if not body.symbol:

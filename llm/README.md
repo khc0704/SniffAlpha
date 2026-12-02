@@ -19,7 +19,7 @@ llm/
    - 第一階段（各自獨立判讀）：`price-structure`、`derivatives-positioning`、`cross-market-premium`、`options-sentiment`、`news-triage`、`market-context`、`portfolio-impact`
    - 第二階段（讀第一階段的輸出）：`cross-validation`（印證與矛盾矩陣）、`devils-advocate`（最強反方）
    - 綜合：`report-writer` 產出最終報告
-3. 每次呼叫的 prompt 依序是：`base.md` → SKILL 本文 → `## Context` → `## Evidence`（依 `evidence_groups` 過濾）→ `## Upstream Skill Outputs`（依 `inputs_from_skills`）。輸出受 JSON Schema 約束（SkillOutput / ReportOutput，見 CONTRACTS §4）。
+3. 每次呼叫的 prompt 依序是：`base.md` → SKILL 本文 → `## Evidence`（依 `evidence_groups` 過濾）→ `## Upstream Skill Outputs`（依 `inputs_from_skills`）（CONTRACTS §6.3）。另外提議在 Evidence 前加 `## Context`（報告類型、標的、快照時間），見 `docs/RESEARCH_NOTES.md`；skill 已寫成「有 Context 就用、沒有也能運作」。輸出受 JSON Schema 約束（SkillOutput / ReportOutput，見 CONTRACTS §4）。
 4. 自動檢查器追溯報告中每一個數字與證據編號（CONTRACTS §4.3）。
 
 | 報告 | agent | 快照 | 第一階段 |
@@ -136,7 +136,7 @@ inputs_from_skills: []                 # 第二階段以後才需要
    ```bash
    cd llm && python3 -c "import yaml,glob,re;[print(f, yaml.safe_load(re.match(r'^---\n(.*?)\n---\n', open(f).read(), re.S).group(1))['version']) for f in glob.glob('skills/*/SKILL.md')]"
    ```
-2. 用 mock 供應商跑一份報告，確認流程沒壞（mock 不讀 SKILL 本文，只驗證結構）。
+2. 用 mock 供應商跑一份報告，確認流程沒壞（mock 是規則式，不受 SKILL 本文影響，只驗證 front matter、agent 組成與輸出結構）。
 3. 用真實供應商（Gemini / Claude）對同一個快照各跑一次修改前與修改後的版本，比較：
    - 報告頁頂端的檢查結果：`numbers_traced / numbers_total`、`untraced` 清單、`unknown_evidence_ids`。
    - 方向、信心度有沒有合理改變。

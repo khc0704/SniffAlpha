@@ -1,7 +1,3 @@
-// Thin fetch wrapper for the SniffAlpha API (docs/CONTRACTS.md §2).
-// - same-origin `/api/*` (rewritten by next.config to the FastAPI server) so the httpOnly cookie flows
-// - every non-safe method carries the CSRF header `X-Requested-With: sniffalpha`
-// - errors are normalised into ApiError({detail, code, status})
 
 export class ApiError extends Error {
   status: number;
@@ -27,7 +23,6 @@ function detailFrom(body: unknown, fallback: string): { detail: string; code: st
     const raw = b.detail;
     const code = typeof b.code === "string" ? b.code : "error";
     if (typeof raw === "string") return { detail: raw, code };
-    // FastAPI validation errors: detail is a list of {loc, msg}
     if (Array.isArray(raw)) {
       const msgs = raw
         .map((d) => (d && typeof d === "object" && "msg" in d ? String((d as { msg: unknown }).msg) : ""))

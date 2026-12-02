@@ -92,7 +92,7 @@ function WatchTable() {
 
   const rows = board.data ?? [];
   const latest = rows.reduce<string | null>((acc, r) => (r.updated_at && (!acc || r.updated_at > acc) ? r.updated_at : acc), null);
-  const now = board.dataUpdatedAt; // time of the last successful poll
+  const now = board.dataUpdatedAt;
 
   const health = board.isError ? "error" : latest ? rowHealth({ updated_at: latest } as BoardRow, now) : "stale";
 

@@ -181,7 +181,6 @@ function AgreeMark({ agrees }: { agrees: boolean | null }) {
 function useMarkdownComponents(index: Map<string, Evidence>, onSelect: Select): Components {
   return useMemo<Components>(
     () => ({
-      // Inline code that is an evidence id renders as an evidence chip.
       code({ children, className, ...rest }) {
         const text = String(children ?? "").trim();
         if (!className && index.has(text)) {
@@ -213,7 +212,6 @@ function ReportBody({ report, onSelect }: { report: Report; onSelect: Select }) 
 
   return (
     <div className="flex flex-col gap-lg">
-      {/* 結論卡 */}
       <div className="frame frame-raised chamfer-lg hud">
         <HudCorners chamfer="lg" />
         <section className="frame-inner flex flex-col gap-md p-xl max-md:p-lg" aria-label="結論">
@@ -487,7 +485,7 @@ function EvidenceRail({
             groups.map(([g, items]) => (
               <div key={g} className="mb-md last:mb-0">
                 <h3 className="t-label sticky top-0 z-[1] bg-surface-1 py-xs text-ink-muted">{GROUP_LABEL[g] ?? g.toUpperCase()}</h3>
-                <EvidenceRows items={items} dense highlight={highlight} domIds />
+                <EvidenceRows items={items} highlight={highlight} domIds />
               </div>
             ))
           )}
@@ -505,7 +503,6 @@ export function ReportView({ id }: { id: number }) {
   const onSelect = useCallback((evId: string) => {
     setRailOpen(true);
     setHighlight((h) => ({ id: evId, n: (h?.n ?? 0) + 1 }));
-    // wait a frame so a collapsed rail can render before scrolling
     window.requestAnimationFrame(() => {
       const el = document.getElementById(evidenceDomId(evId));
       if (el) {

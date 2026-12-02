@@ -1,4 +1,3 @@
-// Types mirror docs/CONTRACTS.md v0.1. Keep field names snake_case exactly as the API returns them.
 
 export type Role = "admin" | "trader" | "researcher";
 

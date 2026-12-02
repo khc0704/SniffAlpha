@@ -20,7 +20,6 @@ export function Providers({ children }: { children: ReactNode }) {
       new QueryClient({
         queryCache: new QueryCache({
           onError: (err, query) => {
-            // `me` is handled by the AuthGate itself; any other 401 means the session expired.
             if (isUnauthorized(err) && query.queryKey[0] !== "auth") redirectToLogin();
           },
         }),

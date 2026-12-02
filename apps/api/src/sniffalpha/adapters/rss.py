@@ -6,12 +6,13 @@ import asyncio
 import calendar
 import html
 import re
+import time
 from datetime import UTC, datetime
 from typing import Any
 
 import feedparser
 
-from .http import SourceError, fetch, record_error
+from .http import SourceError, fetch, record_error, record_ok
 
 SOURCE = "rss"
 
@@ -20,7 +21,7 @@ FEEDS = {
     "cointelegraph": "https://cointelegraph.com/rss",
     "decrypt": "https://decrypt.co/feed",
     "theblock": "https://www.theblock.co/rss.xml",
-    "bitcoinmagazine": "https://bitcoinmagazine.com/.rss/full/",
+    "bitcoinmagazine": "https://bitcoinmagazine.com/feed",
 }
 
 # base ticker -> names used in headlines
@@ -104,7 +105,10 @@ async def _feed(name: str, url: str) -> list[dict[str, Any]]:
 
 async def all_news() -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     """Return (items sorted newest first, per-feed errors)."""
+    started = time.perf_counter()
     results = await asyncio.gather(*(_feed(n, u) for n, u in FEEDS.items()), return_exceptions=True)
+    if any(not isinstance(r, BaseException) for r in results):
+        record_ok(SOURCE, int((time.perf_counter() - started) * 1000))
     items: list[dict[str, Any]] = []
     errors: list[dict[str, str]] = []
     for (name, _), res in zip(FEEDS.items(), results, strict=True):

@@ -36,7 +36,6 @@ export function ReportsList() {
   const q = useReports({ type: type || undefined, symbol: symbol || undefined });
   const gen = useGenerateReport();
 
-  // keep the input in sync when the URL changes (e.g. back/forward)
   const [syncedSymbol, setSyncedSymbol] = useState(symbol);
   if (symbol !== syncedSymbol) {
     setSyncedSymbol(symbol);

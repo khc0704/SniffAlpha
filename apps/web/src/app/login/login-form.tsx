@@ -6,7 +6,6 @@ import { ApiError, errorMessage } from "@/lib/api";
 import { useLogin } from "@/lib/queries";
 import { Button, Field, HudCorners, Input } from "@/components/ui/primitives";
 
-/** DESIGN.md › Motion: glitch only here, ≤ 300ms per burst, ≥ 8s apart, disabled for reduced motion. */
 function GlitchWordmark() {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -16,7 +15,7 @@ function GlitchWordmark() {
       const el = ref.current;
       if (!el) return;
       el.classList.remove("glitching");
-      void el.offsetWidth; // restart animation
+      void el.offsetWidth;
       el.classList.add("glitching");
     };
     const first = window.setTimeout(fire, 900);

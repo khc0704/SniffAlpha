@@ -42,7 +42,6 @@ function HeaderTiles({ symbol }: { symbol: string }) {
   const k1h = useKlines(symbol, "1h");
   const row = board.data?.find((r) => r.symbol === symbol);
 
-  // Fallback when the symbol is not on the watchlist: derive 24h stats from 1h klines.
   const derived = useMemo(() => {
     const ks = [...(k1h.data ?? [])].sort((a, b) => a.t - b.t);
     if (ks.length < 2) return null;
@@ -158,10 +157,10 @@ function SnapshotPanels({ snapshot }: { snapshot: Snapshot }) {
           ))}
         </div>
       )}
-      <div className="grid grid-cols-1 gap-lg md:grid-cols-2 xl:grid-cols-3">
+      <div className="flex flex-col gap-lg">
         {groups.map(([g, items]) => (
-          <Panel key={g} title={GROUP_LABEL[g] ?? g.toUpperCase()} actions={<span className="t-data-sm text-ink-muted">{items.length}</span>}>
-            <EvidenceRows items={items} />
+          <Panel key={g} title={GROUP_LABEL[g] ?? g.toUpperCase()} actions={<span className="t-data-sm text-ink-muted">{items.length} ITEMS</span>}>
+            <EvidenceRows items={items} columns />
           </Panel>
         ))}
       </div>

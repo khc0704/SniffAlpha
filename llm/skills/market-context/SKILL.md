@@ -15,7 +15,7 @@ inputs_from_skills: []
 2. 今日風險偏好：`market.total_mcap_change_24h_pct`。
 3. 流動性：`market.stablecoin_mcap_change_7d_pct`（`market.stablecoin_mcap_usd` 只當背景，不要換算）。
 4. 資金集中度：`market.btc_dominance_pct`。
-5. 綜合成市場環境與 `stance`；單幣報告再說明對該幣的含意（若 `## Context` 提供了標的）。
+5. 綜合成市場環境與 `stance`；單幣報告再說明對該幣的含意（若 `## Task Context` 提供了標的）。
 
 ## 判讀規則
 門檻會隨 regime 改變，只供內部判斷，不要寫進輸出。

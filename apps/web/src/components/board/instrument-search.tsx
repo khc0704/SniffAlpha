@@ -15,7 +15,6 @@ function useDebounced<T>(value: T, ms: number): T {
   return v;
 }
 
-/** Search `/api/instruments?q=` and add to the watchlist. Keyboard: ↑ ↓ Enter Esc. */
 export function InstrumentSearch({ watched }: { watched: Set<string> }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);

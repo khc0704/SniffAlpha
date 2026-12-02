@@ -8,7 +8,7 @@ from typing import Any
 from ..adapters import alternative_me, binance_spot, coingecko, defillama, okx
 from ..adapters.http import SourceError, to_float
 from ..timeutil import iso_ms, now_iso
-from .indicators import pct_change, rnd
+from .indicators import rnd
 
 
 async def _try(aw) -> Any:
@@ -82,6 +82,4 @@ async def overview() -> dict[str, Any]:
         out["total_mcap_change_24h_pct"] = rnd(to_float(glob.get("market_cap_change_percentage_24h_usd")), 2)
     if stable:
         out["stablecoin_mcap_usd"] = rnd(stable[-1]["mcap"], 0)
-        if len(stable) >= 8:
-            out["stablecoin_mcap_change_7d_pct"] = rnd(pct_change(stable[-1]["mcap"], stable[-8]["mcap"]), 2)
     return out

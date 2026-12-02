@@ -11,7 +11,7 @@ inputs_from_skills: []
 判斷永續合約市場的部位結構：誰在加槓桿（多或空）、擁擠到什麼程度、最可能發生哪一邊的連環爆倉，並說明這對未來數日價格的含意。資料來自 OKX `{BASE}-USDT-SWAP`，只代表 OKX 一家交易所。
 
 ## 分析步驟
-1. **價格 × OI 四象限**（核心）：用 `price.ret_24h`（必要時參考 `price.ret_7d`）與 `deriv.oi_change_24h_pct` 判斷部位變化。
+1. **價格 × OI 四象限**（核心）：用 `price.ret_24h`（必要時參考 `price.ret_7d`）與 `deriv.oi_change_24h_pct` 判斷部位變化。`deriv.oi_change_24h_pct` 以幣計價（label 會註明），不受價格漲跌影響，代表真實的合約數量增減；`deriv.oi_usd` 則會隨價格變動，不要用它判斷部位增減。
 2. **資金費率**：`deriv.funding_rate` 的水準、與 `deriv.funding_rate_avg_7d` 比較是升溫還是降溫；需要年化時只引用 `deriv.funding_annualized`。
 3. **基差**：`deriv.basis_pct` 確認永續相對現貨指數的溢價或折價。
 4. **主動買賣**：`deriv.taker_buy_sell_ratio_24h` 判斷是主動追價還是被動成交。

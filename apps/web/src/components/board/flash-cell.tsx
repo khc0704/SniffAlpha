@@ -3,10 +3,6 @@
 import clsx from "clsx";
 import { useState, type ReactNode } from "react";
 
-/**
- * Table cell that flashes market-up / market-down at 15% for 600ms when its numeric value changes
- * (DESIGN.md › Data Display). Only the background flashes — numbers never roll.
- */
 export function FlashCell({
   value,
   children,

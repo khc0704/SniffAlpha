@@ -48,7 +48,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (t: Omit<Toast, "id">) => {
       const id = ++seq.current;
       setToasts((ts) => [...ts.slice(-3), { ...t, id }]);
-      // DESIGN.md › Feedback: 4s auto-dismiss, errors stay until dismissed.
       if (t.kind !== "error") window.setTimeout(() => dismiss(id), 4000);
     },
     [dismiss],

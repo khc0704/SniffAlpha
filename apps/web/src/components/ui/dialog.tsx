@@ -4,7 +4,6 @@ import * as RD from "@radix-ui/react-dialog";
 import type { ReactNode } from "react";
 import { Button } from "./primitives";
 
-/** Level-3 dialog: surface-3, hairline-strong, rounded-md (DESIGN.md › Shapes / Elevation). */
 export function Dialog({
   open,
   onOpenChange,

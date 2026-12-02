@@ -16,12 +16,10 @@ import { useEffect, useRef, useState } from "react";
 import { fmtCompactUsd, fmtDateTime, fmtPrice, fmtSignedPct } from "@/lib/format";
 import type { Kline } from "@/lib/types";
 
-/** Read a design token at runtime so the chart never hard-codes a color (DESIGN.md › Data Visualization). */
 function token(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-/** `#rrggbb` + alpha → rgba(); used for wick 80% / volume 35% opacity. */
 function withAlpha(hex: string, alpha: number): string {
   const h = hex.replace("#", "");
   if (h.length !== 6) return hex;
@@ -46,7 +44,6 @@ export function KlineChart({ data, height }: { data: Kline[]; height: number }) 
   const byTime = useRef(new Map<number, Kline>());
   const [hover, setHover] = useState<Readout | null>(null);
 
-  // create once
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
@@ -90,7 +87,6 @@ export function KlineChart({ data, height }: { data: Kline[]; height: number }) 
       lastValueVisible: false,
       priceLineVisible: false,
     });
-    // volume lives in the bottom 20% of the same pane; its scale is hidden (no dual axis)
     chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.8, bottom: 0 }, visible: false });
 
     const onMove = (param: MouseEventParams) => {
@@ -113,7 +109,6 @@ export function KlineChart({ data, height }: { data: Kline[]; height: number }) 
     };
   }, []);
 
-  // data updates
   useEffect(() => {
     const candles = candleRef.current;
     const vol = volRef.current;

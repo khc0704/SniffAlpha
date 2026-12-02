@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 from .http import SourceError, fetch, to_float
@@ -84,6 +85,7 @@ async def klines(symbol: str, interval: str, limit: int = 300) -> list[dict[str,
         ttl=INTERVAL_TTL.get(interval, 30),
         check=_check,
     )
+    now_ms = int(time.time() * 1000)
     out = []
     for k in raw:
         out.append(
@@ -95,7 +97,7 @@ async def klines(symbol: str, interval: str, limit: int = 300) -> list[dict[str,
                 "c": to_float(k[4]),
                 "v": to_float(k[5]),
                 "qv": to_float(k[7]),
-                "close_time": int(k[6]),
+                "close_time": min(int(k[6]), now_ms),
             }
         )
     return out

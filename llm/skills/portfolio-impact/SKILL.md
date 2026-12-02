@@ -16,7 +16,7 @@ inputs_from_skills: []
 
 ## 分析步驟
 1. 找出所有持倉：`portfolio.{base}.side`、`portfolio.{base}.weight_pct`、`portfolio.{base}.pnl_pct`（有進場價才有），以及 `portfolio.gross_exposure_pct`。
-2. 判斷標的：以 `## Context` 的 `base` 為準（例如 base 為 `SOL` → 看 `portfolio.sol.*`）。沒有 Context 時，不要猜哪一個是標的，逐一描述所有部位。
+2. 判斷標的：以 `## Task Context` 的 `base` 為準（例如 base 為 `SOL` → 看 `portfolio.sol.*`）。沒有 Task Context 時，不要猜哪一個是標的，逐一描述所有部位。
 3. **直接曝險**：標的是否有持倉、方向、權重。
 4. **相關曝險**：加密資產與 BTC 高度相關；BTC 大跌時多數山寨幣同步下跌且跌幅更大。列出同方向的其他部位，說明它們會一起受影響（不可計算相關係數或合計損益）。
 5. **集中度與槓桿**：單一部位權重偏高、或 `portfolio.gross_exposure_pct` 高於百分之百（代表帳上有槓桿或多空並存）時提出。
@@ -31,7 +31,8 @@ inputs_from_skills: []
 
 ### stance 判定
 - 本 skill **不對價格方向投票**：有持倉證據時 `stance` 一律為 `neutral`。
-- 完全沒有 `portfolio.*` 證據時：`stance` = `insufficient_data`，`notes` 寫「未輸入持倉或快照未包含持倉資料」。
+- 完全沒有 `portfolio.*` 證據時：`stance` = `insufficient_data`，`notes` 寫「快照未包含持倉資料」。
+- 只有 `portfolio.gross_exposure_pct` 且值為 0（團隊目前沒有任何部位）：`stance` = `neutral`，唯一的 finding 寫「目前沒有任何持倉」並引用 `portfolio.gross_exposure_pct`，`risks` 為空陣列。
 - `portfolio.gross_exposure_pct` 存在但標的沒有持倉：`stance` = `neutral`，finding 寫「目前沒有此幣持倉」，並描述相關曝險。
 
 ### confidence
@@ -50,4 +51,4 @@ inputs_from_skills: []
 - 推算部位金額或合計損益金額。
 - 把權重相加或相減後寫出新數字（只能引用 `portfolio.gross_exposure_pct`）。
 - 給出「應該減碼」「設停損於……」等交易指令。
-- 沒有 Context 時自行假設標的是哪一個。
+- 沒有 Task Context 時自行假設標的是哪一個。

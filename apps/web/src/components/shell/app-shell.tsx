@@ -81,7 +81,6 @@ function Sidebar({ user }: { user: User }) {
 
 function BottomNav({ user }: { user: User }) {
   const pathname = usePathname();
-  // DESIGN.md › Responsive: mobile bottom bar holds 5 keys.
   const items = NAV.filter((n) => !("admin" in n) || user.role === "admin").slice(0, 5);
   return (
     <nav
@@ -121,8 +120,7 @@ export function healthFromSources(sources: SourceHealth[] | undefined, failed: b
     .map((s) => `${s.source}: ${s.status}${s.latency_ms != null ? ` ${s.latency_ms}ms` : ""}${s.last_error ? ` — ${s.last_error}` : ""}`)
     .join("\n");
   if (ok.length === 0 && bad.length > 0) return { health: "error", title };
-  if (bad.length > 0) return { health: "stale", title };
-  if (ok.length === 0) return { health: "stale", title };
+  if (bad.length > 0 || ok.length === 0) return { health: "stale", title };
   return { health: "live", title };
 }
 

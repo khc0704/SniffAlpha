@@ -7,7 +7,6 @@ import { useCreateReport } from "@/lib/queries";
 import type { ReportType } from "@/lib/types";
 import { useToast } from "@/components/ui/toast";
 
-/** POST /api/reports then jump to the report page (which polls while queued/running). */
 export function useGenerateReport() {
   const router = useRouter();
   const toast = useToast();
