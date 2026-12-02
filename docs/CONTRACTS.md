@@ -1,5 +1,7 @@
-# SniffAlpha 介面契約（v0.6）
+# SniffAlpha 介面契約（v0.7）
 
+> v0.7（2026-12-02 23:11 UTC）：§6.3 prompt 的證據 JSON 加入 `meta`（新聞去掉 `url`）。
+>
 > v0.6（2026-12-02 23:06 UTC）：§5 market 快照加入 BTC/ETH 的 cross 與 options 證據；費率百分位與爆倉證據的 meta 規範。
 >
 > v0.5（2026-12-02 23:00 UTC）：新增 §3.10 決策紀錄 `/api/decisions`。
@@ -412,7 +414,7 @@ stages:
 1. `llm/prompts/system/base.md`（共用規則，放在最前面以利 prompt 快取）
 2. `SKILL.md` 本文
 2.5 `## Task Context`：`report_type`、`scope`、`symbol`（含 base）、`snapshot_created_at`
-3. `## Evidence`：依 `evidence_groups` 篩選後的證據 JSON（`id`、`label`、`value`、`unit`、`source`、`as_of`）
+3. `## Evidence`：依 `evidence_groups` 篩選後的證據 JSON（`id`、`label`、`value`、`unit`、`source`、`as_of`、`meta`；新聞的 `meta` 去掉 `url`，保留媒體名、時間與摘要）。`meta` 裡的數字不可寫進報告（檢查器只比對 `value`）。
 4. `## Upstream Skill Outputs`：`inputs_from_skills` 指定的 SkillOutput JSON
 5. 輸出以 JSON Schema 約束（SkillOutput 或 ReportOutput）
 
