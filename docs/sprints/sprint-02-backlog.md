@@ -32,3 +32,6 @@ Sprint 01 期間各成員提出、主管決定延後的項目。排序為主管�
 19. 雷達 v0.1：行程內 `first_seen_at` 快取與退出門檻（回到進場門檻八成以下才移除），`RadarEvent` 新增 `first_seen_at`。（研究員雷達審閱 #4）
 20. 一手交易所上下架公告來源（OKX `/api/v5/support/announcements` 等），供雷達與 news-triage 使用。（研究員雷達審閱 #5）
 21. OKX 30 日內改過結算週期時，資金費率百分位先換算年化再排序。（研究員）
+22. `hack_news` 回顧報導誤報：例如「How THORChain reopened Ether trading after the $1.5B Bybit hack」在 48h 內又提到 ETH 就觸發 medium。需研究員訂「新事件 vs 回顧」規則（例如 after/since + 過去事件、被攻擊對象必須是該幣或其生態協議）。（backend-core、frontend-core 實測）
+23. 雷達證據 chip 在觸控裝置無法開啟 tooltip，點擊會落到整列並跳轉幣種頁。（frontend-core）
+24. 雷達快取以 symbols 集合為 key 未清理過期項目；同時兩個未命中請求會重複抓取（v0 可接受）。（主管審查）

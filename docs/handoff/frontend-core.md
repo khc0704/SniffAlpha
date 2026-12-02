@@ -1,6 +1,6 @@
 # 交接檔：frontend-core（Sprint 01 → 01.9）
 
-最後更新：2026-12-02 23:32 UTC（Sprint 01.9 事件雷達 v0 進行中；01.7 已驗收提交）
+最後更新：2026-12-02 23:40 UTC（Sprint 01.9 事件雷達 v0 完成，已回報主管）
 
 ## 範圍
 `apps/web/` 全部，除了 frontend-admin 擁有的 `src/app/(app)/{portfolio,settings,admin}/**`、`src/components/{portfolio,settings,admin}/**`、`docs/frontend/admin-pages.md`。
@@ -40,11 +40,14 @@
 - `src/components/radar/radar-panel.tsx`：`RadarPanel`。看板放在數據磚與觀察清單之間；單幣頁放在數據磚下方（無事件時隱藏）。
 - e2e：`SA_ONLY=radar`，含 ALL CLEAR／HIGH stub、tooltip、點列進單幣頁、單幣頁 stub；完整流程最後也會跑。桌面＋手機截圖 `13-*`、`14-*`。
 - 主管已在 `next.config.ts` 加 `allowedDevOrigins`（不要移除）。
-### 進行中
-- 等後端 `/api/radar`（23:31 仍 404）上線後實測，核對欄位。
+- CONTRACTS v0.9（23:33）：方向提示改為「風險方向：偏多／偏空／中性」；標題純文字（含「（待確認）」「盤中」）；只依 severity 分樣式。stub 與截圖已重拍。
+- 輪詢失敗但已有上次結果時保留資料並在標題列加 `[STALE]`。
+- 23:38 後端 `/api/radar` 上線，實測：觀察清單 5 檔掃描、1 筆 MED `hack_news:ETHUSDT`（標題含「（待確認）」）；`?symbols=BTCUSDT,XYZQUSDT` → `errors` 有 XYZQUSDT。`SA_ONLY=radar` 通過且無瀏覽器錯誤，新增真實事件點進單幣頁的截圖 `14-coin-radar-live-*`。
+- lint、build 綠燈（23:38）。
 ### 下一步
-1. 後端上線 → `curl /api/radar`、跑 `SA_ONLY=radar`、看真實截圖 `13-board-radar-live-*`。
-2. lint、build、更新本檔、回報主管。
+1. 等主管審查回饋。
+### 觀察（給研究員）
+- 真實 `hack_news` 抓到回顧舊事件的文章（「…after the $1.5B Bybit hack」），是關鍵字誤報；目前以 MED＋待確認呈現。
 
 ## Sprint 01.7：決策紀錄 v0（截止 00:15 UTC）
 契約 CONTRACTS v0.5 §3.10；視覺 DESIGN.md「Decision Log」；任務單 `docs/sprints/sprint-01.md` 末段。設計與資料流見 `docs/frontend/decisions.md`。

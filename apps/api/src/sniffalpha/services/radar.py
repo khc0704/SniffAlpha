@@ -8,6 +8,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from ..adapters import rss
 from ..timeutil import iso, utcnow
 from .snapshot import (
     OPTIONS_BASES,
@@ -28,9 +29,9 @@ CACHE_SECONDS = 60.0
 MAJORS = ("BTC", "ETH")
 
 THRESHOLDS: dict[str, Any] = {
-    "usdt_depeg_pct": 0.5,
-    "usdt_max_age_minutes": 5,
-    "hack_keywords": r"\bhack(?:s|ed)?\b|\bexploit(?:s|ed)?\b|\bdrained\b|\b(?:security|data) breach(?:es)?\b|駭|漏洞",
+    "usdt_discount_below": 0.995,
+    "usdt_premium_above": 1.005,
+    "hack_keywords": r"\b(?:hack|hacked|exploit|exploited|drained|security breach|data breach)\b|駭|漏洞",
     "hack_high_sources": 2,
     "hack_high_within_hours": 24,
     "funding_pctl_high": 98,
@@ -48,7 +49,6 @@ THRESHOLDS: dict[str, Any] = {
     "dvol_pctl": 95,
     "dvol_min_change": {"BTC": 3, "ETH": 4},
     "exchange_spread_abs_pct": {"major": 0.5, "other": 1.0},
-    "exchange_spread_max_skew_seconds": 30,
 }
 
 
@@ -110,9 +110,6 @@ class _Ev:
                 out.append({"id": e["id"], "label": e["label"], "value": e["value"], "unit": e["unit"]})
         return out
 
-    def as_of(self, eid: str) -> datetime | None:
-        return _parse_time((self.by_id.get(eid) or {}).get("as_of"))
-
     def observed_at(self, *eids: str) -> str | None:
         times = [self.by_id[e]["observed_at"] for e in eids if e in self.by_id]
         return max(times) if times else None
@@ -135,37 +132,43 @@ def _event(signal: str, title: str, symbol: str | None, severity: str, direction
 
 def stablecoin_depeg(ev: _Ev) -> dict[str, Any] | None:
     usdt = ev.v("cross.usdt_usd")
-    if usdt is None or abs(usdt - 1) * 100 <= THRESHOLDS["usdt_depeg_pct"]:
+    if usdt is None:
         return None
-    as_of = ev.as_of("cross.usdt_usd")
-    if as_of is None or datetime.now(UTC) - as_of > timedelta(minutes=THRESHOLDS["usdt_max_age_minutes"]):
+    if usdt < THRESHOLDS["usdt_discount_below"]:
+        severity, side = "high", "折價"
+    elif usdt > THRESHOLDS["usdt_premium_above"]:
+        severity, side = "medium", "溢價"
+    else:
         return None
-    side = "折價" if usdt < 1 else "溢價"
-    return _event("stablecoin_depeg", "USDT 脫鉤", None, "high", None,
-                  f"USDT 兌美元 {ev.f('cross.usdt_usd')}，明顯{side}，視為穩定幣系統性風險", ev, "cross.usdt_usd")
+    return _event("stablecoin_depeg", f"USDT 脫鉤（{side}）", None, severity, None,
+                  f"USDT 兌美元 {ev.f('cross.usdt_usd')}，明顯{side}，留意穩定幣系統性風險", ev, "cross.usdt_usd")
 
 
 def hack_news(symbol: str, base: str, ev: _Ev) -> dict[str, Any] | None:
     pattern = re.compile(THRESHOLDS["hack_keywords"], re.IGNORECASE)
     hits = [eid for eid, e in ev.by_id.items()
-            if eid.startswith("news.item_") and isinstance(e.get("value"), str) and pattern.search(e["value"])]
+            if eid.startswith("news.item_") and isinstance(e.get("value"), str) and pattern.search(e["value"])
+            and rss.matches_coin({"title": e["value"]}, base)]
     if not hits:
         return None
     hits.sort(key=lambda eid: int(eid.rsplit("_", 1)[1]))
     sources = list(dict.fromkeys(ev.meta(eid).get("source") or "?" for eid in hits))
     cutoff = datetime.now(UTC) - timedelta(hours=THRESHOLDS["hack_high_within_hours"])
-    fresh_sources = {ev.meta(eid).get("source") for eid in hits
-                     if (t := _parse_time(ev.meta(eid).get("published_at"))) is not None and t >= cutoff}
+
+    def fresh(eid: str) -> bool:
+        t = _parse_time(ev.meta(eid).get("published_at"))
+        return t is not None and t >= cutoff
+
+    fresh_sources = [src for src in sources
+                     if all(fresh(eid) for eid in hits if (ev.meta(eid).get("source") or "?") == src)]
     quote = f"「{ev.v(hits[0])}」（{ev.meta(hits[0]).get('source') or '?'}）"
-    if len(fresh_sources) >= THRESHOLDS["hack_high_sources"]:
+    high = len(fresh_sources) >= THRESHOLDS["hack_high_sources"] and base.upper() not in MAJORS
+    if high:
         return _event("hack_news", "疑似駭客或安全事件", symbol, "high", "bearish",
                       f"{'、'.join(sources)} 皆報導 {base} 相關安全事件，例如 {quote}", ev, *hits)
-    if len(sources) >= THRESHOLDS["hack_high_sources"]:
-        return _event("hack_news", "疑似駭客或安全事件（後續報導）", symbol, "medium", "bearish",
-                      f"{'、'.join(sources)} 報導 {base} 相關安全事件，但並非都是近 24 小時的新報導，例如 {quote}",
-                      ev, *hits)
+    who = f"{'、'.join(sources)} 報導" if len(sources) > 1 else f"僅 {sources[0]} 一家媒體報導"
     return _event("hack_news", "疑似駭客或安全事件（待確認）", symbol, "medium", "bearish",
-                  f"僅 {sources[0]} 一家媒體報導 {base} 相關安全事件 {quote}，待其他來源確認", ev, *hits)
+                  f"{who} {base} 相關安全事件，例如 {quote}，待確認是否為新事件", ev, *hits)
 
 
 def funding_extreme(symbol: str, base: str, ev: _Ev) -> dict[str, Any] | None:
@@ -211,7 +214,8 @@ def oi_build_no_move(symbol: str, base: str, ev: _Ev) -> dict[str, Any] | None:
         return None
     if oi < _tier("oi_build_pct", base) or abs(ret) >= THRESHOLDS["oi_build_max_move_atr"] * atr:
         return None
-    eids = ["deriv.oi_change_24h_pct", "price.ret_24h", "price.atr14_1d_pct"]
+    eids = ["deriv.oi_change_24h_pct", "price.ret_24h", "price.atr14_1d_pct", "deriv.funding_rate"]
+    funding = f"資金費率 {ev.f('deriv.funding_rate')}，" if ev.v("deriv.funding_rate") is not None else ""
     if base.upper() not in MAJORS:
         qv = ev.v("price.quote_volume_24h")
         if qv is None or qv < THRESHOLDS["oi_build_other_min_quote_volume"]:
@@ -219,7 +223,7 @@ def oi_build_no_move(symbol: str, base: str, ev: _Ev) -> dict[str, Any] | None:
         eids.append("price.quote_volume_24h")
     return _event("oi_build_no_move", "未平倉量堆積但價格未動", symbol, "medium", "neutral",
                   f"以幣計未平倉量 24 小時變化 {ev.f('deriv.oi_change_24h_pct')}，24 小時報酬 {ev.f('price.ret_24h')}，"
-                  f"相對日線 ATR(14) {ev.f('price.atr14_1d_pct')} 波動很小，槓桿堆積、方向未明", ev, *eids)
+                  f"相對日線 ATR(14) {ev.f('price.atr14_1d_pct')} 波動很小，{funding}槓桿堆積、方向未明", ev, *eids)
 
 
 def range_break(symbol: str, ev: _Ev) -> dict[str, Any] | None:
@@ -229,14 +233,14 @@ def range_break(symbol: str, ev: _Ev) -> dict[str, Any] | None:
         return None
     buffer = THRESHOLDS["range_break_atr_buffer"] * atr / 100
     if hi is not None and last > hi * (1 + buffer):
-        return _event("range_break", "放量突破 30 日區間", symbol, "medium", "bullish",
+        return _event("range_break", "盤中放量突破 30 日區間", symbol, "medium", "bullish",
                       f"最新價 {ev.f('price.last')} 突破 30 日最高價 {ev.f('price.high_30d')}，"
-                      f"成交額 z 分數 {ev.f('price.volume_zscore_24h')}", ev,
+                      f"成交額 z 分數 {ev.f('price.volume_zscore_24h')}，尚未經日線收盤確認", ev,
                       "price.last", "price.high_30d", "price.volume_zscore_24h", "price.atr14_1d_pct")
     if lo is not None and last < lo * (1 - buffer):
-        return _event("range_break", "放量跌破 30 日區間", symbol, "medium", "bearish",
+        return _event("range_break", "盤中放量跌破 30 日區間", symbol, "medium", "bearish",
                       f"最新價 {ev.f('price.last')} 跌破 30 日最低價 {ev.f('price.low_30d')}，"
-                      f"成交額 z 分數 {ev.f('price.volume_zscore_24h')}", ev,
+                      f"成交額 z 分數 {ev.f('price.volume_zscore_24h')}，尚未經日線收盤確認", ev,
                       "price.last", "price.low_30d", "price.volume_zscore_24h", "price.atr14_1d_pct")
     return None
 
@@ -246,9 +250,10 @@ def coinbase_premium_extreme(symbol: str, base: str, ev: _Ev) -> dict[str, Any] 
     if prem is None or abs(prem) < _tier("coinbase_premium_abs_pct", base):
         return None
     bullish = prem > 0
-    return _event("coinbase_premium_extreme", "Coinbase 溢價偏離", symbol, "low", "bullish" if bullish else "bearish",
+    return _event("coinbase_premium_extreme", "Coinbase 溢價明顯偏離", symbol, "low",
+                  "bullish" if bullish else "bearish",
                   f"扣除 USDT/USD 匯差後的 Coinbase 溢價 {ev.f('cross.coinbase_premium_adj_pct')}，"
-                  f"{'美國現貨買盤明顯較強' if bullish else '美國現貨賣壓明顯'}", ev, "cross.coinbase_premium_adj_pct")
+                  f"美國現貨買盤{'偏強' if bullish else '偏弱'}", ev, "cross.coinbase_premium_adj_pct")
 
 
 def dvol_spike(symbol: str, base: str, ev: _Ev) -> dict[str, Any] | None:
@@ -258,17 +263,14 @@ def dvol_spike(symbol: str, base: str, ev: _Ev) -> dict[str, Any] | None:
         return None
     return _event("dvol_spike", "DVOL 升至 30 日高檔", symbol, "medium", "neutral",
                   f"DVOL {ev.f('options.dvol')} 位於近 30 日百分位 {ev.f('options.dvol_pctl_30d')}，"
-                  f"24 小時變化 {ev.f('options.dvol_change_24h')} 點，市場正在為大波動付費", ev,
+                  f"24 小時變化 {ev.f('options.dvol_change_24h')} 點，市場正在為大波動付費；"
+                  "也可能是在為已排定的事件（例如 FOMC、CPI、到期日）定價", ev,
                   "options.dvol", "options.dvol_pctl_30d", "options.dvol_change_24h")
 
 
 def exchange_spread(symbol: str, base: str, ev: _Ev) -> dict[str, Any] | None:
     sp = ev.v("cross.okx_binance_spread_pct")
     if sp is None or abs(sp) <= _tier("exchange_spread_abs_pct", base):
-        return None
-    okx_t, bn_t = ev.as_of("cross.okx_binance_spread_pct"), ev.as_of("price.last")
-    if okx_t is None or bn_t is None or abs((okx_t - bn_t).total_seconds()) > THRESHOLDS[
-            "exchange_spread_max_skew_seconds"]:
         return None
     return _event("exchange_spread", "交易所價差異常", symbol, "medium", None,
                   f"OKX 相對 Binance 現貨價差 {ev.f('cross.okx_binance_spread_pct')}，先確認資料品質，"

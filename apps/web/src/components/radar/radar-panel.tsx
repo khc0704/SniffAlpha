@@ -38,7 +38,7 @@ function HintBadge({ hint }: { hint: Direction | null }) {
   const h = HINT[hint];
   return (
     <span
-      className={clsx("badge bg-transparent px-xs py-0 text-[10px] leading-[16px]", h.color)}
+      className={clsx("badge bg-transparent px-xs py-0 text-[11px] leading-[16px]", h.color)}
       title="這類異常通常意味的風險方向，不是交易建議"
     >
       <TrendGlyph trend={h.trend} />

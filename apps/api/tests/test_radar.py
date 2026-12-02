@@ -40,25 +40,29 @@ PCTL_META = {"samples": 90, "ties": 5, "coverage_days": 30}
 def test_stablecoin_depeg() -> None:
     hit = radar.stablecoin_depeg(radar._Ev([item("cross.usdt_usd", 0.9932, "USD")]))
     assert hit and hit["severity"] == "high" and hit["symbol"] is None and hit["direction_hint"] is None
-    assert "0.9932 USD" in hit["detail"] and hit["id"] == "stablecoin_depeg:market"
-    assert radar.stablecoin_depeg(radar._Ev([item("cross.usdt_usd", 0.99875, "USD")])) is None
-    assert radar.stablecoin_depeg(radar._Ev([item("cross.usdt_usd", None, "USD")])) is None
-    stale = item("cross.usdt_usd", 0.9932, "USD", as_of=ago(minutes=6))
-    assert radar.stablecoin_depeg(radar._Ev([stale])) is None
+    assert "0.9932 USD" in hit["detail"] and "折價" in hit["title"] and hit["id"] == "stablecoin_depeg:market"
+    premium = radar.stablecoin_depeg(radar._Ev([item("cross.usdt_usd", 1.0061, "USD")]))
+    assert premium and premium["severity"] == "medium" and "溢價" in premium["title"]
+    for value in (0.99875, 0.9951, 1.0049, None):
+        assert radar.stablecoin_depeg(radar._Ev([item("cross.usdt_usd", value, "USD")])) is None, value
 
 
 def test_hack_news_severity_and_keywords() -> None:
     one = signals([news(1, "Solana DeFi protocol drained of $5M", "CoinDesk"), news(2, "SOL ETF filing", "Decrypt")])
-    assert one["hack_news"]["severity"] == "medium" and "待其他來源確認" in one["hack_news"]["detail"]
-    assert one["hack_news"]["direction_hint"] == "bearish"
-    assert [e["id"] for e in one["hack_news"]["evidence"]] == ["news.item_1"]
-    two = signals([news(1, "Solana bridge exploit", "CoinDesk"), news(3, "Solana 跨鏈橋遭駭", "Decrypt")])
-    assert two["hack_news"]["severity"] == "high"
+    hit = one["hack_news"]
+    assert hit["severity"] == "medium" and hit["title"].endswith("（待確認）") and hit["direction_hint"] == "bearish"
+    assert [e["id"] for e in hit["evidence"]] == ["news.item_1"]
+    two = signals([news(1, "Solana bridge exploited", "CoinDesk"), news(3, "Solana 跨鏈橋遭駭", "Decrypt")])
+    assert two["hack_news"]["severity"] == "high" and "（待確認）" not in two["hack_news"]["title"]
     old = signals([news(1, "Solana bridge exploit", "CoinDesk"), news(2, "Solana exploit recap", "Decrypt", 30)])
-    assert old["hack_news"]["severity"] == "medium" and "後續報導" in old["hack_news"]["title"]
-    for title in ("SOL breaches $300", "Solana hackathon winners", "Court orders to hackers", "Solana hits new high"):
+    assert old["hack_news"]["severity"] == "medium" and old["hack_news"]["title"].endswith("（待確認）")
+    btc = signals([news(1, "Bitcoin exchange hacked", "CoinDesk"), news(2, "Bitcoin exchange hack", "Decrypt")],
+                  "BTCUSDT", "BTC")
+    assert btc["hack_news"]["severity"] == "medium"
+    for title in ("SOL breaches $300", "Solana hackathon winners", "Court orders to Solana hackers",
+                  "DeFi protocol drained of $5M", "Solana hits new high"):
         assert "hack_news" not in signals([news(1, title, "CoinDesk")]), title
-    assert "hack_news" in signals([news(1, "Exchange reports data breach", "CoinDesk")])
+    assert "hack_news" in signals([news(1, "Solana wallet provider reports data breach", "CoinDesk")])
 
 
 def test_funding_extreme_pctl_branch() -> None:
@@ -93,8 +97,11 @@ def test_funding_extreme_annualized_branch_by_tier() -> None:
 
 def test_oi_build_no_move() -> None:
     quiet = [item("price.ret_24h", -1.2), item("price.atr14_1d_pct", 4.5)]
-    hit = signals(quiet + [item("deriv.oi_change_24h_pct", 9.1)], "BTCUSDT", "BTC")["oi_build_no_move"]
+    hit = signals(quiet + [item("deriv.oi_change_24h_pct", 9.1), item("deriv.funding_rate", 0.0039)], "BTCUSDT",
+                  "BTC")["oi_build_no_move"]
     assert hit["severity"] == "medium" and hit["direction_hint"] == "neutral" and "9.1%" in hit["detail"]
+    assert {e["id"] for e in hit["evidence"]} == {"deriv.oi_change_24h_pct", "price.ret_24h", "price.atr14_1d_pct",
+                                                  "deriv.funding_rate"}
     sol = quiet + [item("deriv.oi_change_24h_pct", 15.0)]
     assert "oi_build_no_move" not in signals(quiet + [item("deriv.oi_change_24h_pct", 9.1)])
     assert "oi_build_no_move" in signals(sol + [item("price.quote_volume_24h", 25000000.0, "USDT")])
@@ -108,6 +115,7 @@ def test_range_break_needs_volume_and_buffer() -> None:
            item("price.atr14_1d_pct", 4.5)]
     up = signals(rng + [item("price.last", 82500.5, "USDT"), item("price.volume_zscore_24h", 2.4, "z")])
     assert up["range_break"]["direction_hint"] == "bullish" and "82500.5 USDT" in up["range_break"]["detail"]
+    assert up["range_break"]["title"].startswith("盤中") and "尚未經日線收盤確認" in up["range_break"]["detail"]
     down = signals(rng + [item("price.last", 54000.0, "USDT"), item("price.volume_zscore_24h", 3.1, "z")])
     assert down["range_break"]["direction_hint"] == "bearish" and "55130 USDT" in down["range_break"]["detail"]
     wick = rng + [item("price.last", 81500.5, "USDT"), item("price.volume_zscore_24h", 2.4, "z")]
@@ -119,6 +127,7 @@ def test_range_break_needs_volume_and_buffer() -> None:
 def test_coinbase_premium_extreme_by_tier() -> None:
     pos = signals([item("cross.coinbase_premium_adj_pct", 0.1234)], "BTCUSDT", "BTC")["coinbase_premium_extreme"]
     assert pos["severity"] == "low" and pos["direction_hint"] == "bullish" and "0.1234%" in pos["detail"]
+    assert pos["title"] == "Coinbase 溢價明顯偏離" and "偏強" in pos["detail"]
     assert "coinbase_premium_extreme" not in signals([item("cross.coinbase_premium_adj_pct", 0.1234)])
     neg = signals([item("cross.coinbase_premium_adj_pct", -0.35)])["coinbase_premium_extreme"]
     assert neg["direction_hint"] == "bearish"
@@ -131,6 +140,7 @@ def test_dvol_spike() -> None:
              item("options.dvol_change_24h", 6.42, "index")]
     hit = signals(spike, "BTCUSDT", "BTC")["dvol_spike"]
     assert hit["severity"] == "medium" and hit["direction_hint"] == "neutral" and "6.42" in hit["detail"]
+    assert "排定的事件" in hit["detail"]
     creep = [item("options.dvol_pctl_30d", 97.0, "index"), item("options.dvol_change_24h", 2.61, "index")]
     assert "dvol_spike" not in signals(creep, "BTCUSDT", "BTC")
     eth = [item("options.dvol_pctl_30d", 97.0, "index"), item("options.dvol_change_24h", 3.5, "index")]
@@ -139,14 +149,13 @@ def test_dvol_spike() -> None:
     assert "dvol_spike" not in signals(normal, "BTCUSDT", "BTC")
 
 
-def test_exchange_spread_by_tier_and_time_skew() -> None:
+def test_exchange_spread_by_tier() -> None:
     last = item("price.last", 100.0, "USDT")
     hit = signals([last, item("cross.okx_binance_spread_pct", -0.62)], "BTCUSDT", "BTC")["exchange_spread"]
     assert hit["severity"] == "medium" and hit["direction_hint"] is None and "-0.62%" in hit["detail"]
     assert "exchange_spread" not in signals([last, item("cross.okx_binance_spread_pct", -0.62)])
     assert "exchange_spread" in signals([last, item("cross.okx_binance_spread_pct", 1.2)])
-    skewed = item("cross.okx_binance_spread_pct", 1.2, as_of=ago(seconds=60))
-    assert "exchange_spread" not in signals([last, skewed])
+    assert "exchange_spread" not in signals([last, item("cross.okx_binance_spread_pct", 0.5)], "BTCUSDT", "BTC")
 
 
 def test_event_shape_and_sorting() -> None:

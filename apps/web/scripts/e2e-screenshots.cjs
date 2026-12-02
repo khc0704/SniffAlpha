@@ -271,8 +271,16 @@ async function showRadar(page) {
 
 async function radarFlow(page, vp) {
   await page.goto(`${BASE}/board`);
-  await showRadar(page);
+  const live = await showRadar(page);
   await shot(page, vp, "13-board-radar-live", false);
+  const liveLink = live.locator('ul[aria-label="雷達事件"] a').first();
+  if (await liveLink.count()) {
+    await liveLink.click();
+    await page.waitForURL(/\/coins\//, { timeout: 30000 });
+    await showRadar(page);
+    await shot(page, vp, "14-coin-radar-live", false);
+    log("live radar event → coin page", page.url().split("/").pop());
+  }
 
   await stubRadar(page, "clear");
   await page.goto(`${BASE}/board`);

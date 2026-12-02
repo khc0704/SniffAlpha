@@ -1,0 +1,98 @@
+# 事件雷達（Radar v0）後端
+
+契約：`docs/CONTRACTS.md` §3.11（v0.9）。程式：`apps/api/src/sniffalpha/services/radar.py`、`routers/radar.py`；測試：`tests/test_radar.py`。
+
+## 資料流
+
+```
+GET /api/radar[?symbols=...]
+  └─ routers/radar.py
+       ├─ 省略 symbols：呼叫者觀察清單前 20 檔
+       ├─ 帶 symbols：逗號分隔、去重；超過 20 檔回 400 too_many_symbols
+       └─ 每檔走 resolve_symbol；無法解析的直接寫進 errors（不進 scanned）
+  └─ radar.scan(targets, errors)
+       ├─ 快取命中（60 秒）→ 直接回傳
+       ├─ asyncio.gather：
+       │    ├─ _market_events()：usdt_evidence() 一次 → stablecoin_depeg
+       │    └─ _scan_coin(symbol, base) × N（平行）
+       │         └─ coin_evidence()
+       │              ├─ gather：price_evidence、deriv_evidence(light=True)、news_evidence、
+       │              │          options_evidence（只有 BTC、ETH）
+       │              └─ cross_evidence(base, 最新價)
+       │         └─ coin_events()：逐條規則套用
+       └─ 合併、排序、寫入快取
+```
+
+證據全部重用 `services/snapshot.py` 的建構器，所以雷達看到的證據 id、數值、四捨五入與報告快照完全一致。
+
+### 輕量衍生品模式
+
+`deriv_evidence(base, light=True)` 只抓資金費率、資金費率歷史、1H 未平倉量歷史，跳過即時 OI、4H OI、多空比、主動買賣、爆倉、合約資訊、標記價與指數價（那些 coroutine 直接 `close()`，以空值代替）。雷達規則只用到 `deriv.funding_rate`、`deriv.funding_rate_pctl_30d`、`deriv.funding_annualized`、`deriv.oi_change_24h_pct`，這樣每檔只打一次 OKX rubik 端點。
+
+### 速率限制
+
+`adapters/http.py::RateLimiter(calls, per)` 是滑動視窗限流器，只在快取未命中、真的要發請求時才取得配額。設定值低於各交易所公開上限：
+
+| 端點 | 限制 |
+|---|---|
+| OKX `/api/v5/rubik/*` | 5 次／2 秒 |
+| OKX `funding-rate-history` | 10 次／2 秒 |
+| OKX 其他公開端點 | 20 次／2 秒 |
+| Coinbase ticker | 10 次／1 秒 |
+
+測試時 `conftest.py` 把 `RateLimiter.enabled` 設為 False。實測 20 檔：冷啟動約 6.9 秒、各來源快取暖時約 2.2 秒。
+
+### 快取
+
+- key：掃描 symbol 集合 ∪ 無法解析的 symbol（加 `!` 前綴），所以同一組清單不論順序共用快取。
+- 有效 60 秒（`CACHE_SECONDS`），快取的是整個回應，`as_of` 在快取期間不變。
+- 單元測試用 `radar.clear_cache()` 清空。
+
+## 錯誤語意
+
+- 單一幣種失敗（例外，或除了新聞以外的證據全部為 null）只會在 `errors` 加一筆 `{symbol, message}`，該幣不產生事件，其他幣照常。
+- `scanned` 包含掃描失敗的幣；無法解析的 symbol 只出現在 `errors`。
+- 穩定幣訊號只算一次（市場層級，`symbol = null`）；`usdt_evidence` 失敗只記 log，不寫進 `errors`。
+
+## 門檻表
+
+全部常數集中在 `radar.py::THRESHOLDS`（大幣 `MAJORS = ("BTC", "ETH")`，其餘為小幣）。改門檻時兩處一起改。
+
+| 常數 | 值 | 用途 |
+|---|---|---|
+| `usdt_discount_below` | 0.995 | `cross.usdt_usd` 低於此值 → `stablecoin_depeg` high（折價） |
+| `usdt_premium_above` | 1.005 | 高於此值 → `stablecoin_depeg` medium（溢價） |
+| `hack_keywords` | `\b(?:hack\|hacked\|exploit\|exploited\|drained\|security breach\|data breach)\b\|駭\|漏洞`（不分大小寫） | 新聞標題關鍵字；單獨的 breach、hacker、hackathon 不算 |
+| `hack_high_sources` | 2 | 不同媒體數達此值才可能 high |
+| `hack_high_within_hours` | 24 | 該媒體所有命中新聞的 `meta.published_at` 都在此時間內才算「新鮮」 |
+| `funding_pctl_high` | 98 | 百分位分支偏高門檻 |
+| `funding_pctl_high_min_annualized` | 20 | 百分位偏高另需年化 ≥ 20% |
+| `funding_pctl_low` | 2 | 百分位分支偏低門檻（另需 `deriv.funding_rate` < 0） |
+| `funding_max_tie_ratio` | 0.3 | 百分位分支需 `meta.ties / meta.samples` < 0.3 |
+| `funding_min_coverage_days` | 20 | 百分位分支需 `meta.coverage_days` ≥ 20 |
+| `funding_annualized_abs` | 大幣 50、小幣 100 | 年化分支 `abs(deriv.funding_annualized)` 門檻 |
+| `oi_build_pct` | 大幣 8、小幣 15 | `deriv.oi_change_24h_pct` 門檻 |
+| `oi_build_max_move_atr` | 0.5 | `abs(price.ret_24h)` < 0.5 × `price.atr14_1d_pct` |
+| `oi_build_other_min_quote_volume` | 20,000,000 | 小幣另需 `price.quote_volume_24h` 達此值 |
+| `range_break_volume_z` | 2 | `price.volume_zscore_24h` 門檻 |
+| `range_break_atr_buffer` | 0.25 | 突破緩衝 = 0.25 × `price.atr14_1d_pct` / 100 |
+| `coinbase_premium_abs_pct` | 大幣 0.1、小幣 0.3 | `abs(cross.coinbase_premium_adj_pct)` 門檻 |
+| `dvol_pctl` | 95 | `options.dvol_pctl_30d` 門檻 |
+| `dvol_min_change` | BTC 3、ETH 4 | `options.dvol_change_24h`（指數點）門檻 |
+| `exchange_spread_abs_pct` | 大幣 0.5、小幣 1.0 | `abs(cross.okx_binance_spread_pct)` 需大於此值 |
+
+## 規則細節
+
+- **hack_news**：新聞證據本身就只有 48 小時內的項目（`news_evidence`）。命中條件是標題符合關鍵字，且 `rss.matches_coin` 判定標題提到該幣（避免「某交易所被駭」掛到每一檔）。high 需要至少兩家媒體，且每家的命中新聞都在 24 小時內；BTC、ETH 一律最多 medium。medium 的 title 加「（待確認）」，detail 結尾「待確認是否為新事件」。
+- **funding_extreme**：兩個分支各自判斷方向；兩分支同時成立為 high，否則 medium；兩分支方向相反時 `direction_hint = neutral`。title 依是否命中百分位分支決定。evidence 固定附費率、百分位、年化三筆。
+- **oi_build_no_move**：evidence 附 OI 變化、24h 報酬、ATR、資金費率，小幣另附 24h 成交額；detail 帶資金費率原值。
+- **range_break**：title 標「盤中」，detail 註明「尚未經日線收盤確認」；evidence 含 ATR（緩衝計算用到）。
+- **dvol_spike**：只有 BTC、ETH 有選擇權證據；detail 提醒可能是排定事件（FOMC、CPI、到期日）定價。
+- detail 一律用 `_Ev.f()` 照抄證據原值（`%` 直接接在數字後、`USD`／`USDT` 加空白），不做任何換算或推導。
+- 排序：severity（high → medium → low）、symbol（市場層級事件視為空字串，排在同級最前）、signal。
+
+## 延到 Sprint 02
+
+- 用中價（mid）並檢查各來源 `as_of` 時間差，價差與溢價過舊時不觸發。
+- 行程內 `first_seen_at` 與退出門檻（避免門檻附近忽隱忽現）。
+- 上幣／下架公告訊號。

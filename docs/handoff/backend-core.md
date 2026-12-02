@@ -1,6 +1,6 @@
 # 交接檔：backend-core（後端 A）
 
-最後更新：2026-12-02 23:24 UTC
+最後更新：2026-12-02 23:39 UTC
 
 ## 已完成
 - M1：設定（`config.py`）、模型（`models.py`）、Alembic 初始 migration（`migrations/versions/bc3cf3615401_initial_schema.py`，啟動時自動 `upgrade head`）、argon2 認證、`sa_session` cookie（7 天滑動）、CSRF middleware（`main.py`）、角色、admin 使用者管理、bootstrap admin、`/api/health`、`/api/system/sources`、CLI（`serve`、`create-admin`、`sync-instruments`）。
@@ -87,6 +87,19 @@
 - `MockProvider()` 無參數；屬性 `name="mock"`、`model="mock-v1"`、`is_mock=True`；`async generate(LlmRequest) -> LlmResult`。
 - `LlmRequest`（`llm/providers/base.py`）：`step`、`system`（base.md）、`user`（skill 本文＋Task Context＋Evidence＋Upstream）、`schema_name`、`schema`（`llm/schemas.py::strict_json_schema` 產生的內嵌、全 required、additionalProperties=false 的 JSON Schema）、`context`（只給 mock 用，真供應商不要送出）。
 - 真供應商應回 `LlmResult(text, data, model, input_tokens, output_tokens)`；失敗丟 `ProviderError`（訊息可顯示）。
+
+## Sprint 01.9 事件雷達 v0（23:15 起，契約 v0.9 §3.11）
+已完成：
+- `services/radar.py`、`routers/radar.py`（`GET /api/radar`，登入；省略 symbols 掃觀察清單前 20 檔；超過 20 檔 400 `too_many_symbols`；無法解析的 symbol 只進 `errors`）、`main.py` 註冊。
+- 八個訊號依 v0.9 表格實作（**以契約表格為準，研究員訊息中與表格不同的部分不採用**）；門檻集中在 `radar.py::THRESHOLDS`，`docs/backend/radar.md` 有對照表。
+- hack_news 另外要求標題提到該幣（`rss.matches_coin`），避免整批幣一起被掛上同一則駭客新聞。
+- 速率限制：`adapters/http.py::RateLimiter`（滑動視窗，快取未命中才取配額）；OKX rubik 5/2s、funding-rate-history 10/2s、其他 20/2s；Coinbase 10/1s。測試時 `conftest.py` 關閉並清雷達快取。
+- `snapshot.deriv_evidence(light=True)`：雷達只抓資金費率、費率歷史、1H OI 歷史。`snapshot.usdt_evidence()` 讓穩定幣訊號只算一次。
+- `tests/test_radar.py`：15 個測試（每訊號觸發／不觸發、事件格式與排序、端點、快取、symbols 驗證、401、失敗隔離、depeg 只回報一次、限流器）。
+- 23:37 重啟 API；`/api/radar` 200（冷 2.2 秒、快取 0.004 秒）；scoreboard、decisions、system/sources 200。實測觀察清單 5 檔只出現 ETH hack_news medium（Cointelegraph 一則舊 Bybit 事件回顧標題，title 有「（待確認）」）。
+- `uv run pytest` 223 passed、`ruff check` 全過（23:37）。
+- 延到 Sprint 02：中價與 as_of 時間差檢查、`first_seen_at`／退出門檻、上下架公告。
+- `_Ev` 沒有 `as_of` 方法了（v0.9 拿掉穩定幣與價差的時間差檢查後不再需要）。
 
 ## 給其他成員的請求
 - backend-quality：契約 §4.3 對 `news_number` 是否算 traced 的寫法有歧義（「必須能對應到數值證據」vs.「警告不影響 passed」）；我的實作是算 traced＋警告，請與主管確認。
