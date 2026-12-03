@@ -252,17 +252,17 @@ def hack_news(symbol: str, base: str, ev: _Ev) -> dict[str, Any] | None:
 
 
 EXCHANGES: dict[str, tuple[str, list[str]]] = {
-    "binance-us": ("Binance.US", ["Binance.US", "Binance US"]),
-    "binance": ("Binance", ["Binance", "幣安"]),
-    "okx": ("OKX", ["OKX", "OKEx", "OKCoin", "歐易"]),
+    "binance-us": ("Binance.US", ["Binance.US", "Binance US", "Binance U.S."]),
+    "binance": ("Binance", ["Binance", "幣安", "币安"]),
+    "okx": ("OKX", ["OKX", "OKEx", "OKCoin", "歐易", "欧易"]),
     "bybit": ("Bybit", ["Bybit"]),
     "coinbase": ("Coinbase", ["Coinbase", "Coinbase Exchange", "Coinbase Pro", "Coinbase Prime"]),
     "bitget": ("Bitget", ["Bitget"]),
     "upbit": ("Upbit", ["Upbit", "Dunamu", "업비트", "두나무"]),
-    "gate": ("Gate.io", ["Gate.io", "Gate.com", "Gate exchange"]),
+    "gate": ("Gate.io", ["Gate.io", "Gate.com", "Gate exchange", "芝麻開門", "芝麻开门"]),
     "mexc": ("MEXC", ["MEXC", "MEXC Global"]),
     "kucoin": ("KuCoin", ["KuCoin"]),
-    "htx": ("HTX", ["HTX", "Huobi", "Huobi Global", "火幣"]),
+    "htx": ("HTX", ["HTX", "Huobi", "Huobi Global", "火幣", "火币"]),
     "cryptocom": ("Crypto.com", ["Crypto.com"]),
     "kraken": ("Kraken", ["Kraken"]),
     "bingx": ("BingX", ["BingX"]),
@@ -297,6 +297,15 @@ EXCHANGES: dict[str, tuple[str, list[str]]] = {
     "pionex": ("Pionex", ["Pionex"]),
     "bitrue": ("Bitrue", ["Bitrue"]),
     "robinhood": ("Robinhood", ["Robinhood"]),
+    "bitopro": ("BitoPro", ["BitoPro", "幣託"]),
+    "maicoin": ("MaiCoin", ["MaiCoin", "MAX Exchange", "MAX 交易所"]),
+    "ace": ("ACE Exchange", ["ACE Exchange", "ACE 交易所"]),
+    "indodax": ("Indodax", ["Indodax"]),
+    "bitpanda": ("Bitpanda", ["Bitpanda"]),
+    "bitso": ("Bitso", ["Bitso"]),
+    "hashkey": ("HashKey Exchange", ["HashKey Exchange", "HashKey Global"]),
+    "btse": ("BTSE", ["BTSE"]),
+    "bitunix": ("Bitunix", ["Bitunix"]),
 }
 GEMINI_NOT_EXCHANGE = r"\b(?:Google|AI|chatbot|model|LLM|app)\b"
 EXCHANGE_FOLLOWUP_VERBS = (r"(?:freez\w*|froze|frozen)(?!\s+(?:withdrawals|deposits|trading)\b)|block\w*|flag\w*|seiz\w*"

@@ -144,17 +144,17 @@ GET /api/radar[?symbols=...]
 
 | slug | 顯示名稱 | 別名 |
 |---|---|---|
-| binance-us | Binance.US | Binance.US、Binance US |
-| binance | Binance | Binance、幣安 |
-| okx | OKX | OKX、OKEx、OKCoin、歐易 |
+| binance-us | Binance.US | Binance.US、Binance US、Binance U.S. |
+| binance | Binance | Binance、幣安、币安 |
+| okx | OKX | OKX、OKEx、OKCoin、歐易、欧易 |
 | bybit | Bybit | Bybit |
 | coinbase | Coinbase | Coinbase、Coinbase Exchange、Coinbase Pro、Coinbase Prime |
 | bitget | Bitget | Bitget |
 | upbit | Upbit | Upbit、Dunamu、업비트、두나무 |
-| gate | Gate.io | Gate.io、Gate.com、Gate exchange（單獨的 Gate 不算） |
+| gate | Gate.io | Gate.io、Gate.com、Gate exchange、芝麻開門、芝麻开门（單獨的 Gate 不算） |
 | mexc | MEXC | MEXC、MEXC Global |
 | kucoin | KuCoin | KuCoin |
-| htx | HTX | HTX、Huobi、Huobi Global、火幣 |
+| htx | HTX | HTX、Huobi、Huobi Global、火幣、火币 |
 | cryptocom | Crypto.com | Crypto.com |
 | kraken | Kraken | Kraken |
 | bingx | BingX | BingX |
@@ -189,8 +189,17 @@ GET /api/radar[?symbols=...]
 | pionex | Pionex | Pionex |
 | bitrue | Bitrue | Bitrue |
 | robinhood | Robinhood | Robinhood |
+| bitopro | BitoPro | BitoPro、幣託 |
+| maicoin | MaiCoin | MaiCoin、MAX Exchange、MAX 交易所（單獨的 MAX 不算） |
+| ace | ACE Exchange | ACE Exchange、ACE 交易所（單獨的 ACE 不算） |
+| indodax | Indodax | Indodax |
+| bitpanda | Bitpanda | Bitpanda |
+| bitso | Bitso | Bitso |
+| hashkey | HashKey Exchange | HashKey Exchange、HashKey Global（單獨的 HashKey 不算，HashKey Capital 是投資機構） |
+| btse | BTSE | BTSE |
+| bitunix | Bitunix | Bitunix |
 
-不列入 DEX 與鏈上協議（Hyperliquid、dYdX、Uniswap 等），它們由 `hack_news` 依幣種處理。
+不列入 DEX 與鏈上協議（Hyperliquid、dYdX、Uniswap 等），它們由 `hack_news` 依幣種處理。也不列 Bullish（一般英文字）與 eXch（多半是洗錢去向，步驟 1 的 launder 已涵蓋）。共 54 家（00:05 研究員增補台灣與區域交易所、中文與簡體別名）。
 
 - 測試：`tests/test_radar.py::EXCHANGE_CASES`，收錄研究員例句（E-P1–3、E-N1–3 與額外例句），以及 7 則真實的 Binance／Bybit 後續報導（都不觸發）。
 - 00:00 用 111 則真實新聞檢驗：12 則提到交易所，其中 7 則含駭客關鍵字，全部是後續報導，沒有觸發。
