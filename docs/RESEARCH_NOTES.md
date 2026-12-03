@@ -258,6 +258,7 @@ news-triage 升 1.1.0，新增同樣的判斷段落，讓報告與雷達的口�
     - 區域大所：Indodax、Bitpanda、Bitso、HashKey Exchange、BTSE、Bitunix。
     - 中文別名：芝麻開門，以及簡體的币安、欧易、火币。
   - 單獨的 MAX、ACE、HashKey 不算交易所；Bullish 是一般英文字，不加入。
+  - 00:03 已完成：清單共 54 家，測試 289 passed。
 - **待主管決定**：交易所被駭時，跌幅通常最大的是它的平台幣（BNB、OKB、BGB、GT、KCS、HT、CRO、LEO）。建議觀察清單有該平台幣時，也對它出一筆 bearish 事件。
 
 ### eval 的 expected 結構化（2026-12-02 23:59 UTC）

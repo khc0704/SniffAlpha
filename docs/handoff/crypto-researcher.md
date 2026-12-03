@@ -52,6 +52,7 @@
 - 欄位定義已送 backend-quality（`a6baeaafa2d29392b`），另補送一則 `rows_must_include` 的更正。
 - 00:01：backend-core 已實作 exchange_hack，見 `docs/backend/radar.md`「exchange_hack」一節。
 - 我已審過清單，並請它加入台灣交易所（BitoPro、MaiCoin／MAX、ACE）、6 家區域大所、中文與簡體別名、「Binance U.S.」，另附 2 句測試例句。下一位接手時，先確認 radar.md 的清單表格是否已更新。
+- 00:03 已結案：清單已更新為 54 家，radar.md 表格同步，全套測試 289 passed。
 - 待辦：補報告層級的 eval（`llm/agents/<agent>/evals/`）；平台幣連動事件等主管決定。
 
 ## 進行中
