@@ -322,6 +322,48 @@ npm run build
 
 `WEB_URL` 一樣要用 `localhost`，原因同第 3.3 節。
 
+### 6.2 LLM eval（prompt 與 skill 回歸檢查）
+改了 `llm/` 的 prompt、skill、agent，或改了組 prompt 的程式之後，都要跑一次。它會用 `llm/skills/*/evals/` 和 `llm/agents/*/evals/` 的案例逐一執行，再和每個案例的 `expected` 比對。預設的 mock provider 不需要 API key，也不連網，幾秒內就跑完。
+
+```bash
+cd ~/SniffAlpha/apps/api
+uv run python -m sniffalpha.llm.eval_runner          # 全部案例，provider=mock
+uv run python -m sniffalpha.llm.eval_runner -v       # 列出每個案例的所有檢查項目
+uv run python -m sniffalpha.llm.eval_runner --only coin-deep-dive   # 只跑某個 skill 或 agent
+```
+
+- 案例目錄預設是 `SNIFFALPHA_LLM_DIR`（`../../llm`），也可以用 `--llm-dir` 指定。
+- 加上 `--provider gemini`（或 `anthropic`、`openai`）會改用真實供應商。key 讀「設定」頁的組織 key，沒有就讀環境變數。**會依案例數計費**，結果也可能每次不同。
+
+**怎麼看輸出**：每個案例一行，最後一行是總計。
+
+```
+PASS  derivatives-positioning/case-1  stance=mixed（參考 mixed） confidence=low  通過 10、略過 2（must_mention、must_not）
+FAIL  cross-validation/case-1  stance=bullish（參考 mixed） confidence=medium  失敗：stance：得到 bullish，可接受 mixed；…  通過 9、略過 2（…）
+總計 3 個案例：PASS 2、FAIL 1、SKIP 0（provider=mock，model=mock-v1）
+```
+
+- 第一欄是狀態：
+  - `PASS`：所有會判定的檢查都通過。
+  - `FAIL`：有檢查沒通過，或執行出錯（`錯誤：…`，例如找不到 skill、輸出不符合 schema）。
+  - `SKIP`：沒有可以由程式判定的項目，或 prompt 的前提不成立（`略過原因：…`）。
+- `stance=`／`direction=` 是這次的輸出，括號裡是案例的參考答案。參考答案只用來對照，不判定。
+- `失敗：` 後面逐項列出沒通過的檢查和原因。`validation` 指 §4.3 的數字檢查器：數字無法追溯，或引用了不存在的證據編號。
+- `略過`：
+  - `must_mention`、`must_not` 是給人或 LLM 評審看的自然語言要求，程式不判定。
+  - 其他名稱表示 runner 還不支援的欄位。
+- mock 是規則產生的輸出。用 mock 跑出 FAIL 時，先分清楚是 mock 的規則跟 SKILL 不一致，還是 prompt 或流程出了錯。
+
+**結束碼**（可以直接接在腳本或 CI 後面）：
+
+| 結束碼 | 意義 |
+|---|---|
+| 0 | 沒有 FAIL（只有 PASS、SKIP 也算） |
+| 1 | 至少一個案例 FAIL |
+| 2 | 找不到案例（例如 `--only` 打錯），或 provider 建不起來（例如真實供應商沒有 key） |
+
+欄位定義與判定規則見 `docs/backend/eval-runner.md`。
+
 ---
 
 ## 7. 常見問題

@@ -232,3 +232,28 @@ def test_news_window_and_labels(admin: TestClient, sources) -> None:
     assert set(item["meta"]) == {"url", "source", "published_at", "summary"}
     assert {e["message"].split(":")[0] for e in snap["errors"] if e["source"] == "rss"} == {
         "Cointelegraph", "The Block", "Bitcoin Magazine"}
+
+
+def test_cross_prices_use_mid(admin: TestClient, sources) -> None:
+    by_id = {e["id"]: e for e in admin.post("/api/snapshots", json={"scope": "coin", "symbol": "BTCUSDT"},
+                                            headers=CSRF).json()["evidence"]}
+    cb = load("cb.json")
+    okt = load("okx_ticker.json")["data"][0]
+    bn = next(t for t in load("bn_tickers.json") if t["symbol"] == "BTCUSDT")
+    cb_mid = (float(cb["bid"]) + float(cb["ask"])) / 2
+    bn_mid = (float(bn["bidPrice"]) + float(bn["askPrice"])) / 2
+    ok_mid = (float(okt["bidPx"]) + float(okt["askPx"])) / 2
+    prem, spread = by_id["cross.coinbase_premium_pct"], by_id["cross.okx_binance_spread_pct"]
+    assert prem["meta"]["coinbase_price"] == cb_mid and prem["meta"]["binance_price"] == bn_mid
+    assert spread["meta"]["okx_price"] == ok_mid and spread["meta"]["binance_price"] == bn_mid
+    for e in (prem, spread, by_id["cross.coinbase_premium_adj_pct"]):
+        assert e["meta"]["price_basis"] == "mid" and 0 <= e["meta"]["as_of_gap_s"] < 30
+
+
+def test_cross_prices_fall_back_to_last(admin: TestClient, sources) -> None:
+    sources.get("https://data-api.binance.vision/api/v3/ticker/bookTicker").respond(status_code=500)
+    by_id = {e["id"]: e for e in admin.post("/api/snapshots", json={"scope": "coin", "symbol": "BTCUSDT"},
+                                            headers=CSRF).json()["evidence"]}
+    prem = by_id["cross.coinbase_premium_pct"]
+    assert prem["meta"]["price_basis"] == "last" and prem["meta"]["as_of_gap_s"] is None
+    assert prem["meta"]["binance_price"] == by_id["price.last"]["value"]

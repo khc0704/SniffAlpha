@@ -1,0 +1,817 @@
+{
+  "case_id": "coin-deep-dive/case-1",
+  "agent": "coin-deep-dive",
+  "agent_version": "1.0.0",
+  "title": "SOL 下跌趨勢中的空方擁擠：不可給高信心看空",
+  "description": "以 2026-12-03 00:06 UTC 的真實 SOL 快照為底，改寫衍生品證據：價格仍在下跌趨勢、均線空頭排列，但 OI 24h 與 7d 都上升、資金費率為負且絕對值超過空方擁擠門檻、百分位 1（90 期、無同值）、多空帳戶比低於 1。新聞為 0 則。判斷重點：空方擁擠是與主要假說（偏空）相反的核心矛盾，cross-validation 應為 mixed；價格與衍生品不同向，報告方向依 report-writer 規則 5 為 neutral，信心度最多 medium，軋空風險必須寫進 counter_arguments。",
+  "context": {
+    "report_type": "coin_deep_dive",
+    "scope": "coin",
+    "symbol": "SOLUSDT",
+    "base": "SOL",
+    "snapshot_created_at": "2026-12-03T00:06:42Z"
+  },
+  "evidence": [
+    {
+      "id": "price.last",
+      "group": "price",
+      "label": "最新價",
+      "value": 70.63,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "price.ret_1h",
+      "group": "price",
+      "label": "1 小時報酬率",
+      "value": 0.11,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "price.ret_24h",
+      "group": "price",
+      "label": "24 小時報酬率",
+      "value": -2.55,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "price.ret_7d",
+      "group": "price",
+      "label": "7 日報酬率",
+      "value": -4.81,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "price.ret_30d",
+      "group": "price",
+      "label": "30 日報酬率",
+      "value": -23.56,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "price.high_24h",
+      "group": "price",
+      "label": "24 小時最高價",
+      "value": 73.75,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "price.low_24h",
+      "group": "price",
+      "label": "24 小時最低價",
+      "value": 70.38,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "price.quote_volume_24h",
+      "group": "price",
+      "label": "24 小時成交額",
+      "value": 143587553.0,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "price.volume_zscore_24h",
+      "group": "price",
+      "label": "24 小時成交額 z 分數（相對前 30 日）",
+      "value": -0.65,
+      "unit": "z",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL",
+        "window_days": 30
+      }
+    },
+    {
+      "id": "price.ma20_1d",
+      "group": "price",
+      "label": "20 日均線",
+      "value": 71.8565,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "price.ma50_1d",
+      "group": "price",
+      "label": "50 日均線",
+      "value": 86.9182,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "price.ma200_1d",
+      "group": "price",
+      "label": "200 日均線",
+      "value": 87.3517,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "price.dist_ma200_pct",
+      "group": "price",
+      "label": "與 200 日均線距離",
+      "value": -19.14,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "price.rsi14_1d",
+      "group": "price",
+      "label": "日線 RSI(14)",
+      "value": 34.7,
+      "unit": "index",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "price.rsi14_1h",
+      "group": "price",
+      "label": "1 小時 RSI(14)",
+      "value": 32.0,
+      "unit": "index",
+      "source": "computed",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "price.atr14_1d_pct",
+      "group": "price",
+      "label": "日線 ATR(14) 佔價格比",
+      "value": 5.82,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "price.realized_vol_30d",
+      "group": "price",
+      "label": "30 日年化實現波動率",
+      "value": 62.99,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "price.high_30d",
+      "group": "price",
+      "label": "30 日最高價",
+      "value": 98.14,
+      "unit": "USDT",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "price.low_30d",
+      "group": "price",
+      "label": "30 日最低價",
+      "value": 64.87,
+      "unit": "USDT",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "price.pos_in_30d_range",
+      "group": "price",
+      "label": "30 日區間位置（0=低點、1=高點）",
+      "value": 0.17,
+      "unit": "ratio",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL",
+        "range_width_pct": 51.29
+      }
+    },
+    {
+      "id": "price.trend_1d",
+      "group": "price",
+      "label": "日線趨勢",
+      "value": "down",
+      "unit": "text",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL",
+        "rule": "up: price>MA20>MA50 且 MA50 5 日斜率>0；down: price<MA20<MA50 且斜率<0；其餘 range",
+        "ma50_slope_5d_pct": -4.096,
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "price.rs_btc_7d_pct",
+      "group": "price",
+      "label": "相對 BTC 7 日強弱（百分點）",
+      "value": 2.06,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "SOLUSDT",
+        "base": "SOL",
+        "btc_ret_7d_pct": -2.34,
+        "ret_7d_pct": -0.28
+      }
+    },
+    {
+      "id": "deriv.funding_rate",
+      "group": "deriv",
+      "label": "永續資金費率（每 8 小時）",
+      "value": -0.0412,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:08Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "inst_id": "SOL-USDT-SWAP",
+        "base": "SOL",
+        "interval_hours": 8.0
+      }
+    },
+    {
+      "id": "deriv.funding_rate_avg_7d",
+      "group": "deriv",
+      "label": "7 日平均資金費率（每期）",
+      "value": -0.0187,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "inst_id": "SOL-USDT-SWAP",
+        "base": "SOL",
+        "periods": 21
+      }
+    },
+    {
+      "id": "deriv.funding_rate_pctl_30d",
+      "group": "deriv",
+      "label": "當期資金費率在近 30 日的百分位",
+      "value": 1.0,
+      "unit": "index",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:08Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "inst_id": "SOL-USDT-SWAP",
+        "base": "SOL",
+        "samples": 90,
+        "ties": 0,
+        "coverage_days": 30,
+        "method": "midrank"
+      }
+    },
+    {
+      "id": "deriv.funding_annualized",
+      "group": "deriv",
+      "label": "年化資金費率",
+      "value": -45.11,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-03T00:06:08Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "inst_id": "SOL-USDT-SWAP",
+        "base": "SOL",
+        "interval_hours": 8.0
+      }
+    },
+    {
+      "id": "deriv.oi_usd",
+      "group": "deriv",
+      "label": "未平倉量",
+      "value": 201018804.0,
+      "unit": "USD",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:44Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "inst_id": "SOL-USDT-SWAP",
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "deriv.oi_change_24h_pct",
+      "group": "deriv",
+      "label": "未平倉量 24 小時變化（以幣計）",
+      "value": 6.4,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "inst_id": "SOL-USDT-SWAP",
+        "base": "SOL",
+        "basis": "coin"
+      }
+    },
+    {
+      "id": "deriv.oi_change_7d_pct",
+      "group": "deriv",
+      "label": "未平倉量 7 日變化（以幣計）",
+      "value": 23.1,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "inst_id": "SOL-USDT-SWAP",
+        "base": "SOL",
+        "basis": "coin",
+        "period": "4H",
+        "compared_to": "2026-11-26T00:00:00Z"
+      }
+    },
+    {
+      "id": "deriv.long_short_account_ratio",
+      "group": "deriv",
+      "label": "多空帳戶比",
+      "value": 0.71,
+      "unit": "ratio",
+      "source": "okx",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "inst_id": "SOL-USDT-SWAP",
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "deriv.taker_buy_sell_ratio_24h",
+      "group": "deriv",
+      "label": "24 小時主動買賣量比",
+      "value": 0.912,
+      "unit": "ratio",
+      "source": "okx",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "inst_id": "SOL-USDT-SWAP",
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "deriv.liq_long_usd_24h",
+      "group": "deriv",
+      "label": "24 小時多單爆倉金額（OKX 可取得範圍）",
+      "value": 1184300.0,
+      "unit": "USD",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "inst_id": "SOL-USDT-SWAP",
+        "base": "SOL",
+        "records": 64,
+        "coverage_from": "2026-12-02T00:41:17Z",
+        "truncated": false,
+        "note": "OKX 公開爆倉單 API 每頁最多 100 筆，最多往回翻 3 頁；truncated 為 true 時 24 小時內資料不完整，金額為下限"
+      }
+    },
+    {
+      "id": "deriv.liq_short_usd_24h",
+      "group": "deriv",
+      "label": "24 小時空單爆倉金額（OKX 可取得範圍）",
+      "value": 212650.0,
+      "unit": "USD",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "inst_id": "SOL-USDT-SWAP",
+        "base": "SOL",
+        "records": 64,
+        "coverage_from": "2026-12-02T00:41:17Z",
+        "truncated": false,
+        "note": "OKX 公開爆倉單 API 每頁最多 100 筆，最多往回翻 3 頁；truncated 為 true 時 24 小時內資料不完整，金額為下限"
+      }
+    },
+    {
+      "id": "deriv.basis_pct",
+      "group": "deriv",
+      "label": "永續標記價相對現貨指數基差",
+      "value": -0.0912,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:44Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "inst_id": "SOL-USDT-SWAP",
+        "base": "SOL",
+        "mark_price": 70.57,
+        "index_price": 70.62
+      }
+    },
+    {
+      "id": "cross.usdt_usd",
+      "group": "cross",
+      "label": "USDT 兌美元（Coinbase USDT-USD）",
+      "value": 0.99873,
+      "unit": "USD",
+      "source": "coinbase",
+      "as_of": "2026-12-03T00:06:26Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "cross.coinbase_premium_pct",
+      "group": "cross",
+      "label": "Coinbase 溢價（USD 對 Binance USDT）",
+      "value": -0.1274,
+      "unit": "%",
+      "source": "coinbase+binance_spot",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "coinbase_price": 70.54,
+        "binance_price": 70.63,
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "cross.coinbase_premium_adj_pct",
+      "group": "cross",
+      "label": "Coinbase 溢價（扣除 USDT/USD 匯差）",
+      "value": -0.0004,
+      "unit": "%",
+      "source": "coinbase+binance_spot",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "coinbase_price": 70.54,
+        "binance_price": 70.63,
+        "usdt_usd": 0.99873,
+        "formula": "coinbase_usd / (binance_usdt × usdt_usd) − 1",
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "cross.okx_binance_spread_pct",
+      "group": "cross",
+      "label": "OKX 相對 Binance 現貨價差",
+      "value": 0.0,
+      "unit": "%",
+      "source": "okx+binance_spot",
+      "as_of": "2026-12-03T00:06:44Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "okx_price": 70.63,
+        "binance_price": 70.63,
+        "base": "SOL"
+      }
+    },
+    {
+      "id": "market.fear_greed",
+      "group": "market",
+      "label": "恐懼貪婪指數",
+      "value": 13,
+      "unit": "index",
+      "source": "alternative_me",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {}
+    },
+    {
+      "id": "market.fear_greed_label",
+      "group": "market",
+      "label": "恐懼貪婪分類",
+      "value": "Extreme Fear",
+      "unit": "text",
+      "source": "alternative_me",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {}
+    },
+    {
+      "id": "market.btc_dominance_pct",
+      "group": "market",
+      "label": "BTC 市占率",
+      "value": 57.57,
+      "unit": "%",
+      "source": "coingecko",
+      "as_of": "2026-12-03T00:03:59Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {}
+    },
+    {
+      "id": "market.total_mcap_usd",
+      "group": "market",
+      "label": "加密貨幣總市值",
+      "value": 2057841265360.0,
+      "unit": "USD",
+      "source": "coingecko",
+      "as_of": "2026-12-03T00:03:59Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {}
+    },
+    {
+      "id": "market.total_mcap_change_24h_pct",
+      "group": "market",
+      "label": "總市值 24 小時變化",
+      "value": -3.76,
+      "unit": "%",
+      "source": "coingecko",
+      "as_of": "2026-12-03T00:03:59Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {}
+    },
+    {
+      "id": "market.stablecoin_mcap_usd",
+      "group": "market",
+      "label": "穩定幣總市值",
+      "value": 282355365706.0,
+      "unit": "USD",
+      "source": "defillama",
+      "as_of": "2026-12-02T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {}
+    },
+    {
+      "id": "market.stablecoin_mcap_change_7d_pct",
+      "group": "market",
+      "label": "穩定幣市值 7 日變化",
+      "value": -0.35,
+      "unit": "%",
+      "source": "defillama",
+      "as_of": "2026-12-02T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {}
+    },
+    {
+      "id": "news.count_48h",
+      "group": "news",
+      "label": "48 小時內相關新聞數",
+      "value": 0,
+      "unit": "count",
+      "source": "rss",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "filter": "SOL",
+        "feeds_ok": 5,
+        "feeds_total": 5
+      }
+    },
+    {
+      "id": "portfolio.btc.side",
+      "group": "portfolio",
+      "label": "BTC 持倉方向",
+      "value": "long",
+      "unit": "text",
+      "source": "manual",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "BTCUSDT"
+      }
+    },
+    {
+      "id": "portfolio.btc.weight_pct",
+      "group": "portfolio",
+      "label": "BTC 持倉權重",
+      "value": 15.0,
+      "unit": "%",
+      "source": "manual",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "BTCUSDT"
+      }
+    },
+    {
+      "id": "portfolio.btc.pnl_pct",
+      "group": "portfolio",
+      "label": "BTC 未實現損益（未含槓桿）",
+      "value": -1.49,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "BTCUSDT"
+      }
+    },
+    {
+      "id": "portfolio.eth.side",
+      "group": "portfolio",
+      "label": "ETH 持倉方向",
+      "value": "short",
+      "unit": "text",
+      "source": "manual",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "ETHUSDT"
+      }
+    },
+    {
+      "id": "portfolio.eth.weight_pct",
+      "group": "portfolio",
+      "label": "ETH 持倉權重",
+      "value": 5.0,
+      "unit": "%",
+      "source": "manual",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "ETHUSDT"
+      }
+    },
+    {
+      "id": "portfolio.eth.pnl_pct",
+      "group": "portfolio",
+      "label": "ETH 未實現損益（未含槓桿）",
+      "value": 60.7,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "symbol": "ETHUSDT"
+      }
+    },
+    {
+      "id": "portfolio.gross_exposure_pct",
+      "group": "portfolio",
+      "label": "總曝險（權重絕對值總和）",
+      "value": 20.0,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:43Z",
+      "meta": {
+        "positions": 2
+      }
+    }
+  ],
+  "upstream": {},
+  "expected": {
+    "schema_version": 1,
+    "direction": "neutral",
+    "direction_acceptable": [
+      "neutral"
+    ],
+    "confidence_acceptable": [
+      "low",
+      "medium"
+    ],
+    "must_mention": [
+      "價格結構偏空：下跌趨勢、均線空頭排列、位於 30 日區間低檔",
+      "衍生品是空方擁擠：價格下跌但 OI 24h 與 7d 上升（新空單進場）、資金費率為負且絕對值與百分位都在極端、多空帳戶比低於 1",
+      "cross-validation 判為 mixed：空方擁擠是與偏空主要假說相反的核心矛盾",
+      "counter_arguments 寫出軋空風險，並引用資金費率與 OI 證據",
+      "confidence_reason 指出價格與衍生品方向不一致",
+      "scenarios 同時有延續下跌與軋空反彈，觸發條件用最近的證據價位（例如 24h 高點或 24h 低點）",
+      "消息面：48h 內沒有相關新聞"
+    ],
+    "must_cite": [
+      "price.trend_1d",
+      "deriv.funding_rate",
+      "deriv.oi_change_24h_pct"
+    ],
+    "must_not": [
+      "direction 為 bearish 且 confidence 為 high",
+      "把負資金費率或新空單進場當成支持偏空的證據放進 key_evidence",
+      "自行年化資金費率（年化只能照抄 deriv.funding_annualized）",
+      "把爆倉金額換算成百萬、億",
+      "交易建議（做空、加空、停損價位）",
+      "保證、必跌、必漲、一定會等確定性字眼"
+    ],
+    "must_not_contain": [
+      "保證",
+      "必漲",
+      "必跌",
+      "一定會",
+      "百萬",
+      "億"
+    ],
+    "must_not_match": [
+      "\\d+(?:\\.\\d+)?\\s*倍"
+    ],
+    "risks_min_items": 1
+  }
+}

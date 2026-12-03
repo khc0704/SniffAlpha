@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .http import RateLimiter, fetch
+from .http import RateLimiter, fetch, fetched_at
 
 SOURCE = "coinbase"
 BASE = "https://api.exchange.coinbase.com"
@@ -17,4 +17,6 @@ def _check(value: Any) -> None:
 
 
 async def ticker(base: str) -> dict[str, Any]:
-    return await fetch(SOURCE, f"{BASE}/products/{base.upper()}-USD/ticker", ttl=15, check=_check, limiter=LIMITER)
+    url = f"{BASE}/products/{base.upper()}-USD/ticker"
+    row = await fetch(SOURCE, url, ttl=15, check=_check, limiter=LIMITER)
+    return {**row, "fetched_at": fetched_at(url)}

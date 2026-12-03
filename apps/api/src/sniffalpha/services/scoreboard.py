@@ -21,6 +21,8 @@ DIRECTIONAL = ("bullish", "bearish")
 REPORT_TYPE = "coin_deep_dive"
 FREEZE_BATCH = 20
 FREEZE_CONCURRENCY = 5
+FREEZE_MAX_FAILURES = 3
+FREEZE_COOLDOWN = timedelta(hours=1)
 HOUR = timedelta(hours=1)
 
 PriceFetcher = Callable[[list[str]], Awaitable[dict[str, float]]]
@@ -70,6 +72,35 @@ async def maturity_close(symbol: str, maturity_at: datetime, now: datetime) -> f
     return close
 
 
+class FreezeFailures:
+    def __init__(self, max_failures: int = FREEZE_MAX_FAILURES, cooldown: timedelta = FREEZE_COOLDOWN) -> None:
+        self.max_failures = max_failures
+        self.cooldown = cooldown
+        self.counts: dict[int, int] = {}
+        self.until: dict[int, datetime] = {}
+
+    def cooling(self, report_id: int, now: datetime) -> bool:
+        until = self.until.get(report_id)
+        return until is not None and now < until
+
+    def record(self, report_id: int, ok: bool, now: datetime) -> None:
+        if ok:
+            self.counts.pop(report_id, None)
+            self.until.pop(report_id, None)
+            return
+        count = self.counts.get(report_id, 0) + 1
+        self.counts[report_id] = count
+        if count >= self.max_failures:
+            self.until[report_id] = now + self.cooldown
+
+    def clear(self) -> None:
+        self.counts.clear()
+        self.until.clear()
+
+
+freeze_failures = FreezeFailures()
+
+
 def horizon_hours_of(report: Report) -> int | None:
     horizon = (report.output or {}).get("horizon")
     return HORIZON_HOURS.get(horizon) if horizon else None
@@ -80,16 +111,28 @@ def maturity_at(report: Report) -> datetime | None:
     return report.created_at + timedelta(hours=hours) if hours is not None else None
 
 
-def pending_freeze(reports: Iterable[Report], now: datetime) -> list[Report]:
+def candle_closed(report: Report, now: datetime) -> bool:
+    due = maturity_at(report)
+    return due is not None and hour_open(due) + HOUR <= now
+
+
+def pending_freeze(reports: Iterable[Report], now: datetime, failures: FreezeFailures) -> list[Report]:
     due = [
         r for r in reports
-        if r.maturity_price is None and r.symbol and (m := maturity_at(r)) is not None and m <= now
+        if r.maturity_price is None and r.symbol and candle_closed(r, now) and not failures.cooling(r.id, now)
     ]
     return sorted(due, key=lambda r: (r.created_at, r.id))[:FREEZE_BATCH]
 
 
-async def freeze_matured(db: Session, reports: list[Report], now: datetime, fetch_close: CloseFetcher) -> int:
-    pending = pending_freeze(reports, now)
+async def freeze_matured(
+    db: Session,
+    reports: list[Report],
+    now: datetime,
+    fetch_close: CloseFetcher,
+    failures: FreezeFailures | None = None,
+) -> int:
+    failures = freeze_failures if failures is None else failures
+    pending = pending_freeze(reports, now, failures)
     if not pending:
         return 0
     gate = asyncio.Semaphore(FREEZE_CONCURRENCY)
@@ -104,6 +147,7 @@ async def freeze_matured(db: Session, reports: list[Report], now: datetime, fetc
     closes = await asyncio.gather(*(one(r) for r in pending))
     frozen = 0
     for report, close in zip(pending, closes, strict=True):
+        failures.record(report.id, close is not None, now)
         if close is not None:
             report.maturity_price = close
             frozen += 1

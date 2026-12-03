@@ -113,6 +113,13 @@ def sources() -> Iterator[respx.MockRouter]:
             limit = int(request.url.params.get("limit", "500"))
             return httpx.Response(200, json=_shift_klines(rows)[-limit:])
 
+        def book_ticker(request: httpx.Request) -> httpx.Response:
+            sym = request.url.params.get("symbol")
+            rows = [t for t in load("bn_tickers.json") if t["symbol"] == sym]
+            if not rows:
+                return httpx.Response(400, json={"code": -1121, "msg": "Invalid symbol."})
+            return httpx.Response(200, json={k: rows[0][k] for k in ("symbol", "bidPrice", "askPrice")})
+
         def ticker(request: httpx.Request) -> httpx.Response:
             if "symbols" in request.url.params:
                 wanted = json.loads(request.url.params["symbols"])
@@ -128,6 +135,7 @@ def sources() -> Iterator[respx.MockRouter]:
 
         mock.get("https://data-api.binance.vision/api/v3/klines").mock(side_effect=klines)
         mock.get("https://data-api.binance.vision/api/v3/ticker/24hr").mock(side_effect=ticker)
+        mock.get("https://data-api.binance.vision/api/v3/ticker/bookTicker").mock(side_effect=book_ticker)
         mock.get("https://data-api.binance.vision/api/v3/exchangeInfo").respond(json=load("bn_exchange_info.json"))
 
         def funding(request: httpx.Request) -> httpx.Response:

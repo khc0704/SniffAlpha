@@ -285,12 +285,20 @@ async def _run_agent_case(session: _Session, name: str, result: CaseResult) -> t
         result.error = f"找不到 agent：{name}"
         return None
     session.outputs = {}
+
+    async def run_stage_skill(skill_name: str) -> None:
+        skill = session.lib.skill(skill_name)
+        if skill is None:
+            result.skip(f"skill.{skill_name}", "找不到 SKILL.md，與報告流程相同略過")
+            return
+        try:
+            session.outputs[skill_name] = await session.generate(skill, "SkillOutput")
+        except ProviderError as exc:
+            result.add(f"skill.{skill_name}", False, str(exc)[:200])
+
     for stage in agent.stages:
-        if stage.kind == "synthesis":
-            continue
-        skills = [s for s in (session.lib.skill(n) for n in stage.skills) if s is not None]
-        outputs = await asyncio.gather(*(session.generate(s, "SkillOutput") for s in skills))
-        session.outputs.update({s.name: o for s, o in zip(skills, outputs, strict=True)})
+        if stage.kind != "synthesis":
+            await asyncio.gather(*(run_stage_skill(n) for n in stage.skills))
     writer_name = agent.synthesis_skill or WRITER
     writer = session.lib.skill(writer_name) or Skill(
         name=writer_name, version="builtin", description="", evidence_groups=[], inputs_from_skills=[],

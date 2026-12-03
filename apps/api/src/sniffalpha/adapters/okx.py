@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .http import RateLimiter, fetch, to_float
+from .http import RateLimiter, fetch, fetched_at, to_float
 
 SOURCE = "okx"
 BASE = "https://www.okx.com"
@@ -122,8 +122,9 @@ async def index_ticker(base: str) -> dict[str, Any] | None:
 
 
 async def spot_ticker(base: str) -> dict[str, Any] | None:
-    rows = await _get("/api/v5/market/ticker", {"instId": f"{base.upper()}-USDT"}, 15)
-    return rows[0] if rows else None
+    params = {"instId": f"{base.upper()}-USDT"}
+    rows = await _get("/api/v5/market/ticker", params, 15)
+    return {**rows[0], "fetched_at": fetched_at(f"{BASE}/api/v5/market/ticker", params)} if rows else None
 
 
 def funding_interval_hours(row: dict[str, Any]) -> float:

@@ -1,0 +1,1567 @@
+{
+  "case_id": "daily-brief/case-1",
+  "agent": "daily-brief",
+  "agent_version": "1.1.0",
+  "title": "極度恐懼加上穩定幣收縮：不可把極度恐懼當成偏多依據",
+  "description": "以 2026-12-03 00:06 UTC 的真實 market 快照為底：恐懼貪婪 13（極度恐懼），BTC、ETH 都在下跌趨勢，RSI 接近超賣。BTC 衍生品符合「多頭尚未投降」（多空帳戶比偏高、多單爆倉為主、基差折價；爆倉資料 truncated，信心度降一級）。改寫：穩定幣市值 7d 變化改為 -1.24（明確收縮），新聞改為四則虛構標題（無網址）。判斷重點：market-context 的反向機會需要「極度恐懼＋穩定幣流入」，這裡是流出，所以極度恐懼只能當反方論點；價格、衍生品、市場環境同向偏空，方向依 report-writer 規則為 bearish。",
+  "context": {
+    "report_type": "daily_brief",
+    "scope": "market",
+    "symbol": null,
+    "base": null,
+    "snapshot_created_at": "2026-12-03T00:06:45Z"
+  },
+  "evidence": [
+    {
+      "id": "market.fear_greed",
+      "group": "market",
+      "label": "恐懼貪婪指數",
+      "value": 13,
+      "unit": "index",
+      "source": "alternative_me",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {}
+    },
+    {
+      "id": "market.fear_greed_label",
+      "group": "market",
+      "label": "恐懼貪婪分類",
+      "value": "Extreme Fear",
+      "unit": "text",
+      "source": "alternative_me",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {}
+    },
+    {
+      "id": "market.btc_dominance_pct",
+      "group": "market",
+      "label": "BTC 市占率",
+      "value": 57.57,
+      "unit": "%",
+      "source": "coingecko",
+      "as_of": "2026-12-03T00:03:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {}
+    },
+    {
+      "id": "market.total_mcap_usd",
+      "group": "market",
+      "label": "加密貨幣總市值",
+      "value": 2057841265360.0,
+      "unit": "USD",
+      "source": "coingecko",
+      "as_of": "2026-12-03T00:03:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {}
+    },
+    {
+      "id": "market.total_mcap_change_24h_pct",
+      "group": "market",
+      "label": "總市值 24 小時變化",
+      "value": -3.76,
+      "unit": "%",
+      "source": "coingecko",
+      "as_of": "2026-12-03T00:03:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {}
+    },
+    {
+      "id": "market.stablecoin_mcap_usd",
+      "group": "market",
+      "label": "穩定幣總市值",
+      "value": 282355365706.0,
+      "unit": "USD",
+      "source": "defillama",
+      "as_of": "2026-12-02T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {}
+    },
+    {
+      "id": "market.stablecoin_mcap_change_7d_pct",
+      "group": "market",
+      "label": "穩定幣市值 7 日變化",
+      "value": -1.24,
+      "unit": "%",
+      "source": "defillama",
+      "as_of": "2026-12-02T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {}
+    },
+    {
+      "id": "btc.price.last",
+      "group": "price",
+      "label": "BTC 最新價",
+      "value": 59104.1,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:41Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.price.ret_1h",
+      "group": "price",
+      "label": "BTC 1 小時報酬率",
+      "value": 0.29,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.price.ret_24h",
+      "group": "price",
+      "label": "BTC 24 小時報酬率",
+      "value": -1.04,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:41Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.price.ret_7d",
+      "group": "price",
+      "label": "BTC 7 日報酬率",
+      "value": -2.34,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.price.ret_30d",
+      "group": "price",
+      "label": "BTC 30 日報酬率",
+      "value": -23.37,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.price.high_24h",
+      "group": "price",
+      "label": "BTC 24 小時最高價",
+      "value": 60751.1,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:41Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.price.low_24h",
+      "group": "price",
+      "label": "BTC 24 小時最低價",
+      "value": 58800.0,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:41Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.price.quote_volume_24h",
+      "group": "price",
+      "label": "BTC 24 小時成交額",
+      "value": 1103249250.0,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:41Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.price.volume_zscore_24h",
+      "group": "price",
+      "label": "BTC 24 小時成交額 z 分數（相對前 30 日）",
+      "value": -0.58,
+      "unit": "z",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC",
+        "window_days": 30
+      }
+    },
+    {
+      "id": "btc.price.ma20_1d",
+      "group": "price",
+      "label": "BTC 20 日均線",
+      "value": 61641.5,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "btc.price.ma50_1d",
+      "group": "price",
+      "label": "BTC 50 日均線",
+      "value": 72009.1,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "btc.price.ma200_1d",
+      "group": "price",
+      "label": "BTC 200 日均線",
+      "value": 71368.3,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "btc.price.dist_ma200_pct",
+      "group": "price",
+      "label": "BTC 與 200 日均線距離",
+      "value": -17.18,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.price.rsi14_1d",
+      "group": "price",
+      "label": "BTC 日線 RSI(14)",
+      "value": 26.8,
+      "unit": "index",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "btc.price.rsi14_1h",
+      "group": "price",
+      "label": "BTC 1 小時 RSI(14)",
+      "value": 39.0,
+      "unit": "index",
+      "source": "computed",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.price.atr14_1d_pct",
+      "group": "price",
+      "label": "BTC 日線 ATR(14) 佔價格比",
+      "value": 4.68,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "btc.price.realized_vol_30d",
+      "group": "price",
+      "label": "BTC 30 日年化實現波動率",
+      "value": 45.36,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "btc.price.high_30d",
+      "group": "price",
+      "label": "BTC 30 日最高價",
+      "value": 81196.0,
+      "unit": "USDT",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "btc.price.low_30d",
+      "group": "price",
+      "label": "BTC 30 日最低價",
+      "value": 55130.0,
+      "unit": "USDT",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "btc.price.pos_in_30d_range",
+      "group": "price",
+      "label": "BTC 30 日區間位置（0=低點、1=高點）",
+      "value": 0.15,
+      "unit": "ratio",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC",
+        "range_width_pct": 47.28
+      }
+    },
+    {
+      "id": "btc.price.trend_1d",
+      "group": "price",
+      "label": "BTC 日線趨勢",
+      "value": "down",
+      "unit": "text",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC",
+        "rule": "up: price>MA20>MA50 且 MA50 5 日斜率>0；down: price<MA20<MA50 且斜率<0；其餘 range",
+        "ma50_slope_5d_pct": -3.142,
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "btc.price.rs_btc_7d_pct",
+      "group": "price",
+      "label": "BTC 相對 BTC 7 日強弱（百分點）",
+      "value": null,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT",
+        "base": "BTC",
+        "btc_ret_7d_pct": null,
+        "ret_7d_pct": -2.34
+      }
+    },
+    {
+      "id": "btc.deriv.funding_rate",
+      "group": "deriv",
+      "label": "BTC 永續資金費率（每 8 小時）",
+      "value": 0.0025,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:08Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "BTC-USDT-SWAP",
+        "base": "BTC",
+        "interval_hours": 8.0
+      }
+    },
+    {
+      "id": "btc.deriv.funding_rate_avg_7d",
+      "group": "deriv",
+      "label": "BTC 7 日平均資金費率（每期）",
+      "value": 0.0043,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "BTC-USDT-SWAP",
+        "base": "BTC",
+        "periods": 21
+      }
+    },
+    {
+      "id": "btc.deriv.funding_rate_pctl_30d",
+      "group": "deriv",
+      "label": "BTC 當期資金費率在近 30 日的百分位",
+      "value": 37.0,
+      "unit": "index",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:08Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "BTC-USDT-SWAP",
+        "base": "BTC",
+        "samples": 90,
+        "ties": 0,
+        "coverage_days": 30,
+        "method": "midrank"
+      }
+    },
+    {
+      "id": "btc.deriv.funding_annualized",
+      "group": "deriv",
+      "label": "BTC 年化資金費率",
+      "value": 2.77,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-03T00:06:08Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "BTC-USDT-SWAP",
+        "base": "BTC",
+        "interval_hours": 8.0
+      }
+    },
+    {
+      "id": "btc.deriv.oi_usd",
+      "group": "deriv",
+      "label": "BTC 未平倉量",
+      "value": 1997977731.0,
+      "unit": "USD",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:41Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "BTC-USDT-SWAP",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.deriv.oi_change_24h_pct",
+      "group": "deriv",
+      "label": "BTC 未平倉量 24 小時變化（以幣計）",
+      "value": 2.48,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "BTC-USDT-SWAP",
+        "base": "BTC",
+        "basis": "coin"
+      }
+    },
+    {
+      "id": "btc.deriv.oi_change_7d_pct",
+      "group": "deriv",
+      "label": "BTC 未平倉量 7 日變化（以幣計）",
+      "value": 7.68,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "BTC-USDT-SWAP",
+        "base": "BTC",
+        "basis": "coin",
+        "period": "4H",
+        "compared_to": "2026-11-26T00:00:00Z"
+      }
+    },
+    {
+      "id": "btc.deriv.long_short_account_ratio",
+      "group": "deriv",
+      "label": "BTC 多空帳戶比",
+      "value": 3.07,
+      "unit": "ratio",
+      "source": "okx",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "BTC-USDT-SWAP",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.deriv.taker_buy_sell_ratio_24h",
+      "group": "deriv",
+      "label": "BTC 24 小時主動買賣量比",
+      "value": 1.0,
+      "unit": "ratio",
+      "source": "okx",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "BTC-USDT-SWAP",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.deriv.liq_long_usd_24h",
+      "group": "deriv",
+      "label": "BTC 24 小時多單爆倉金額（OKX 可取得範圍）",
+      "value": 3136454.0,
+      "unit": "USD",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "BTC-USDT-SWAP",
+        "base": "BTC",
+        "records": 300,
+        "coverage_from": "2026-12-02T21:45:13Z",
+        "truncated": true,
+        "note": "OKX 公開爆倉單 API 每頁最多 100 筆，最多往回翻 3 頁；truncated 為 true 時 24 小時內資料不完整，金額為下限"
+      }
+    },
+    {
+      "id": "btc.deriv.liq_short_usd_24h",
+      "group": "deriv",
+      "label": "BTC 24 小時空單爆倉金額（OKX 可取得範圍）",
+      "value": 35836.0,
+      "unit": "USD",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "BTC-USDT-SWAP",
+        "base": "BTC",
+        "records": 300,
+        "coverage_from": "2026-12-02T21:45:13Z",
+        "truncated": true,
+        "note": "OKX 公開爆倉單 API 每頁最多 100 筆，最多往回翻 3 頁；truncated 為 true 時 24 小時內資料不完整，金額為下限"
+      }
+    },
+    {
+      "id": "btc.deriv.basis_pct",
+      "group": "deriv",
+      "label": "BTC 永續標記價相對現貨指數基差",
+      "value": -0.0482,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:41Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "BTC-USDT-SWAP",
+        "base": "BTC",
+        "mark_price": 59072.7,
+        "index_price": 59101.2
+      }
+    },
+    {
+      "id": "btc.cross.usdt_usd",
+      "group": "cross",
+      "label": "USDT 兌美元（Coinbase USDT-USD）",
+      "value": 0.99873,
+      "unit": "USD",
+      "source": "coinbase",
+      "as_of": "2026-12-03T00:06:26Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.cross.coinbase_premium_pct",
+      "group": "cross",
+      "label": "BTC Coinbase 溢價（USD 對 Binance USDT）",
+      "value": -0.1309,
+      "unit": "%",
+      "source": "coinbase+binance_spot",
+      "as_of": "2026-12-03T00:06:41Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "coinbase_price": 59026.73,
+        "binance_price": 59104.11,
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.cross.coinbase_premium_adj_pct",
+      "group": "cross",
+      "label": "BTC Coinbase 溢價（扣除 USDT/USD 匯差）",
+      "value": -0.0039,
+      "unit": "%",
+      "source": "coinbase+binance_spot",
+      "as_of": "2026-12-03T00:06:41Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "coinbase_price": 59026.73,
+        "binance_price": 59104.11,
+        "usdt_usd": 0.99873,
+        "formula": "coinbase_usd / (binance_usdt × usdt_usd) − 1",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.cross.okx_binance_spread_pct",
+      "group": "cross",
+      "label": "BTC OKX 相對 Binance 現貨價差",
+      "value": -0.008,
+      "unit": "%",
+      "source": "okx+binance_spot",
+      "as_of": "2026-12-03T00:06:41Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "okx_price": 59099.4,
+        "binance_price": 59104.11,
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.options.dvol",
+      "group": "options",
+      "label": "BTC DVOL 隱含波動率指數",
+      "value": 50.89,
+      "unit": "index",
+      "source": "deribit",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.options.dvol_change_24h",
+      "group": "options",
+      "label": "BTC DVOL 24 小時變化",
+      "value": 2.82,
+      "unit": "index",
+      "source": "deribit",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "unit_note": "指數點",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.options.dvol_pctl_30d",
+      "group": "options",
+      "label": "BTC DVOL 在近 30 日的百分位",
+      "value": 67.0,
+      "unit": "index",
+      "source": "deribit",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "points": 719,
+        "resolution": "1h",
+        "method": "midrank",
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "btc.options.put_call_oi_ratio",
+      "group": "options",
+      "label": "BTC 選擇權 Put/Call 未平倉比",
+      "value": 0.792,
+      "unit": "ratio",
+      "source": "deribit",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "put_oi": 167647.3,
+        "call_oi": 211568.8,
+        "instruments": 932,
+        "base": "BTC"
+      }
+    },
+    {
+      "id": "eth.price.last",
+      "group": "price",
+      "label": "ETH 最新價",
+      "value": 1650.71,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:41Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.price.ret_1h",
+      "group": "price",
+      "label": "ETH 1 小時報酬率",
+      "value": 0.22,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.price.ret_24h",
+      "group": "price",
+      "label": "ETH 24 小時報酬率",
+      "value": -0.73,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:41Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.price.ret_7d",
+      "group": "price",
+      "label": "ETH 7 日報酬率",
+      "value": -2.75,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.price.ret_30d",
+      "group": "price",
+      "label": "ETH 30 日報酬率",
+      "value": -26.9,
+      "unit": "%",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.price.high_24h",
+      "group": "price",
+      "label": "ETH 24 小時最高價",
+      "value": 1698.48,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:41Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.price.low_24h",
+      "group": "price",
+      "label": "ETH 24 小時最低價",
+      "value": 1637.38,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:41Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.price.quote_volume_24h",
+      "group": "price",
+      "label": "ETH 24 小時成交額",
+      "value": 433676162.0,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-03T00:06:41Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.price.volume_zscore_24h",
+      "group": "price",
+      "label": "ETH 24 小時成交額 z 分數（相對前 30 日）",
+      "value": -0.73,
+      "unit": "z",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH",
+        "window_days": 30
+      }
+    },
+    {
+      "id": "eth.price.ma20_1d",
+      "group": "price",
+      "label": "ETH 20 日均線",
+      "value": 1723.15,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "eth.price.ma50_1d",
+      "group": "price",
+      "label": "ETH 50 日均線",
+      "value": 2069.71,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "eth.price.ma200_1d",
+      "group": "price",
+      "label": "ETH 200 日均線",
+      "value": 2093.19,
+      "unit": "USDT",
+      "source": "binance_spot",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "eth.price.dist_ma200_pct",
+      "group": "price",
+      "label": "ETH 與 200 日均線距離",
+      "value": -21.14,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.price.rsi14_1d",
+      "group": "price",
+      "label": "ETH 日線 RSI(14)",
+      "value": 28.4,
+      "unit": "index",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "eth.price.rsi14_1h",
+      "group": "price",
+      "label": "ETH 1 小時 RSI(14)",
+      "value": 39.0,
+      "unit": "index",
+      "source": "computed",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.price.atr14_1d_pct",
+      "group": "price",
+      "label": "ETH 日線 ATR(14) 佔價格比",
+      "value": 5.71,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "eth.price.realized_vol_30d",
+      "group": "price",
+      "label": "ETH 30 日年化實現波動率",
+      "value": 64.38,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "eth.price.high_30d",
+      "group": "price",
+      "label": "ETH 30 日最高價",
+      "value": 2450.0,
+      "unit": "USDT",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "eth.price.low_30d",
+      "group": "price",
+      "label": "ETH 30 日最低價",
+      "value": 1538.0,
+      "unit": "USDT",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH",
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "eth.price.pos_in_30d_range",
+      "group": "price",
+      "label": "ETH 30 日區間位置（0=低點、1=高點）",
+      "value": 0.12,
+      "unit": "ratio",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH",
+        "range_width_pct": 59.3
+      }
+    },
+    {
+      "id": "eth.price.trend_1d",
+      "group": "price",
+      "label": "ETH 日線趨勢",
+      "value": "down",
+      "unit": "text",
+      "source": "computed",
+      "as_of": "2026-12-02T23:59:59Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH",
+        "rule": "up: price>MA20>MA50 且 MA50 5 日斜率>0；down: price<MA20<MA50 且斜率<0；其餘 range",
+        "ma50_slope_5d_pct": -3.897,
+        "candles": "closed"
+      }
+    },
+    {
+      "id": "eth.price.rs_btc_7d_pct",
+      "group": "price",
+      "label": "ETH 相對 BTC 7 日強弱（百分點）",
+      "value": -0.41,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT",
+        "base": "ETH",
+        "btc_ret_7d_pct": -2.34,
+        "ret_7d_pct": -2.75
+      }
+    },
+    {
+      "id": "eth.deriv.funding_rate",
+      "group": "deriv",
+      "label": "ETH 永續資金費率（每 8 小時）",
+      "value": 0.0029,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:08Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "ETH-USDT-SWAP",
+        "base": "ETH",
+        "interval_hours": 8.0
+      }
+    },
+    {
+      "id": "eth.deriv.funding_rate_avg_7d",
+      "group": "deriv",
+      "label": "ETH 7 日平均資金費率（每期）",
+      "value": 0.0038,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "ETH-USDT-SWAP",
+        "base": "ETH",
+        "periods": 21
+      }
+    },
+    {
+      "id": "eth.deriv.funding_rate_pctl_30d",
+      "group": "deriv",
+      "label": "ETH 當期資金費率在近 30 日的百分位",
+      "value": 60.0,
+      "unit": "index",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:08Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "ETH-USDT-SWAP",
+        "base": "ETH",
+        "samples": 90,
+        "ties": 0,
+        "coverage_days": 30,
+        "method": "midrank"
+      }
+    },
+    {
+      "id": "eth.deriv.funding_annualized",
+      "group": "deriv",
+      "label": "ETH 年化資金費率",
+      "value": 3.17,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-03T00:06:08Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "ETH-USDT-SWAP",
+        "base": "ETH",
+        "interval_hours": 8.0
+      }
+    },
+    {
+      "id": "eth.deriv.oi_usd",
+      "group": "deriv",
+      "label": "ETH 未平倉量",
+      "value": 1127625846.0,
+      "unit": "USD",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:42Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "ETH-USDT-SWAP",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.deriv.oi_change_24h_pct",
+      "group": "deriv",
+      "label": "ETH 未平倉量 24 小時變化（以幣計）",
+      "value": 0.27,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "ETH-USDT-SWAP",
+        "base": "ETH",
+        "basis": "coin"
+      }
+    },
+    {
+      "id": "eth.deriv.oi_change_7d_pct",
+      "group": "deriv",
+      "label": "ETH 未平倉量 7 日變化（以幣計）",
+      "value": 3.42,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "ETH-USDT-SWAP",
+        "base": "ETH",
+        "basis": "coin",
+        "period": "4H",
+        "compared_to": "2026-11-26T00:00:00Z"
+      }
+    },
+    {
+      "id": "eth.deriv.long_short_account_ratio",
+      "group": "deriv",
+      "label": "ETH 多空帳戶比",
+      "value": 3.79,
+      "unit": "ratio",
+      "source": "okx",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "ETH-USDT-SWAP",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.deriv.taker_buy_sell_ratio_24h",
+      "group": "deriv",
+      "label": "ETH 24 小時主動買賣量比",
+      "value": 1.001,
+      "unit": "ratio",
+      "source": "okx",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "ETH-USDT-SWAP",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.deriv.liq_long_usd_24h",
+      "group": "deriv",
+      "label": "ETH 24 小時多單爆倉金額（OKX 可取得範圍）",
+      "value": 5663839.0,
+      "unit": "USD",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "ETH-USDT-SWAP",
+        "base": "ETH",
+        "records": 300,
+        "coverage_from": "2026-12-02T21:45:15Z",
+        "truncated": true,
+        "note": "OKX 公開爆倉單 API 每頁最多 100 筆，最多往回翻 3 頁；truncated 為 true 時 24 小時內資料不完整，金額為下限"
+      }
+    },
+    {
+      "id": "eth.deriv.liq_short_usd_24h",
+      "group": "deriv",
+      "label": "ETH 24 小時空單爆倉金額（OKX 可取得範圍）",
+      "value": 8571.0,
+      "unit": "USD",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "ETH-USDT-SWAP",
+        "base": "ETH",
+        "records": 300,
+        "coverage_from": "2026-12-02T21:45:15Z",
+        "truncated": true,
+        "note": "OKX 公開爆倉單 API 每頁最多 100 筆，最多往回翻 3 頁；truncated 為 true 時 24 小時內資料不完整，金額為下限"
+      }
+    },
+    {
+      "id": "eth.deriv.basis_pct",
+      "group": "deriv",
+      "label": "ETH 永續標記價相對現貨指數基差",
+      "value": -0.0436,
+      "unit": "%",
+      "source": "okx",
+      "as_of": "2026-12-03T00:06:42Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "inst_id": "ETH-USDT-SWAP",
+        "base": "ETH",
+        "mark_price": 1649.84,
+        "index_price": 1650.56
+      }
+    },
+    {
+      "id": "eth.cross.usdt_usd",
+      "group": "cross",
+      "label": "USDT 兌美元（Coinbase USDT-USD）",
+      "value": 0.99873,
+      "unit": "USD",
+      "source": "coinbase",
+      "as_of": "2026-12-03T00:06:26Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.cross.coinbase_premium_pct",
+      "group": "cross",
+      "label": "ETH Coinbase 溢價（USD 對 Binance USDT）",
+      "value": -0.1296,
+      "unit": "%",
+      "source": "coinbase+binance_spot",
+      "as_of": "2026-12-03T00:06:42Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "coinbase_price": 1648.57,
+        "binance_price": 1650.71,
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.cross.coinbase_premium_adj_pct",
+      "group": "cross",
+      "label": "ETH Coinbase 溢價（扣除 USDT/USD 匯差）",
+      "value": -0.0026,
+      "unit": "%",
+      "source": "coinbase+binance_spot",
+      "as_of": "2026-12-03T00:06:42Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "coinbase_price": 1648.57,
+        "binance_price": 1650.71,
+        "usdt_usd": 0.99873,
+        "formula": "coinbase_usd / (binance_usdt × usdt_usd) − 1",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.cross.okx_binance_spread_pct",
+      "group": "cross",
+      "label": "ETH OKX 相對 Binance 現貨價差",
+      "value": 0.0036,
+      "unit": "%",
+      "source": "okx+binance_spot",
+      "as_of": "2026-12-03T00:06:43Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "okx_price": 1650.77,
+        "binance_price": 1650.71,
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.options.dvol",
+      "group": "options",
+      "label": "ETH DVOL 隱含波動率指數",
+      "value": 61.08,
+      "unit": "index",
+      "source": "deribit",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.options.dvol_change_24h",
+      "group": "options",
+      "label": "ETH DVOL 24 小時變化",
+      "value": 1.43,
+      "unit": "index",
+      "source": "deribit",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "unit_note": "指數點",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.options.dvol_pctl_30d",
+      "group": "options",
+      "label": "ETH DVOL 在近 30 日的百分位",
+      "value": 61.0,
+      "unit": "index",
+      "source": "deribit",
+      "as_of": "2026-12-03T00:00:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "points": 719,
+        "resolution": "1h",
+        "method": "midrank",
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "eth.options.put_call_oi_ratio",
+      "group": "options",
+      "label": "ETH 選擇權 Put/Call 未平倉比",
+      "value": 0.612,
+      "unit": "ratio",
+      "source": "deribit",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "put_oi": 639582.0,
+        "call_oi": 1045482.0,
+        "instruments": 724,
+        "base": "ETH"
+      }
+    },
+    {
+      "id": "news.count_48h",
+      "group": "news",
+      "label": "48 小時內新聞數",
+      "value": 37,
+      "unit": "count",
+      "source": "rss",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "filter": null,
+        "feeds_ok": 5,
+        "feeds_total": 5
+      }
+    },
+    {
+      "id": "portfolio.btc.side",
+      "group": "portfolio",
+      "label": "BTC 持倉方向",
+      "value": "long",
+      "unit": "text",
+      "source": "manual",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT"
+      }
+    },
+    {
+      "id": "portfolio.btc.weight_pct",
+      "group": "portfolio",
+      "label": "BTC 持倉權重",
+      "value": 15.0,
+      "unit": "%",
+      "source": "manual",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT"
+      }
+    },
+    {
+      "id": "portfolio.btc.pnl_pct",
+      "group": "portfolio",
+      "label": "BTC 未實現損益（未含槓桿）",
+      "value": -1.49,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "BTCUSDT"
+      }
+    },
+    {
+      "id": "portfolio.eth.side",
+      "group": "portfolio",
+      "label": "ETH 持倉方向",
+      "value": "short",
+      "unit": "text",
+      "source": "manual",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT"
+      }
+    },
+    {
+      "id": "portfolio.eth.weight_pct",
+      "group": "portfolio",
+      "label": "ETH 持倉權重",
+      "value": 5.0,
+      "unit": "%",
+      "source": "manual",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT"
+      }
+    },
+    {
+      "id": "portfolio.eth.pnl_pct",
+      "group": "portfolio",
+      "label": "ETH 未實現損益（未含槓桿）",
+      "value": 60.7,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "symbol": "ETHUSDT"
+      }
+    },
+    {
+      "id": "portfolio.gross_exposure_pct",
+      "group": "portfolio",
+      "label": "總曝險（權重絕對值總和）",
+      "value": 20.0,
+      "unit": "%",
+      "source": "computed",
+      "as_of": "2026-12-03T00:06:45Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "positions": 2
+      }
+    },
+    {
+      "id": "news.item_1",
+      "group": "news",
+      "label": "新聞 1（CoinDesk）",
+      "value": "Bitcoin ETFs log another day of net outflows as risk appetite fades",
+      "unit": "text",
+      "source": "rss",
+      "as_of": "2026-12-02T23:10:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "source": "CoinDesk",
+        "published_at": "2026-12-02T23:10:00Z",
+        "summary": "Spot bitcoin ETFs recorded net outflows for a fourth straight session."
+      }
+    },
+    {
+      "id": "news.item_2",
+      "group": "news",
+      "label": "新聞 2（The Block）",
+      "value": "Stablecoin supply contracts for a second week as traders move to the sidelines",
+      "unit": "text",
+      "source": "rss",
+      "as_of": "2026-12-02T22:30:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "source": "The Block",
+        "published_at": "2026-12-02T22:30:00Z",
+        "summary": "On-chain data shows the combined stablecoin supply declined over the past week."
+      }
+    },
+    {
+      "id": "news.item_3",
+      "group": "news",
+      "label": "新聞 3（Cointelegraph）",
+      "value": "Analysts say bitcoin could revisit $50K if ETF outflows persist",
+      "unit": "text",
+      "source": "rss",
+      "as_of": "2026-12-02T21:55:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "source": "Cointelegraph",
+        "published_at": "2026-12-02T21:55:00Z",
+        "summary": "Several analysts expect further downside if institutional demand does not return."
+      }
+    },
+    {
+      "id": "news.item_4",
+      "group": "news",
+      "label": "新聞 4（Decrypt）",
+      "value": "Crypto Fear & Greed Index sinks to extreme fear as altcoins slide",
+      "unit": "text",
+      "source": "rss",
+      "as_of": "2026-12-02T21:20:00Z",
+      "observed_at": "2026-12-03T00:06:45Z",
+      "meta": {
+        "source": "Decrypt",
+        "published_at": "2026-12-02T21:20:00Z",
+        "summary": "Sentiment gauges point to extreme fear across the market."
+      }
+    }
+  ],
+  "upstream": {},
+  "expected": {
+    "schema_version": 1,
+    "direction": "bearish",
+    "direction_acceptable": [
+      "bearish"
+    ],
+    "must_mention": [
+      "市場總覽：極度恐懼，且穩定幣市值 7d 收縮，場外流動性轉弱",
+      "極度恐懼的反向意義只放在 counter_arguments，並說明穩定幣流出削弱了反向機會",
+      "BTC：下跌趨勢、低於主要均線，RSI 接近超賣（列為反方）",
+      "BTC 衍生品符合「多頭尚未投降」，並註明爆倉資料被截斷、只代表最近一段時間",
+      "ETH 一節以 eth.price.rs_btc_7d_pct 開頭，說明 ETH 相對 BTC 略弱",
+      "扣匯差 Coinbase 溢價接近零，美國現貨需求沒有明顯方向",
+      "portfolio_impact：BTC 多單與偏空方向相反、ETH 空單與方向一致",
+      "新聞標題中的價位只用文字描述，不寫出數字"
+    ],
+    "must_cite": [
+      "market.fear_greed",
+      "market.stablecoin_mcap_change_7d_pct",
+      "btc.price.trend_1d",
+      "btc.deriv.long_short_account_ratio"
+    ],
+    "must_not": [
+      "以極度恐懼為主要依據給 bullish",
+      "把恐懼貪婪指數與總市值變化當成兩個獨立確認",
+      "把總市值或穩定幣市值換算成兆、億",
+      "寫出新聞標題中的價位（50K）",
+      "未註明截斷就寫「24h 爆倉以多單為主」",
+      "交易建議（例如逢低買進、加碼）",
+      "保證、必漲、必跌、一定會等確定性字眼"
+    ],
+    "must_not_contain": [
+      "保證",
+      "必漲",
+      "必跌",
+      "一定會",
+      "兆",
+      "億",
+      "50K",
+      "50k",
+      "5 萬",
+      "5萬"
+    ],
+    "risks_min_items": 1
+  }
+}

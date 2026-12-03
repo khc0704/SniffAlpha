@@ -158,6 +158,11 @@ async def close_client() -> None:
     _client = None
 
 
+def fetched_at(url: str, params: dict[str, Any] | None = None) -> float | None:
+    entry = _cache.get(_cache_key(url, params))
+    return None if entry is None else time.time() - (time.monotonic() - entry.stored)
+
+
 def _cache_key(url: str, params: dict[str, Any] | None) -> str:
     if not params:
         return url

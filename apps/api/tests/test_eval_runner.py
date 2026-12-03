@@ -216,6 +216,26 @@ def test_agent_case_runs_full_pipeline(llm_dir: Path, capsys: pytest.CaptureFixt
     assert "找不到 agent：no-such-agent" in fail
 
 
+def test_agent_case_continues_after_skill_error(llm_dir: Path, capsys: pytest.CaptureFixture[str],
+                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    add_case(llm_dir, "agents", "coin-deep-dive", {"direction_acceptable": ["bullish", "bearish", "neutral"]})
+    (llm_dir / "skills" / "news-triage" / "SKILL.md").unlink()
+    original = eval_runner._Session.generate
+
+    async def flaky(self, skill, schema_name):
+        if skill.name == "options-sentiment":
+            raise eval_runner.ProviderError("逾時")
+        return await original(self, skill, schema_name)
+
+    monkeypatch.setattr(eval_runner._Session, "generate", flaky)
+    code, lines = run(llm_dir, capsys, "-v")
+    assert code == 1
+    assert lines[0].startswith("FAIL  coin-deep-dive/case-1  direction=")
+    assert "skill.options-sentiment：逾時" in lines[0]
+    assert "skip skill.news-triage 找不到 SKILL.md" in "\n".join(lines)
+    assert "pass direction" in "\n".join(lines)
+
+
 def test_validation_and_text_failures(llm_dir: Path, capsys: pytest.CaptureFixture[str],
                                       monkeypatch: pytest.MonkeyPatch) -> None:
     add_case(llm_dir, "skills", "derivatives-positioning", {

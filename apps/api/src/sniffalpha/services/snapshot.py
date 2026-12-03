@@ -292,31 +292,48 @@ async def deriv_evidence(base: str, prefix: str = "", light: bool = False) -> tu
     return ev, {"mark": mpx, "index": ipx}
 
 
+def _mid_or_last(row: dict[str, Any] | None, bid: str, ask: str, last: float | None) -> tuple[float | None, str]:
+    b, a = (to_float(row.get(bid)), to_float(row.get(ask))) if row else (None, None)
+    if b and a and a >= b:
+        return (b + a) / 2, "mid"
+    return last, "last"
+
+
+def _pair_meta(basis_a: str, basis_b: str, t_a: float | None, t_b: float | None) -> dict[str, Any]:
+    return {"price_basis": "mid" if basis_a == basis_b == "mid" else "last",
+            "as_of_gap_s": round(abs(t_a - t_b), 1) if t_a is not None and t_b is not None else None}
+
+
 async def cross_evidence(base: str, binance_last: float | None, prefix: str = "") -> EvidenceSet:
     ev = EvidenceSet(prefix)
     lp = f"{base} " if prefix else ""
-    cb, usdt, okt = await asyncio.gather(
+    cb, usdt, okt, book = await asyncio.gather(
         _safe(ev, "coinbase", coinbase.ticker(base), f"{base}-USD ticker"),
         _safe(ev, "coinbase", coinbase.ticker("USDT"), "USDT-USD ticker"),
         _safe(ev, "okx", okx.spot_ticker(base), f"{base}-USDT ticker"),
+        _safe(ev, "binance_spot", binance_spot.book_ticker(f"{base.upper()}USDT"), "bookTicker"),
     )
-    cb_px = to_float(cb.get("price")) if cb else None
+    cb_px, cb_basis = _mid_or_last(cb, "bid", "ask", to_float(cb.get("price")) if cb else None)
+    ok_px, ok_basis = _mid_or_last(okt, "bidPx", "askPx", to_float(okt.get("last")) if okt else None)
+    bn_px, bn_basis = _mid_or_last(book, "bidPrice", "askPrice", binance_last)
+    cb_t, ok_t = (cb or {}).get("fetched_at"), (okt or {}).get("fetched_at")
+    bn_t = book.get("fetched_at") if book and bn_basis == "mid" else None
     usdt_px = _add_usdt(ev, usdt)
-    ok_px = to_float(okt.get("last")) if okt else None
     cb_as_of = _coinbase_time(cb)
+    cb_meta = _pair_meta(cb_basis, bn_basis, cb_t, bn_t)
     ev.add("cross.coinbase_premium_pct", "cross", lp + "Coinbase 溢價（USD 對 Binance USDT）",
-           rnd(pct_change(cb_px, binance_last), 4), "%", "coinbase+binance_spot", cb_as_of,
-           {"coinbase_price": cb_px, "binance_price": binance_last})
+           rnd(pct_change(cb_px, bn_px), 4), "%", "coinbase+binance_spot", cb_as_of,
+           {"coinbase_price": cb_px, "binance_price": bn_px, **cb_meta})
     adj = None
-    if cb_px is not None and binance_last and usdt_px:
-        adj = pct_change(cb_px, binance_last * usdt_px)
+    if cb_px is not None and bn_px and usdt_px:
+        adj = pct_change(cb_px, bn_px * usdt_px)
     ev.add("cross.coinbase_premium_adj_pct", "cross", lp + "Coinbase 溢價（扣除 USDT/USD 匯差）", rnd(adj, 4), "%",
            "coinbase+binance_spot", cb_as_of,
-           {"coinbase_price": cb_px, "binance_price": binance_last, "usdt_usd": usdt_px,
-            "formula": "coinbase_usd / (binance_usdt × usdt_usd) − 1"})
-    ev.add("cross.okx_binance_spread_pct", "cross", lp + "OKX 相對 Binance 現貨價差", rnd(pct_change(ok_px, binance_last), 4),
+           {"coinbase_price": cb_px, "binance_price": bn_px, "usdt_usd": usdt_px,
+            "formula": "coinbase_usd / (binance_usdt × usdt_usd) − 1", **cb_meta})
+    ev.add("cross.okx_binance_spread_pct", "cross", lp + "OKX 相對 Binance 現貨價差", rnd(pct_change(ok_px, bn_px), 4),
            "%", "okx+binance_spot", iso_ms(okt.get("ts")) if okt else None,
-           {"okx_price": ok_px, "binance_price": binance_last})
+           {"okx_price": ok_px, "binance_price": bn_px, **_pair_meta(ok_basis, bn_basis, ok_t, bn_t)})
     return _tag_base(ev, base)
 
 

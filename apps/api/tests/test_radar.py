@@ -386,3 +386,16 @@ def test_exchange_hack_scanned_with_empty_watchlist(admin: TestClient, sources,
     assert [e["id"] for e in body["events"]] == ["exchange_hack:bybit"]
     assert admin.get("/api/radar", params={"symbols": "BTCUSDT"}).json()["scanned"] == ["BTCUSDT"]
     assert admin.get("/api/radar").json()["as_of"] == body["as_of"]
+
+
+def test_cross_signals_skip_large_source_gap() -> None:
+    def gap(seconds: float) -> dict:
+        return {"as_of_gap_s": seconds, "price_basis": "mid"}
+
+    last = item("price.last", 100.0, "USDT")
+    assert "exchange_spread" in signals([last, item("cross.okx_binance_spread_pct", 1.2, meta=gap(30))])
+    assert "exchange_spread" not in signals([last, item("cross.okx_binance_spread_pct", 1.2, meta=gap(30.1))])
+    assert "coinbase_premium_extreme" in signals([item("cross.coinbase_premium_adj_pct", 0.5, meta=gap(2))])
+    assert "coinbase_premium_extreme" not in signals([item("cross.coinbase_premium_adj_pct", 0.5, meta=gap(31))])
+    assert radar.stablecoin_depeg(radar._Ev([item("cross.usdt_usd", 0.99, "USD", gap(5))])) is not None
+    assert radar.stablecoin_depeg(radar._Ev([item("cross.usdt_usd", 0.99, "USD", gap(31))])) is None

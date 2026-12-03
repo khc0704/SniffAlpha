@@ -6,7 +6,7 @@ import json
 import time
 from typing import Any
 
-from .http import SourceError, fetch, to_float
+from .http import SourceError, fetch, fetched_at, to_float
 
 SOURCE = "binance_spot"
 BASE = "https://data-api.binance.vision"
@@ -73,6 +73,12 @@ async def tickers_24h(symbols: list[str]) -> dict[str, dict[str, Any]]:
 
 async def ticker_24h(symbol: str) -> dict[str, Any]:
     return await fetch(SOURCE, f"{BASE}/api/v3/ticker/24hr", params={"symbol": symbol}, ttl=10, check=_check)
+
+
+async def book_ticker(symbol: str) -> dict[str, Any]:
+    url, params = f"{BASE}/api/v3/ticker/bookTicker", {"symbol": symbol}
+    row = await fetch(SOURCE, url, params=params, ttl=10, check=_check)
+    return {**row, "fetched_at": fetched_at(url, params)}
 
 
 async def klines(symbol: str, interval: str, limit: int = 300) -> list[dict[str, Any]]:

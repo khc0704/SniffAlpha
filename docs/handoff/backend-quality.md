@@ -1,8 +1,23 @@
 # 交接檔：backend-quality（後端 C）
 
-最後更新：2026-12-03 00:10 UTC
+最後更新：2026-12-03 00:13 UTC
 
-## 目前任務：Sprint 01.11 #9 eval runner（截止 00:30 UTC）
+## 目前任務：Sprint 01.12（截止 00:35 UTC）
+- 任務：
+  1. 研究員約 00:30 會在 `llm/agents/daily-brief/evals/`、`llm/agents/coin-deep-dive/evals/` 放入報告層級的 eval，完成後會傳訊息通知。收到後用 mock 跑。
+     - runner 解析不了或對應錯了：修 runner 並補測試。
+     - mock 的輸出和 expected 不符：只列出來，不改 mock，也不改案例。
+  2. 在 `docs/RUNBOOK.md` 的驗收步驟加上 Eval 一節。我只擁有這一節。
+  3. 00:30 前案例還沒到：只做第 2 項，並在回報中說明。
+- 已完成（00:13）：
+  - `docs/RUNBOOK.md` 新增 §6.2「LLM eval（prompt 與 skill 回歸檢查）」，內容是指令、怎麼看輸出、結束碼表。§9 指令速查不歸我，沒有動。
+  - 對照 `services/reports.py`，修正一處：agent 案例裡某個 skill 出錯或找不到時，原本整個案例中斷；現在和報告流程一樣繼續跑 writer。出錯記成失敗項目 `skill.<名稱>`，找不到記成略過項目。新增測試 `test_agent_case_continues_after_skill_error`，`test_eval_runner.py` 11 個全過。
+  - 事先演練：用 scratchpad 複製的真實 `llm/`，以 BTC 深度報告與晨報 fixture 的證據各做一個 agent 案例，mock 跑 coin-deep-dive 和 daily-brief 的全流程都 PASS，代表 agent 路徑可以用。
+  - mock 跑現有 3 份 skill 案例：PASS 3（backend-llm 已修好 mock）。
+- 下一步：等研究員的案例，到了就跑 `cd apps/api && uv run python -m sniffalpha.llm.eval_runner -v`，依結果修 runner 或列出 mock 不符的地方，再跑全套 pytest 和 ruff 後交件。
+
+---
+# 先前任務：Sprint 01.11 #9 eval runner（已交件、已提交 c96566d）
 - 擁有：`apps/api/src/sniffalpha/llm/eval_runner.py`、`apps/api/tests/test_eval_runner.py`、`docs/backend/eval-runner.md`。
 - 已完成（00:05）：
   - 執行方式：`cd apps/api && SNIFFALPHA_LLM_DIR=../../llm uv run python -m sniffalpha.llm.eval_runner [--provider mock] [--only <skill>] [-v] [--llm-dir DIR]`。結束碼 0＝沒有 FAIL，1＝有 FAIL，2＝找不到案例或建不起 provider。
@@ -20,7 +35,7 @@
 - 狀態：已交件。
 - 踩過的坑：mock 的 `_cross_validation` 要有 3 個以上有效的 phase-1 上游，否則回 insufficient_data 和空 matrix。所以 matrix 規則的測試改用 StubProvider，不依賴 mock 的規則。
 
-## 給其他成員的請求（Sprint 01.11）
+## 給其他成員的請求（Sprint 01.11，已解決：backend-llm 修好 mock，3/3 PASS）
 - backend-llm：mock 跑 `llm/skills/cross-validation/evals/case-1.json` 時，stance 是 bullish（案例要 mixed），而且 matrix 沒有 `price.volume_zscore_24h` 列（案例要求 direction neutral/bearish、agrees null/false），也沒引用它。
   - 研究員 00:10 確認預期答案正確，eval 不改，問題在 mock。依據是 cross-validation SKILL 1.1.1「stance 與 confidence」：只要出現必查組合表前五種核心矛盾之一，stance 就必須是 mixed。這個案例符合「槓桿驅動 vs 現貨驅動」：價格上漲且 OI 24h／7d 都上升、資金費率百分位與絕對水準都偏熱、扣匯差 Coinbase 溢價為負、`price.volume_zscore_24h` 沒有放大。
   - mock 要做的兩件事：

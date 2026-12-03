@@ -60,6 +60,7 @@ FAIL  cross-validation/case-1  stance=bullish（參考 mixed） confidence=mediu
    - agent 案例依 YAML 的 stages 跑完整條流程：
      - phase-1 平行執行，phase-2 用 phase-1 的輸出當上游。
      - 最後跑 synthesis skill；找不到 writer 時用 `FALLBACK_WRITER_BODY`。
+     - 某個 skill 出錯或找不到時的處理和 `services/reports.py` 相同，流程不中斷：出錯的 skill 記成失敗項目 `skill.<名稱>`，找不到 SKILL.md 的記成略過項目，接著照樣跑 writer，報告其餘部分照常比對。
    - 輸出先用 pydantic schema 驗證。驗證失敗、或 provider 丟出 `ProviderError`，案例就 FAIL（`錯誤：…`）。
 4. **數字檢查器（§4.3）**
    - skill 輸出先轉成報告的形狀（`skill_as_report`）：notes→summary、findings→key_evidence、risks→counter_arguments、matrix→cross_validation。
