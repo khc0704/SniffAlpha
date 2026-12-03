@@ -123,6 +123,7 @@
 - 空觀察清單：`scanned=[]`，市場層級訊號照常；快取 key 是空集合。
 - `_sort_key` 多加 `id`，同級多家交易所的順序固定。
 - 測試：`EXCHANGE_CASES`（研究員例句＋7 則真實 Binance／Bybit 後續報導）、`test_exchange_hack_severity`、`test_exchange_hack_cross_rule_with_hack_news`、`test_exchange_hack_scanned_with_empty_watchlist`。
+- 00:03 依研究員增補清單到 54 家：台灣 BitoPro／幣託、MaiCoin／MAX Exchange／MAX 交易所、ACE Exchange／ACE 交易所；Indodax、Bitpanda、Bitso、HashKey Exchange／Global、BTSE、Bitunix；簡體與中文別名（币安、欧易、火币、芝麻開門）；Binance U.S.。單獨的 MAX、ACE、HashKey 不算。補 5 句測試。00:03 全套 289 passed（第一次跑有 4 個 `test_eval_runner.py` 失敗，是 backend-quality 寫到一半的新檔，重跑全過）；00:02 重啟 API，`/api/radar` 200。
 - `uv run pytest` 287 passed、`ruff check` 全過；00:00 重啟 API，`/api/radar` 200，目前無事件（111 則真實新聞中 7 則交易所相關駭客新聞都是後續報導）。
 
 ## 給其他成員的請求
