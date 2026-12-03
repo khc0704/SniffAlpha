@@ -12,7 +12,7 @@
 | `src/app/(app)/scoreboard/scoreboard-view.tsx` | 頁面組裝、URL 篩選狀態、空／錯誤／樣本不足狀態 |
 | `src/components/scoreboard/types.ts` | `Scoreboard`、`ScoreSummary`、`Bucket`、`ScoreItem`、篩選型別、`MIN_SAMPLE = 5` |
 | `src/components/scoreboard/use-scoreboard.ts` | `useScoreboard(filters)`：query key `["scoreboard", filters]`，每 60 秒重抓（現價會變），換篩選時保留上一筆資料避免閃爍 |
-| `src/components/scoreboard/format.ts` | 命中率格式（0–1 → `75.0%`）、時間尺度標籤、到期剩餘時間 |
+| `src/components/scoreboard/format.ts` | 命中率格式（0–1 → `75.0%`）、時間尺度標籤、到期時間 `maturityOf`、到期剩餘時間 |
 | `src/components/scoreboard/summary-tiles.tsx` | 四個數據磚 |
 | `src/components/scoreboard/bucket-tables.tsx` | 依信心度、依供應商兩張分組表 |
 | `src/components/scoreboard/filter-bar.tsx` | 區間 7／30／90 天、交易對、供應商、是否含 mock |
@@ -35,9 +35,23 @@
 - **樣本不足提示**：有方向性報告但已到期少於 5 筆時，數據磚下方顯示 `[LOW SAMPLE]` 一行說明。
 - **分組表**：方向性、已到期、命中、命中率；已到期少於 5 筆的命中率降為 `ink-muted` 並加 `*`，表下附註說明。手機隱藏「方向性」欄。
 - **明細**：
-  - 桌面：交易對（`ticker-chip`，連到報告；下方報告編號與時間）、`[MOCK]`、方向徽章、信心度徽章、時間尺度、報告時價格、現價、報告後漲跌（`Change`：▲▼＋market 色）、狀態（`MATURED` 用 `ink`；未到期 `PROVISIONAL` 用 `accent-yellow` 並顯示剩餘時間）、命中（✓ `market-up`、✕ `market-down`、— `ink-faint`）。整列可點開報告。
-  - 手機（< 768px）：改成清單，每筆兩行：交易對、`[MOCK]`、方向、信心度、命中；報告後漲跌與狀態。整筆是一個連到報告的連結。
+  - 桌面：交易對（`ticker-chip`，連到報告；下方報告編號與時間）、`[MOCK]`、方向徽章、信心度徽章、時間尺度、報告時價格、現價／定格價、報告後漲跌（`Change`：▲▼＋market 色）、狀態、命中（✓ `market-up`、✕ `market-down`、— `ink-faint`）。整列可點開報告（點到連結或按鈕時不觸發）。
+  - 手機（< 768px）：改成清單，每筆兩行：交易對、`[MOCK]`、方向、信心度、命中；報告後漲跌、定格價（若已定格）與狀態。整筆是一個連到報告的連結。
   - 剩餘時間以後端 `as_of` 為「現在」，與後端判斷 `matured` 的時間一致。
+
+## v1 到期定格（契約 v0.11）
+
+`ScoreItem` 多了 `maturity_at`、`price_at_maturity`、`frozen`。後端在報告到期後抓「包含到期時間那根 1h K 線」的收盤價寫入報告，之後 `ret_since_pct` 與 `hit` 都以這個定格價計算，不再隨現價浮動。前端不重算，只依三個欄位決定狀態欄：
+
+| 狀態 | 條件 | 桌面 | 手機 |
+|---|---|---|---|
+| 未到期 | `matured = false` | `PROVISIONAL`（`accent-yellow`）＋剩餘時間，下一行「到期 {maturity_at} TPE」 | `PROVISIONAL`＋「到期 MM-DD HH:mm」 |
+| 已定格 | `matured` 且 `frozen` | `MATURED [FROZEN]`（`[FROZEN]` 用 `primary`）；價格欄主值為「定格價 price_at_maturity」，下方小字現價供參考 | `[FROZEN]`，漲跌旁加「定格價 …」 |
+| 待定格 | `matured` 且未 `frozen` | `MATURED [PENDING]`（`accent-yellow`、虛線底線）；`[PENDING]` 是按鈕形式的 Radix Tooltip 觸發點，滑鼠移入或鍵盤聚焦顯示「到期 K 線尚未收盤或抓取失敗，暫用現價」，並以 `aria-describedby` 讀出；價格欄仍是現價 | `[PENDING]`（整筆是連結，不能再放按鈕，說明放在 `title` 與 sr-only 文字） |
+
+- 兩種已到期狀態的下一行都顯示到期時間（TPE）。只要明細中有已到期項目，表格下方就顯示一行圖例說明 `[FROZEN]` 與 `[PENDING]`，觸控裝置看不到 tooltip 時靠它說明。
+- 價格欄的 `aria-label`：已定格時讀「定格價 … USDT，現價 … USDT」，否則讀「現價 … USDT」。
+- 相容舊後端：`maturity_at` 缺少時以 `created_at + horizon_hours` 推算；`frozen` 缺少視為未定格，所以後端尚未更新時畫面與 v0 相同，只多了到期時間。
 
 ## 狀態
 
@@ -51,4 +65,4 @@
 
 ## 驗證
 
-`npm run lint`、`npm run build`。截圖在 `.screenshots/scoreboard-*.png`：`real`（真實後端）以及用 Playwright `page.route` 餵 fixture 的 `data`（樣本不足）、`big`（樣本足夠）、`empty`、`error`、`loading`，各有 desktop（1440×900）與 mobile（390×844）。fixture 只放在測試腳本旁，不進 repo。
+`npm run lint`、`npm run build`。v1 截圖：`.screenshots/scoreboard-v1-{desktop,mobile}.png`（明細面板，fixture 同時含未到期、已定格、待定格與缺價格）、`scoreboard-v1-*-full.png`（整頁）、`scoreboard-v1-desktop-tooltip.png`（`[PENDING]` 鍵盤聚焦時的 tooltip）、`scoreboard-v1-real-*.png`（真實後端）。v0 截圖在 `.screenshots/scoreboard-*.png`：`real`（真實後端）以及用 Playwright `page.route` 餵 fixture 的 `data`（樣本不足）、`big`（樣本足夠）、`empty`、`error`、`loading`，各有 desktop（1440×900）與 mobile（390×844）。fixture 只放在測試腳本旁，不進 repo。

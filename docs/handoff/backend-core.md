@@ -1,6 +1,6 @@
 # 交接檔：backend-core（後端 A）
 
-最後更新：2026-12-02 23:53 UTC
+最後更新：2026-12-03 00:01 UTC
 
 ## 已完成
 - M1：設定（`config.py`）、模型（`models.py`）、Alembic 初始 migration（`migrations/versions/bc3cf3615401_initial_schema.py`，啟動時自動 `upgrade head`）、argon2 認證、`sa_session` cookie（7 天滑動）、CSRF middleware（`main.py`）、角色、admin 使用者管理、bootstrap admin、`/api/health`、`/api/system/sources`、CLI（`serve`、`create-admin`、`sync-instruments`）。
@@ -113,6 +113,17 @@
 - `uv run pytest` 266 passed、`ruff check` 全過；23:51 重啟 API，`/api/radar` 200（觀察清單 5 檔目前無事件）、snapshots／scoreboard／decisions／system/sources 200。
 - 23:52 依研究員更正收窄步驟 1 的三個詞：`audit*` → `audit* finds|found|reveals|flags`；`disclos*` → `responsibly disclosed|disclosure program|bug disclosure`；`fixed` → `bug/vulnerability/flaw/issue (was|has been) fixed`、`fixed the/a bug…`。補 3 句應保留、2 句應排除的測試；radar.md 記錄 8 則真實新聞都不是被掃描幣種的新事件。266 passed、ruff 全過、23:52 重啟 API，`/api/radar` 200。
 - 未做：市場層級 `exchange_hack`（backlog #25）。
+
+## Sprint 01.11（23:55 起，截止 00:30）
+已完成：
+- **#25 `exchange_hack` 市場層級訊號**（契約 v0.11）：`radar.market_news_items()` 讀 48h 全部 RSS（不依幣種、不截前 10 則），`exchange_hack(ev)` 每家交易所最多一筆，`id = exchange_hack:{slug}`。兩家以上媒體且都在 24h 內為 high，其餘 medium＋「（待確認）」。和 stablecoin_depeg 在 `_market_events()` 平行執行，各自失敗只記 log。
+- 判定 `exchange_victims(title)`：先走 `is_hack_followup`（從 `classify_hack_headline` 抽出的步驟 1、2），再套研究員規則：整句排除、F1／F3／F4／F6 單次排除、V1／V2／V3 受害者。我另外補一條 F1：資金移動動詞後 4 字內接 at／on／out of 等再接交易所，也算去向。
+- 交易所清單 45 家（`EXCHANGES`，研究員提供），文件 `docs/backend/radar.md` 有表格；Gemini 遇到 Google／AI 等字不算。
+- 與 hack_news 的交叉規則：標題有交易所受害者時，`{coin} (hot|cold)? wallet` 不算幣種受害者，「順帶提到」也不觸發。
+- 空觀察清單：`scanned=[]`，市場層級訊號照常；快取 key 是空集合。
+- `_sort_key` 多加 `id`，同級多家交易所的順序固定。
+- 測試：`EXCHANGE_CASES`（研究員例句＋7 則真實 Binance／Bybit 後續報導）、`test_exchange_hack_severity`、`test_exchange_hack_cross_rule_with_hack_news`、`test_exchange_hack_scanned_with_empty_watchlist`。
+- `uv run pytest` 287 passed、`ruff check` 全過；00:00 重啟 API，`/api/radar` 200，目前無事件（111 則真實新聞中 7 則交易所相關駭客新聞都是後續報導）。
 
 ## 給其他成員的請求
 - backend-quality：契約 §4.3 對 `news_number` 是否算 traced 的寫法有歧義（「必須能對應到數值證據」vs.「警告不影響 passed」）；我的實作是算 traced＋警告，請與主管確認。

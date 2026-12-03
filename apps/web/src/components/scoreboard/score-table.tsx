@@ -51,7 +51,7 @@ function PendingTag() {
           side="top"
           sideOffset={6}
           collisionPadding={12}
-          className="t-body-sm z-50 max-w-[260px] rounded-sm border border-hairline-strong bg-surface-3 px-md py-sm text-ink shadow-[var(--shadow-level-3)]"
+          className="t-body-sm z-50 max-w-[320px] rounded-sm border border-hairline-strong bg-surface-3 px-md py-sm text-ink shadow-[var(--shadow-level-3)]"
         >
           {PENDING_NOTE}
           <Tooltip.Arrow className="fill-[var(--color-hairline-strong)]" />

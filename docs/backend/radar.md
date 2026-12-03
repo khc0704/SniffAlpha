@@ -112,9 +112,88 @@ GET /api/radar[?symbols=...]
 
 - high 只看 `victim` 新聞的媒體數與新鮮度；detail 列出所有命中新聞的媒體。medium 的 title 加「（待確認）」，detail 結尾「待確認是否為新事件」。
 - 「順帶提到」要求同一子句是主管先前的保守規則，與研究員規則並用，避免「Solana rallies 8%; Bybit hacked wallet…」這類標題觸發。
-- 交易所被駭（例如 Bybit）在這套規則下不會算進 BTC、ETH；市場層級的 `exchange_hack` 訊號列在 backlog #25。
+- 交易所被駭（例如 Bybit）在這套規則下不會算進 BTC、ETH，改由市場層級的 `exchange_hack` 處理（見下一節）。
 - 23:51 用 122 則真實新聞檢驗，含關鍵字的 8 則都不是被掃描幣種本身的新安全事件：Perplexity AI hacker（非加密）、Binance 被駭資金歸還（兩則）、Binance 對駭客發法院命令（兩則，提到 Bitcoin）、Binance 執行長為北韓駭客事件道歉、THORChain 在 Bybit 被駭後恢復 Ether 交易、USD1 管理方從 Binance 駭客錢包移出資金。沒有被排除掉的新事件。
 - 測試 `tests/test_radar.py::HACK_CASES` 收錄研究員的例句（P1–P3、N1–N3、X1–X8）與回顧類中文例句。
+
+## exchange_hack（契約 v0.11，市場層級）
+
+- 資料：`market_news_items()` 讀 `rss.all_news()` 中 48 小時內的全部新聞，不依幣種過濾，也不截斷前 10 則。編號同 `news_evidence(None)`（`news.item_N`），所以前 10 則的 id 與市場快照一致。
+- 和穩定幣訊號一起在 `_market_events()` 平行執行，兩者各自失敗只記 log。觀察清單是空的時候，`scanned = []`，市場層級訊號照常掃描；快取 key 為空集合，不會和其他組合撞在一起。
+- 每家交易所最多一筆，`id = exchange_hack:{slug}`，`symbol = null`，`direction_hint = bearish`。title「交易所疑似遭駭：{交易所}」；兩家以上媒體且每家的命中新聞都在 24h 內為 high，其餘 medium，title 加「（待確認）」。
+
+### 判定流程（`exchange_victims(title)`，研究員規則）
+
+1. 標題要含 `hack_keywords`，並先通過 `is_hack_followup`（`hack_news` 的步驟 1、2）。
+2. 找出所有交易所名稱（別名依長度由長到短比對，英文別名整字、不分大小寫，中韓文別名直接比對）。標題含 Google、AI、chatbot、model、LLM、app 時，Gemini 不算交易所。
+3. **整句排除**：任一交易所名稱後 0–3 字內接 freez*／froze／frozen（後面接 withdrawals、deposits、trading 的除外）、block*、flag*、seiz*、recover*、track*、trac*、return*、apolog*、compensat*、reimburs*。
+4. **單次出現排除**：
+   - F1 資金去向：名稱前面緊接 to、into、onto、via、through、deposit*、send*、sent、transfer*、mov*，中間只能夾其他交易所名稱、and、or、逗號。另加我的規則：資金移動動詞（deposit、move、transfer、send、launder、cash out、swap、funnel）之後 4 字內接 to／into／via／through／onto／at／on／out of 再接交易所，也算去向（「Hacker deposits stolen ETH at Binance」）。
+   - F3 after 子句：after／following／since／amid／in the wake of／post- 之後 8 字內（中間沒有子句符號）的名稱。
+   - F4 產品名：名稱後直接接 Wallet、Web3、Smart Chain、Chain、Labs、Ventures、Research、Academy、Launchpad、Launchpool、Pay、Card，或 -backed／-listed／-linked／-owned／-incubated／-supported。
+   - F6 行為者：名稱後直接接 hacker(s)、exploiter、attacker。
+5. **受害者**（未被排除的那次出現）：
+   - V1：在關鍵字前 4 字內，且是離關鍵字最近的交易所名稱（含已排除的名稱；最近的那個被排除就不往前找）。
+   - V2：關鍵字後 3 字內接 of、on、at、against、target(s)、hit(s)、from，再接交易所名稱（可夾 the）。
+   - V3：名稱後 0–3 字內接 halt*、suspend*、paus*、disabl*、stop*、freez*，再接 withdrawals、deposits、trading。
+6. 「字」的計算：中間出現 `; : | — ! ?`、後面接空白的句點、前後有空白的破折號，就視為跨子句，不成立（「$1.5B」裡的點不算）。
+
+**與 hack_news 的交叉規則**：標題有交易所受害者時，`{coin} (hot|cold)? wallet` 的寫法不算該幣受害者，「順帶提到」也不觸發該幣的 `hack_news`（例如「Upbit operator Dunamu confirms Solana hot wallet exploit」不觸發 SOL）。
+
+### 交易所清單（`radar.py::EXCHANGES`，研究員維護）
+
+| slug | 顯示名稱 | 別名 |
+|---|---|---|
+| binance-us | Binance.US | Binance.US、Binance US |
+| binance | Binance | Binance、幣安 |
+| okx | OKX | OKX、OKEx、OKCoin、歐易 |
+| bybit | Bybit | Bybit |
+| coinbase | Coinbase | Coinbase、Coinbase Exchange、Coinbase Pro、Coinbase Prime |
+| bitget | Bitget | Bitget |
+| upbit | Upbit | Upbit、Dunamu、업비트、두나무 |
+| gate | Gate.io | Gate.io、Gate.com、Gate exchange（單獨的 Gate 不算） |
+| mexc | MEXC | MEXC、MEXC Global |
+| kucoin | KuCoin | KuCoin |
+| htx | HTX | HTX、Huobi、Huobi Global、火幣 |
+| cryptocom | Crypto.com | Crypto.com |
+| kraken | Kraken | Kraken |
+| bingx | BingX | BingX |
+| bitfinex | Bitfinex | Bitfinex |
+| lbank | LBank | LBank |
+| whitebit | WhiteBIT | WhiteBIT |
+| bitmart | BitMart | BitMart |
+| bithumb | Bithumb | Bithumb、빗썸 |
+| bitstamp | Bitstamp | Bitstamp |
+| deribit | Deribit | Deribit |
+| bitmex | BitMEX | BitMEX |
+| phemex | Phemex | Phemex |
+| gemini | Gemini | Gemini（標題含 Google／AI／chatbot／model／LLM／app 時不算） |
+| bitflyer | bitFlyer | bitFlyer |
+| coincheck | Coincheck | Coincheck |
+| dmm | DMM Bitcoin | DMM Bitcoin |
+| zaif | Zaif | Zaif |
+| coinone | Coinone | Coinone |
+| korbit | Korbit | Korbit |
+| bitkub | Bitkub | Bitkub |
+| bitvavo | Bitvavo | Bitvavo |
+| wazirx | WazirX | WazirX |
+| coindcx | CoinDCX | CoinDCX |
+| btcturk | BtcTurk | BtcTurk |
+| nobitex | Nobitex | Nobitex |
+| coinex | CoinEx | CoinEx |
+| poloniex | Poloniex | Poloniex |
+| bigone | BigONE | BigONE |
+| toobit | Toobit | Toobit |
+| coinw | CoinW | CoinW |
+| xt | XT.com | XT.com（單獨的 XT 不算） |
+| pionex | Pionex | Pionex |
+| bitrue | Bitrue | Bitrue |
+| robinhood | Robinhood | Robinhood |
+
+不列入 DEX 與鏈上協議（Hyperliquid、dYdX、Uniswap 等），它們由 `hack_news` 依幣種處理。
+
+- 測試：`tests/test_radar.py::EXCHANGE_CASES`，收錄研究員例句（E-P1–3、E-N1–3 與額外例句），以及 7 則真實的 Binance／Bybit 後續報導（都不觸發）。
+- 00:00 用 111 則真實新聞檢驗：12 則提到交易所，其中 7 則含駭客關鍵字，全部是後續報導，沒有觸發。
 
 ## 延到 Sprint 02
 
