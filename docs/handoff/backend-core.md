@@ -1,6 +1,6 @@
 # 交接檔：backend-core（後端 A）
 
-最後更新：2026-12-03 00:17 UTC
+最後更新：2026-12-03 00:24 UTC
 
 ## 已完成
 - M1：設定（`config.py`）、模型（`models.py`）、Alembic 初始 migration（`migrations/versions/bc3cf3615401_initial_schema.py`，啟動時自動 `upgrade head`）、argon2 認證、`sa_session` cookie（7 天滑動）、CSRF middleware（`main.py`）、角色、admin 使用者管理、bootstrap admin、`/api/health`、`/api/system/sources`、CLI（`serve`、`create-admin`、`sync-instruments`）。
@@ -133,6 +133,14 @@
 - conftest 加 bookTicker 路由（取 bn_tickers.json 的 bid/ask）。新測試：`test_cross_prices_use_mid`、`test_cross_prices_fall_back_to_last`、`test_cross_signals_skip_large_source_gap`。
 - 文件：`snapshot-and-evidence.md` 跨來源價格段落、`radar.md` 門檻表 `cross_max_gap_s` 與模組位置。
 - `uv run pytest` 298 passed、`ruff check` 全過（00:16）。第一次全套跑時 `test_scoreboard.py` 有 3 個失敗，當時 backend-llm 正在改那個檔，重跑全過。00:17 重啟 API；radar、coin／market snapshots 200；實測 BTC、SOL、ETH 三項跨來源證據都是 `price_basis=mid`、`as_of_gap_s` 0–0.1 秒。
+
+## Sprint 01.13（00:19 起，截止 00:40）
+已完成：
+- **#19 `first_seen_at`**：`radar._seen`（行程內，事件 id → 首次／最後出現時間）、`track_first_seen(events)` 在每次 scan 回傳前執行（快取命中也執行，只更新最後出現時間）；最後出現距今超過 15 分鐘（`FIRST_SEEN_KEEP`）的紀錄刪除，再出現視為新事件。「消失」以最後被看到的時間起算，因為不同掃描範圍沒看到不代表消失。時間來源 `radar._now()`，測試用假時鐘；`clear_cache()` 也清登錄表。
+- **#29 平台幣事件**：`hack_headlines.PLATFORM_TOKENS = {"binance": ("BNB",)}`（研究員 00:20 依 Binance exchangeInfo 確認，主管裁定只收這筆；結構是 slug → base tuple，可再加）。`radar.platform_token_events` 在市場層級 `exchange_hack` 成立且平台幣在掃描範圍時，另出 `exchange_hack:{slug}:{SYMBOL}`，severity／evidence 同市場層級，title「平台幣曝險：{交易所} 疑似遭駭」。
+- 測試：`test_first_seen_at_tracking`（首次、15 分鐘內再出現沿用、超過 15 分鐘視為新事件、剛好 15 分鐘仍沿用）、`test_first_seen_at_survives_result_cache`、`test_platform_token_event`（觀察清單含 BNB 觸發、只有 BTC／SOL 不觸發）、`test_platform_token_only_for_listed_exchanges`（Binance.US 不觸發 BNB、Bitget 沒有平台幣事件）。
+- `docs/backend/radar.md`：平台幣一節（對照表與不收錄清單）、first_seen_at 一節。
+- `uv run pytest` 314 passed、`ruff check` 全過（00:23）；00:24 重啟 API，radar、snapshots、scoreboard、decisions、system/sources 皆 200。
 
 ## 給其他成員的請求
 - backend-quality：契約 §4.3 對 `news_number` 是否算 traced 的寫法有歧義（「必須能對應到數值證據」vs.「警告不影響 passed」）；我的實作是算 traced＋警告，請與主管確認。
