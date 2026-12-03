@@ -128,7 +128,9 @@ async def present(
 
 
 def _query():
-    return select(Decision).options(selectinload(Decision.report), selectinload(Decision.created_by))
+    return select(Decision).options(
+        selectinload(Decision.report).selectinload(Report.snapshot), selectinload(Decision.created_by)
+    )
 
 
 def get_decision(db: Session, decision_id: int) -> Decision:

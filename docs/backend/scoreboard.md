@@ -1,6 +1,6 @@
 # 訊號記分板 v1（backend-llm）
 
-`GET /api/scoreboard` 回答一個問題：**報告當時判斷的方向，事後有沒有被價格驗證？** 契約見 `docs/CONTRACTS.md` §3.9（含 v0.11「v1 定格」）。不新增資料表；只在 `reports` 加一個 `maturity_price` 欄位（migration `7c4e2a9d5b10`，接在 `1f8ab3823784_decision_log` 之後），其餘每次請求由 `reports`、`snapshots` 與即時價格現算。
+`GET /api/scoreboard` 回答一個問題：**報告當時判斷的方向，事後有沒有被價格驗證？** 契約見 `docs/CONTRACTS.md` §3.9（含 v0.11「v1 定格」、v0.13 `decision_count`）與 §3.10 `report_outcome`。不新增資料表；只在 `reports` 加一個 `maturity_price` 欄位（migration `7c4e2a9d5b10`，接在 `1f8ab3823784_decision_log` 之後），其餘每次請求由 `reports`、`snapshots` 與即時價格現算。
 
 ## 資料流
 ```
@@ -11,8 +11,9 @@ GET /api/scoreboard?days=&symbol=&provider=&include_mock=
     2. freeze_matured()：到期 K 線已收盤、尚未定格、不在失敗冷卻中的報告（最舊的先，最多 20 筆）
        → maturity_close() 抓到期那根 1h K 線收盤價 → 寫入 reports.maturity_price 並 commit
     3. 所有報告的交易對去重 → current_prices(symbols)：一次 Binance 批次 ticker
-    4. 每份報告 score_item() → ScoreItem
-    5. _Tally 彙總 → summary、by_confidence、by_provider
+    4. decision_counts()：一次 GROUP BY 查詢，算出每份報告連結的決策數
+    5. 每份報告 score_item() ＋ decision_count → ScoreItem
+    6. _Tally 彙總 → summary、by_confidence、by_provider
 ```
 
 ## 欄位來源
@@ -25,11 +26,32 @@ GET /api/scoreboard?days=&symbol=&provider=&include_mock=
 | `maturity_at` | `created_at + horizon_hours`；`horizon_hours` 為 null 時為 null |
 | `price_at_maturity` | `reports.maturity_price`（定格後寫入，之後不變）；未定格為 null |
 | `frozen` | `reports.maturity_price` 不是 null |
+| `decision_count` | `decisions.report_id` 指向這份報告的決策數，所有使用者都算（v0.13） |
 
 ## 判定規則
 - `ret_since_pct = (比較價 / price_at_report − 1) × 100`，四捨五入到 2 位。比較價：`frozen` 時用 `price_at_maturity`，否則用 `price_now`。任一價格缺值或 `price_at_report ≤ 0` → `null`。`price_now` 在定格後仍回傳，只供參考。
 - `matured`：現在距 `created_at` 已滿 `horizon_hours`。只看時間，和價格無關。
 - `hit`：bullish 且漲（> 0）、bearish 且跌（< 0）為 `true`；其他方向性情況為 `false`，**包含剛好 0.00%**（沒動就不算命中）；neutral 或 `ret_since_pct` 為 `null` → `null`。未到期的報告也有 `hit`，代表暫時結果。
+
+## decision_count（v0.13）
+- `decision_counts(db, report_ids)`：`SELECT report_id, count(id) FROM decisions WHERE report_id IN (...) GROUP BY report_id`。整個請求只有這一次查詢，不會每份報告各查一次；沒有報告時不查。
+- 沒有決策的報告是 0。不分使用者、不看決策 status（`invalidated` 也算，因為日誌不可刪）。
+- 報告被刪時 `decisions.report_id` 會設成 NULL（FK `ondelete=SET NULL`），那些決策就不再計入。
+
+## 單一報告結果（report_outcome，v0.13）
+決策紀錄（§3.10 `Decision.report_outcome`）要顯示「連結的報告後來準不準」，而且要和記分板一模一樣。所以三個函式都直接呼叫 `score_item()`，再取 `OUTCOME_FIELDS` 這 5 個欄位：`direction`、`hit`、`ret_since_pct`、`frozen`、`matured`。這樣定格價、0.00% 算未命中等規則都自動一致。
+
+| 函式 | 用途 | 網路 |
+|---|---|---|
+| `outcome_of(report, price_now, now)` | 純函式；呼叫端已有價格時用 | 無 |
+| `report_outcomes(db, reports, *, now, fetch_prices)` | 多份報告；回 `{report_id: outcome}` | 未定格報告的 symbol 去重後打一次批次 ticker |
+| `report_outcome(db, report, *, now, fetch_prices)` | 單一報告 | 已定格不打；未定格打一次 ticker（`current_prices([symbol])`） |
+
+- report 為 None 或 `type != coin_deep_dive` → `None`。
+- **不會觸發定格**、不寫 DB、不 commit。已到期但還沒定格的報告，照記分板 v0 的做法暫用現價，`frozen = false`；等有人打開記分板時才會定格。
+- 抓價失敗時 `price_now` 為 null，`hit`、`ret_since_pct` 跟著是 null，不丟例外。
+- `db` 參數目前沒有用到，保留是為了讓介面穩定。
+- 決策紀錄（backend-quality）用的是 `outcome_of`：把決策 symbol 和未定格報告的 symbol 合併成同一次 ticker 請求，再把 `prices.get(report.symbol)` 傳進來。所以決策列表仍然只有一次 ticker 請求。`outcome_of` 的名稱和簽名已經對外承諾，改動前要先通知他們。
 
 ## 彙總定義
 契約沒有寫死的部分照下面的定義，讓「命中率 = 命中 ÷ 已到期」（DESIGN.md 數據磚的寫法）永遠成立：

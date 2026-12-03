@@ -337,7 +337,7 @@ const OUTCOMES = [
 
 function withOutcome(d, i) {
   if (d.report_id == null || d.report_outcome) return d;
-  return { ...d, report_outcome: { direction: d.report_direction ?? "bearish", ...OUTCOMES[i % OUTCOMES.length] } };
+  return { ...d, report_outcome: { direction: d.report_direction ?? "bearish", ...OUTCOMES[(i + 1) % OUTCOMES.length] } };
 }
 
 async function outcomeFlow(page, vp) {

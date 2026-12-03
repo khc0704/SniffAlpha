@@ -247,12 +247,12 @@ def platform_token_events(market: list[dict[str, Any]], targets: list[tuple[str,
         if e["signal"] != "exchange_hack":
             continue
         slug = e["id"].split(":", 1)[1]
-        symbol = by_base.get(PLATFORM_TOKENS.get(slug, ""))
-        if symbol is None:
-            continue
         name = EXCHANGES[slug][0]
-        out.append({**e, "id": f"{e['id']}:{symbol}", "symbol": symbol, "title": f"平台幣曝險：{name} 疑似遭駭",
-                    "detail": f"{PLATFORM_TOKENS[slug]} 是 {name} 的平台幣；{e['detail']}"})
+        for base in PLATFORM_TOKENS.get(slug, ()):
+            symbol = by_base.get(base)
+            if symbol is not None:
+                out.append({**e, "id": f"{e['id']}:{symbol}", "symbol": symbol,
+                            "title": f"平台幣曝險：{name} 疑似遭駭", "detail": f"{base} 是 {name} 的平台幣；{e['detail']}"})
     return out
 
 

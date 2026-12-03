@@ -367,6 +367,34 @@ def test_report_id_filter_combines_with_others(team: Team, outcomes: OutcomeStub
     assert team.trader.get("/api/decisions", params={"report_id": "x"}).status_code == 422
 
 
+def test_report_outcome_uses_scoreboard_calculation(team: Team) -> None:
+    from datetime import timedelta
+
+    from sniffalpha.db import SessionLocal
+    from sniffalpha.models import Snapshot
+    from sniffalpha.timeutil import utcnow
+
+    with SessionLocal() as db:
+        snap = Snapshot(scope="coin", symbol="BTCUSDT", evidence=[{"id": "price.last", "value": 60000.0}])
+        db.add(snap)
+        db.commit()
+        snap_id = snap.id
+    old = utcnow() - timedelta(days=2)
+    live = _add_report(symbol="BTCUSDT", direction="bearish", snapshot_id=snap_id, output={"horizon": "swing"},
+                       created_at=old)
+    matured = _add_report(symbol="BTCUSDT", direction="bullish", snapshot_id=snap_id,
+                          output={"horizon": "intraday"}, created_at=old, maturity_price=61200.0)
+    a = _create(team.trader, report_id=live).json()
+    b = _create(team.trader, report_id=matured).json()
+    assert a["report_outcome"] == {"direction": "bearish", "hit": True, "ret_since_pct": -1.1, "frozen": False,
+                                   "matured": False}
+    assert b["report_outcome"] == {"direction": "bullish", "hit": True, "ret_since_pct": 2.0, "frozen": True,
+                                   "matured": True}
+    rows = {r["id"]: r for r in team.trader.get("/api/decisions").json()}
+    assert rows[a["id"]]["report_outcome"] == a["report_outcome"]
+    assert rows[b["id"]]["report_outcome"] == b["report_outcome"]
+
+
 def test_get_unknown_decision_is_404(team: Team) -> None:
     r = team.trader.get("/api/decisions/9999")
     assert r.status_code == 404 and r.json()["code"] == "not_found"

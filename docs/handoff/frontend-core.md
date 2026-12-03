@@ -1,6 +1,6 @@
-# 交接檔：frontend-core（Sprint 01 → 01.11）
+# 交接檔：frontend-core（Sprint 01 → 01.13）
 
-最後更新：2026-12-03 00:00 UTC（Sprint 01.11 進行中，截止 00:30；之後主管最終驗收）
+最後更新：2026-12-03 00:24 UTC（Sprint 01.13 完成，已回報主管；00:40 後主管最終驗收）
 
 ## 範圍
 `apps/web/` 全部，除了 frontend-admin 擁有的 `src/app/(app)/{portfolio,settings,admin}/**`、`src/components/{portfolio,settings,admin}/**`、`docs/frontend/admin-pages.md`。
@@ -32,6 +32,15 @@
 - 新聞證據連結只接受 http(s)。
 - 主管回饋（22:52）全部處理：側欄改為撐滿文件高度＋sticky nav；`TrendGlyph`（▲▼◆ 縮小對齊）用在 `Change`、`DirectionBadge`、K 線讀數；StatusBar 改 `providers?.find`；四個帶機密的 mutation 加 `gcTime: 0`；側欄加入 `記分板 SCOREBOARD`（`/scoreboard`，頁面由 frontend-admin 做）＋ `IconScoreboard`。
 - e2e 全流程再次跑通（22:53）：登入錯誤、看板、搜尋加入／移除、單幣、快照、深度報告、證據點擊、回饋、每日晨報、stub 狀態。
+
+## Sprint 01.13（截止 00:40 UTC，CONTRACTS v0.13）
+### 已完成（00:24）
+- 型別：`RadarEvent.first_seen_at?`、`ReportOutcome`、`Decision.report_outcome?`；`DecisionFilters.reportId` → `report_id` 查詢參數。
+- 雷達列：`首次 HH:MM TPE`，超過 1 小時加 `持續 Nh`；平台幣事件是一般幣種列（可點）。
+- 決策：列表「結果」欄 ✓／✕／—（`HitMark`）；抽屜 `RESULT 報告結果`（方向、命中、`Change`、`[FROZEN]`／`PROVISIONAL`／`[PENDING]`，`OutcomeState`）；`/decisions?report={id}` 篩選＋`REPORT #id ×` chip。
+- e2e：`SA_ONLY=outcome`（`page.route` 在真實 `/api/decisions` 回應上補 `report_outcome` 並依 `report_id` 過濾；`16-decisions-outcome-stub-*`、`16-decision-drawer-outcome-stub-*`、`16-decisions-report-filter-stub-*`）；雷達 stub 加 `first_seen_at`、Binance 市場＋BNB 平台幣事件。
+- 後端尚未提供 `report_outcome`／`first_seen_at` 時畫面照常（欄位選填）。
+- `decisions.md`、`radar.md` 已更新。
 
 ## Sprint 01.11（截止 00:30 UTC）
 圖表元件（`components/charts/*`）已從 frontend-admin 收回，背景見 `docs/handoff/frontend-admin.md`。

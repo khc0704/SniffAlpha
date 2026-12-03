@@ -35,6 +35,24 @@ migration：`migrations/versions/1f8ab3823784_decision_log.py`　測試：`tests
 - `ret_since_pct` 用 `scoreboard.return_pct`，與 §3.9 同定義：`price_now / price_at_decision − 1`，以 % 表示、四捨五入 2 位；任一價格缺漏時為 null。注意它是**價格**漲跌，不依 `action` 換算成多空損益（`open_short` 價格上漲時仍是正值）。
 - ticker 有 10 秒 TTL 快取（`adapters/http.py`），批次與單一 symbol 的快取鍵不同，同一時刻列表與單筆的 `price_now` 可能差一點。
 
+## 3.1 報告結果 `report_outcome`（契約 v0.13）
+
+- 只有連結到 `coin_deep_dive` 報告時才有值，形狀為 `{direction, hit, ret_since_pct, frozen, matured}`。沒有連結、或報告是晨報等其他類型時為 null，而且不會去算。
+- 計算交給 `scoreboard.outcome_of(report, price_now, now)`（backend-llm 維護）。它內部走 `score_item`，所以和記分板的 `ScoreItem` 同一套算法：
+  - 起算價是報告快照的 `price.last`。
+  - 已定格（`maturity_price` 有值）時用定格價，忽略 `price_now`。
+  - `matured` 依 horizon 判斷是否到期。
+  - `hit` 用 `judge` 判定。
+- 這裡沒有呼叫 async 的 `report_outcome(db, report)`，因為那會讓每份報告各打一次 ticker。`decisions.present` 把以下兩組 symbol 去重後放進**同一次**批次 ticker，結果同時當作 `price_now` 和報告結果的現價：
+  - 決策的 symbol。
+  - 連結報告中「未定格的 coin_deep_dive」的 symbol。
+
+  這樣整個列表仍然只有一次價格請求；已定格的報告不需要現價。
+- 列表中同一份報告只算一次：先以 `report_id` 去重成一張表，再對應回每筆決策。
+- POST 回應沿用建立時抓到的價格；只有報告 symbol 和決策不同、且報告未定格時，才會再補抓一次（批次）。
+- `outcome_of` 丟出任何例外時記 log，該筆回 null，API 不會回 500。回傳值只保留契約列的 5 個欄位。
+- 查詢以 `selectinload(Decision.report).selectinload(Report.snapshot)` 一次載入報告與快照，避免逐筆 lazy load。
+
 ## 4. 權限與驗證
 
 | 動作 | 允許 | 其他 |
@@ -52,11 +70,12 @@ migration：`migrations/versions/1f8ab3823784_decision_log.py`　測試：`tests
 
 ## 5. 列表查詢
 
-`GET /api/decisions?symbol=&status=&mine=false&limit=100`
+`GET /api/decisions?symbol=&status=&mine=false&report_id=&limit=100`
 
 - `symbol` 用同一套正規化（`btc` → `BTCUSDT`），不檢查商品表。
 - `status` 必須是三個值之一，否則 422。
 - `mine=true` 只列自己建立的。
+- `report_id`（v0.13）只列連結到該報告的決策，須為正整數，否則 422；報告不存在時回空陣列，不回 404。可以和其他條件同時使用，條件之間都是 AND。
 - `limit` 1–500，預設 100。
 - 排序：`created_at` 新到舊，同時間再依 `id` 新到舊。
 
@@ -72,3 +91,4 @@ migration：`migrations/versions/1f8ab3823784_decision_log.py`　測試：`tests
 - 沒有分頁游標，只有 `limit`。
 - `price_at_decision` 是建立當下的最新成交價，不是交易員實際成交價；之後也不能修改（PATCH 不收這個欄位）。
 - 抓價失敗時 `price_at_decision` 永遠是 null，不會補抓。
+- `report_outcome` 的起算價是**報告**快照的價格，不是決策的 `price_at_decision`；它評的是報告準不準，不是這筆決策的損益。

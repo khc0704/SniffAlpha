@@ -1,8 +1,29 @@
 # 交接：backend-llm（後端 B）
 
-最後更新：2026-12-03 00:16 UTC（Sprint 01.12 #32 定格失敗冷卻完成，待主管審查）
+最後更新：2026-12-03 00:24 UTC（Sprint 01.13 decision_count／report_outcome 完成，待主管審查）
 
-## 目前任務：Sprint 01.12 backlog #32 定格失敗冷卻（截止 00:35 UTC）——已完成，待主管審查
+## 目前任務：Sprint 01.13 decision_count／report_outcome（截止 00:40 UTC）——已完成，待主管審查
+- 契約：CONTRACTS v0.13 §3.9 `decision_count`、§3.10 `report_outcome`。
+- `services/scoreboard.py`：
+  - `decision_counts(db, report_ids)`：用一次 GROUP BY 查詢算每份報告連結的決策數（所有使用者都算）。`build_scoreboard` 把結果併進每個 ScoreItem 的 `decision_count`；沒有報告時不查。
+  - `OUTCOME_FIELDS = (direction, hit, ret_since_pct, frozen, matured)`，三個函式都是「score_item 取這 5 欄」：
+    - `outcome_of(report, price_now, now)`：純函式，不打網路。
+    - `report_outcomes(db, reports, *, now, fetch_prices)`：未定格報告的 symbol 去重後打一次 ticker。
+    - `report_outcome(db, report, *, now, fetch_prices)`：單筆；已定格時不打網路。
+  - 三個函式都不觸發定格、不寫 DB；report 為 None 或 type 不是 coin_deep_dive 時回 None。
+- 和 backend-quality 的約定：
+  - 00:20 我先把介面傳給 backend-quality，對方回覆決策紀錄改用 `outcome_of`。
+  - 他們把決策 symbol 和報告 symbol 合併在同一次 ticker 請求裡。
+  - **`outcome_of` 的名稱與簽名已經對外承諾，不能改。**
+  - 00:23 已回覆對方，確認介面定案。
+- 測試 `tests/test_scoreboard.py`：
+  - `TestDecisionCount`：跨使用者計數，並用 `before_cursor_execute` 確認只有一次 `FROM decisions` 查詢；空記分板。
+  - `TestReportOutcome`：結果與 ScoreItem 一致（含定格）、不觸發定格、None／非 coin 報告、抓價失敗、批次只打一次 ticker、純函式。
+  - 原本的欄位集合斷言加上 `decision_count`。
+- 驗收（00:23 UTC）：`uv run pytest` 314 passed；`uv run ruff check` 通過。
+- 文件：`docs/backend/scoreboard.md`，新增 decision_count 與 report_outcome 兩段，並更新資料流與欄位來源。
+
+## 前一任務：Sprint 01.12 backlog #32 定格失敗冷卻（已完成並提交 4ce554e）
 - 問題：永久定格失敗的報告（例如交易對下架）每次請求都佔用 20 筆名額之一。
 - `services/scoreboard.py`：
   - 新增 `FreezeFailures` 與全域 `freeze_failures`，只存在行程記憶體、不寫 DB，以 report id 為鍵。

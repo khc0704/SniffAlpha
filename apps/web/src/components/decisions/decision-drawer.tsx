@@ -182,10 +182,12 @@ function DrawerBody({ decision }: { decision: Decision }) {
             </Link>
             {decision.report_outcome && (
               <div className="flex flex-wrap items-center gap-x-md gap-y-xs rounded-xs border border-hairline bg-surface-1 px-md py-sm" aria-label="報告結果">
-                <span className="t-label text-ink-muted">OUTCOME</span>
+                <span className="t-label text-ink-muted">
+                  RESULT <span className="zh">報告結果</span>
+                </span>
                 <DirectionBadge direction={decision.report_outcome.direction} />
                 <span className="t-data-sm flex items-center gap-xxs text-ink-muted">
-                  命中 <HitMark hit={decision.report_outcome.hit} />
+                  命中 <HitMark hit={decision.report_outcome.hit} className="ml-xxs" />
                 </span>
                 <span className="t-data-sm flex items-center gap-xs text-ink-muted">
                   報告後 <Change value={decision.report_outcome.ret_since_pct} className="t-data" />

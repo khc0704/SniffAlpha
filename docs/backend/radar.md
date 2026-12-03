@@ -207,8 +207,31 @@ GET /api/radar[?symbols=...]
 - 測試：`tests/test_radar.py::EXCHANGE_CASES`，收錄研究員例句（E-P1–3、E-N1–3 與額外例句），以及 7 則真實的 Binance／Bybit 後續報導（都不觸發）。
 - 00:00 用 111 則真實新聞檢驗：12 則提到交易所，其中 7 則含駭客關鍵字，全部是後續報導，沒有觸發。
 
+## 平台幣事件（契約 v0.13）
+
+市場層級 `exchange_hack` 成立時，若該交易所的平台幣在本次掃描範圍內（`scanned` 的 base），`radar.platform_token_events` 另出一筆幣種事件：`id = exchange_hack:{slug}:{SYMBOL}`、`symbol` 為該幣，severity、evidence 與市場層級那筆相同，`direction_hint = bearish`，title「平台幣曝險：{交易所} 疑似遭駭」，detail 開頭註明「{BASE} 是 {交易所} 的平台幣」。掃描範圍裡的 symbol 都已經過商品表解析，所以不在商品表的幣不會出事件。
+
+對照表是 `hack_headlines.py::PLATFORM_TOKENS`（交易所 slug → 平台幣 base 的 tuple，研究員維護，00:20 依 Binance 現貨 exchangeInfo 確認）：
+
+| slug | 平台幣 | Binance 現貨 |
+|---|---|---|
+| binance | BNB | BNBUSDT TRADING |
+
+不收錄（狀態改變時在常數加一行即可）：
+- Binance 有交易對但不收：FTX → FTT（已破產，不在交易所清單）；wazirx → WRX（WRXUSDT 為 BREAK，恢復 TRADING 可加回）；binance-us 不對應 BNB（獨立營運的公司）。
+- Binance 現貨沒有交易對：htx → HT、HTX；okx → OKB；bitget → BGB；kucoin → KCS；gate → GT；cryptocom → CRO；mexc → MX；bitfinex → LEO；whitebit → WBT；coinex → CET；hashkey → HSK；bitmart → BMX；bitmex → BMEX；xt → XT。
+- 已退役：OKT（okx）、BWB（bitget，已併入 BGB）。bybit 的 MNT 不是正式平台幣。交易所發行的穩定幣（FDUSD、USD1）不算平台幣。
+
+## first_seen_at（契約 v0.13）
+
+- `radar._seen` 是行程內的登錄表：事件 `id` → (首次出現時間, 最後一次出現時間)，不進資料庫，API 重啟歸零。
+- 每次 `scan` 回傳前呼叫 `track_first_seen(events)`：最後一次出現距今超過 15 分鐘（`FIRST_SEEN_KEEP`）的紀錄先刪除；仍在登錄表的事件沿用原本的首次時間，否則記為現在。
+- 「消失」以最後一次被看到的時間計算。不同使用者的掃描範圍不同，某次掃描沒看到某事件不代表它消失，所以不能用「這次沒出現」判斷；以最後看到的時間起算，誤差最多一個輪詢週期（約 60 秒）。
+- 60 秒結果快取命中時也會呼叫 `track_first_seen`，更新最後出現時間，所以快取不會讓事件被誤判為消失；快取中的 `first_seen_at` 與登錄表一致。
+- `clear_cache()` 同時清空登錄表（測試用）。時間來源是 `radar._now()`，測試以假時鐘替換。
+
 ## 延到 Sprint 02
 
 - 用中價（mid）並檢查各來源 `as_of` 時間差，價差與溢價過舊時不觸發。
-- 行程內 `first_seen_at` 與退出門檻（避免門檻附近忽隱忽現）。
+- 退出門檻（避免門檻附近忽隱忽現；`first_seen_at` 已在 v0.13 完成）。
 - 上幣／下架公告訊號。

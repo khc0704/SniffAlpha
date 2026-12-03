@@ -144,15 +144,8 @@ EXCHANGES: dict[str, tuple[str, list[str]]] = {
     "btse": ("BTSE", ["BTSE"]),
     "bitunix": ("Bitunix", ["Bitunix"]),
 }
-PLATFORM_TOKENS: dict[str, str] = {
-    "binance": "BNB",
-    "okx": "OKB",
-    "bitget": "BGB",
-    "kucoin": "KCS",
-    "gate": "GT",
-    "htx": "HT",
-    "cryptocom": "CRO",
-    "mexc": "MX",
+PLATFORM_TOKENS: dict[str, tuple[str, ...]] = {
+    "binance": ("BNB",),
 }
 GEMINI_NOT_EXCHANGE = r"\b(?:Google|AI|chatbot|model|LLM|app)\b"
 EXCHANGE_FOLLOWUP_VERBS = (r"(?:freez\w*|froze|frozen)(?!\s+(?:withdrawals|deposits|trading)\b)|block\w*|flag\w*|seiz\w*"

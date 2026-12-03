@@ -452,3 +452,19 @@ def test_platform_token_event(admin: TestClient, sources, monkeypatch: pytest.Mo
     assert token["evidence"] == market["evidence"]
     without = [e["id"] for e in admin.get("/api/radar", params={"symbols": "BTCUSDT,SOLUSDT"}).json()["events"]]
     assert "exchange_hack:binance" in without and not any(i.startswith("exchange_hack:binance:") for i in without)
+
+
+def test_platform_token_only_for_listed_exchanges(admin: TestClient, sources, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_news() -> list[dict]:
+        return [news(1, "Binance confirms hot wallet exploit, suspends withdrawals", "CoinDesk"),
+                news(2, "Bitget hot wallet drained in $20M exploit", "Decrypt"),
+                news(3, "Binance.US halts withdrawals after hot wallet hack", "The Block")]
+
+    monkeypatch.setattr(radar, "market_news_items", fake_news)
+    events = admin.get("/api/radar", params={"symbols": "BNBUSDT,ETHUSDT"}).json()["events"]
+    ids = [e["id"] for e in events if e["signal"] == "exchange_hack"]
+    assert sorted(ids) == ["exchange_hack:binance", "exchange_hack:binance-us", "exchange_hack:binance:BNBUSDT",
+                           "exchange_hack:bitget"]
+    by_id = {e["id"]: e for e in events}
+    assert by_id["exchange_hack:binance:BNBUSDT"]["severity"] == by_id["exchange_hack:binance"]["severity"]
+    assert radar.PLATFORM_TOKENS == {"binance": ("BNB",)}

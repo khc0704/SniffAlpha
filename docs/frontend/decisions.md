@@ -13,10 +13,12 @@
 | `src/app/(app)/decisions/` | 列表頁 |
 
 ## 列表頁 `/decisions`
-- URL query 保存狀態：`symbol`、`status`（open／closed／invalidated）、`mine=1`、`id`（開啟抽屜的決策）。可直接分享 `/decisions?id=12`。
+- URL query 保存狀態：`symbol`、`status`（open／closed／invalidated）、`mine=1`、`report`（v0.13，送出 `report_id`）、`id`（開啟抽屜的決策）。可直接分享 `/decisions?id=12`。
+- `/decisions?report={id}`：只列連結該報告的決策，頁面上方顯示 `FILTER [REPORT #id ×]`，`REPORT #id` 連到報告頁，`×` 清除這個篩選（其他篩選保留）。記分板（frontend-admin）會連到這個網址。
 - 桌面是時間軸表格：第一欄有一條垂直線和狀態色方點（OPEN primary、CLOSED ink-muted、INVALIDATED danger，REVIEW DUE 時改成 accent-yellow）。論點欄用 `w-full max-w-0` 撐滿剩餘寬度並單行截斷。<1280px 隱藏建立者欄。
 - 手機（<768px）改成卡片列表：交易對、動作、狀態一列，論點兩行截斷，時間／建立者／價格／漲跌一列。
 - 表格上方顯示筆數、OPEN 數、REVIEW DUE 數（依目前篩選結果計算）。
+- 「結果」欄（v0.13 `report_outcome.hit`）：`✓` market-up（命中）、`✕` market-down（未命中）、`—` ink-faint（未連結報告、報告不是深度報告、neutral 或缺價格）。手機卡片在第一行右側顯示「結果 ✓／✕／—」（只在有 `report_outcome` 時）。
 - 列表每 30 秒重新整理（`price_now` 與 `ret_since_pct` 是讀取時計算的）。
 
 ## 動作與狀態
@@ -40,6 +42,7 @@
 - Radix Dialog 做成右側抽屜（`surface-2`＋`hairline-strong` 左框，寬 560px，手機全寬），進場動畫 `drawer-in`，reduced motion 時關閉。
 - 先用列表資料立即顯示，同時 `useDecision(id)` 取最新資料。
 - 內容順序：價格三格（決策時價格、現價、決策後漲跌）→ 論點 → 失效條件 → 連結報告 → 檢討日＋標籤 → 事後備註 → 建立／更新時間 → 更新表單。
+- 連結報告下方的 `RESULT 報告結果`（`report_outcome` 不為 null 時）：報告方向徽章、命中 `✓／✕／—`、報告後漲跌（共用 `Change`）、狀態：`frozen` → `[FROZEN]`；未到期 → `PROVISIONAL`（accent-yellow）；已到期但未定格 → `[PENDING]`，與記分板同一套語意。
 - 更新表單只給 admin 或建立者（researcher 即使是建立者也不顯示）；其他人看到 `READ ONLY` 說明。可改：狀態、檢討日、失效條件、事後備註。只送出有變動的欄位，沒有變動時 SAVE 停用。清空文字欄位會送 `null`。
 - 儲存成功後更新 `qk.decision(id)` 並讓所有決策列表失效；表單以 `updated_at` 為 key 重新初始化。
 - 不提供刪除（契約：日誌不可抹除）。
