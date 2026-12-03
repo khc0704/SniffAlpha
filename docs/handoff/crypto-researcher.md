@@ -72,6 +72,7 @@
   - 其餘不收錄的平台幣與原因都附在訊息中，並記在 RESEARCH_NOTES「exchange_hack 平台幣對照」。
   - 例句：正例 1 句（Binance 遭駭應出 BNB 事件）、反例 1 句（Bitget 遭駭不出平台幣事件）、額外 1 句（Binance.US）。
 - 重新查詢上架狀態的方式：`GET https://data-api.binance.vision/api/v3/exchangeInfo`，看 `symbols[].symbol` 與 `status`。WRX 若恢復 TRADING，可以加回對照表。
+- 00:23 已結案：backend-core 已實作 `hack_headlines.PLATFORM_TOKENS = {"binance": ("BNB",)}`，三句例句都寫成測試並通過，`docs/backend/radar.md` 新增「平台幣事件」一節。主管已裁定採用。
 
 ## 進行中
 - 無。

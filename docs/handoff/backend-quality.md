@@ -1,8 +1,31 @@
 # 交接檔：backend-quality（後端 C）
 
-最後更新：2026-12-03 00:16 UTC
+最後更新：2026-12-03 00:24 UTC
 
-## 目前任務：Sprint 01.12（截止 00:35 UTC）
+## 目前任務：Sprint 01.13（截止 00:40 UTC）：決策紀錄加報告結果
+- 契約：CONTRACTS v0.13 §3.10。擁有：`services/decisions.py`、`routers/decisions.py`、`tests/test_decisions.py`、`docs/backend/decisions.md`。不改 `scoreboard.py`（屬於 backend-llm）。
+- 已完成（00:24）：
+  - `GET /api/decisions` 加上 `report_id` 篩選（`Query(ge=1)`），可以和 symbol、status、mine、limit 同時使用，條件之間是 AND。
+  - `Decision` 回應加上 `report_outcome`。
+    - 計算用 backend-llm 定案的純函式 `scoreboard.outcome_of(report, price_now, now)`，沒有用 async 的 `report_outcome(db, report)`。`decisions.present` 把「決策的 symbol」和「未定格 coin_deep_dive 報告的 symbol」合成一次批次 ticker，所以列表仍只打一次價格請求，同一份報告也只算一次（以 report_id 去重）。
+    - 報告不存在或不是 coin_deep_dive 時回 null，且不會呼叫該函式；該函式丟例外時記 log 並回 null。
+    - 回傳只保留 5 個契約欄位。
+  - POST 沿用建立時抓到的價格（`known`），不重抓。`with_prices` 改名為 `present(decisions, fetch=None, known=None, now=None)`；`decision_out` 多一個 `report_outcome` 參數。
+  - 查詢加上 `selectinload(Decision.report).selectinload(Report.snapshot)`。
+  - 測試：`tests/test_decisions.py` 共 31 個，新增 5 個。
+    - `test_report_outcome_on_every_endpoint`、`test_list_computes_each_report_once_in_one_price_call`、`test_report_outcome_failure_is_null`、`test_report_id_filter_combines_with_others`：用 monkeypatch 替換 `scoreboard.outcome_of`。
+    - `test_report_outcome_uses_scoreboard_calculation`：用真的 `outcome_of`，涵蓋已定格與未定格。
+  - 全套 `uv run pytest` 315 passed、`uv run ruff check` 通過（00:23）。
+  - 冒煙測試（00:23）：把 `data/sniffalpha.db` 複製到 scratchpad，在 8012 啟動 API，使用真實 Binance 價格。
+    - 連結報告 #42（BTC 深度報告，bearish、swing）的 BTC 決策和 ETH 決策，`report_outcome` 都是 `{bearish, hit false, ret 0.28, frozen false, matured false}`。
+    - 連結晨報 #3、以及沒有連結報告的決策，`report_outcome` 都是 null。
+    - `report_id=42&symbol=eth` 只回 ETH 那一筆；`report_id=0` 回 422。
+    - 測完已關掉 8012。
+  - `docs/backend/decisions.md`：新增 §3.1，更新 §5 和 §7。
+- 狀態：已交件。
+
+---
+# 先前任務：Sprint 01.12 報告層級 eval 與 RUNBOOK（已交件、已提交 f244350）
 - 任務：
   1. 研究員約 00:30 會在 `llm/agents/daily-brief/evals/`、`llm/agents/coin-deep-dive/evals/` 放入報告層級的 eval，完成後會傳訊息通知。收到後用 mock 跑。
      - runner 解析不了或對應錯了：修 runner 並補測試。
