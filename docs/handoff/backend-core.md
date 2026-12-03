@@ -1,6 +1,6 @@
 # 交接檔：backend-core（後端 A）
 
-最後更新：2026-12-03 00:01 UTC
+最後更新：2026-12-03 00:17 UTC
 
 ## 已完成
 - M1：設定（`config.py`）、模型（`models.py`）、Alembic 初始 migration（`migrations/versions/bc3cf3615401_initial_schema.py`，啟動時自動 `upgrade head`）、argon2 認證、`sa_session` cookie（7 天滑動）、CSRF middleware（`main.py`）、角色、admin 使用者管理、bootstrap admin、`/api/health`、`/api/system/sources`、CLI（`serve`、`create-admin`、`sync-instruments`）。
@@ -125,6 +125,14 @@
 - 測試：`EXCHANGE_CASES`（研究員例句＋7 則真實 Binance／Bybit 後續報導）、`test_exchange_hack_severity`、`test_exchange_hack_cross_rule_with_hack_news`、`test_exchange_hack_scanned_with_empty_watchlist`。
 - 00:03 依研究員增補清單到 54 家：台灣 BitoPro／幣託、MaiCoin／MAX Exchange／MAX 交易所、ACE Exchange／ACE 交易所；Indodax、Bitpanda、Bitso、HashKey Exchange／Global、BTSE、Bitunix；簡體與中文別名（币安、欧易、火币、芝麻開門）；Binance U.S.。單獨的 MAX、ACE、HashKey 不算。補 5 句測試。00:03 全套 289 passed（第一次跑有 4 個 `test_eval_runner.py` 失敗，是 backend-quality 寫到一半的新檔，重跑全過）；00:02 重啟 API，`/api/radar` 200。
 - `uv run pytest` 287 passed、`ruff check` 全過；00:00 重啟 API，`/api/radar` 200，目前無事件（111 則真實新聞中 7 則交易所相關駭客新聞都是後續報導）。
+
+## Sprint 01.12（00:10 起，截止 00:35）
+已完成：
+- **#33 重構**：hack 標題判定（`HACK_KEYWORDS`、`MAJORS`、`HACK_*`、`is_hack_followup`、`classify_hack_headline`、`EXCHANGES`、`EXCHANGE_*`、`exchange_victims`）搬到 `services/hack_headlines.py`；`radar.py` 由它 import（`radar.classify_hack_headline` 等名稱仍可用），`THRESHOLDS["hack_keywords"]` 指向 `HACK_KEYWORDS`。行為不變，既有測試未修改即通過。
+- **#18 跨來源中價**（契約 v0.12 §5）：`binance_spot.book_ticker`（新）、`coinbase.ticker`、`okx.spot_ticker` 回傳附 `fetched_at`（`http.fetched_at(url, params)`，由快取項目的寫入時間換算）。`snapshot.cross_evidence` 三項價格證據改用中價，缺買賣價退回成交價；meta 加 `price_basis`、`as_of_gap_s`。雷達 `THRESHOLDS["cross_max_gap_s"] = 30`，三個跨來源訊號在 gap > 30 時不觸發（null 照常判斷）。`cross.usdt_usd` 單一來源，維持成交價、沒有 gap。
+- conftest 加 bookTicker 路由（取 bn_tickers.json 的 bid/ask）。新測試：`test_cross_prices_use_mid`、`test_cross_prices_fall_back_to_last`、`test_cross_signals_skip_large_source_gap`。
+- 文件：`snapshot-and-evidence.md` 跨來源價格段落、`radar.md` 門檻表 `cross_max_gap_s` 與模組位置。
+- `uv run pytest` 298 passed、`ruff check` 全過（00:16）。第一次全套跑時 `test_scoreboard.py` 有 3 個失敗，當時 backend-llm 正在改那個檔，重跑全過。00:17 重啟 API；radar、coin／market snapshots 200；實測 BTC、SOL、ETH 三項跨來源證據都是 `price_basis=mid`、`as_of_gap_s` 0–0.1 秒。
 
 ## 給其他成員的請求
 - backend-quality：契約 §4.3 對 `news_number` 是否算 traced 的寫法有歧義（「必須能對應到數值證據」vs.「警告不影響 passed」）；我的實作是算 traced＋警告，請與主管確認。
