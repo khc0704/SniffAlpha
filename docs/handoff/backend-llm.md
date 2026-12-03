@@ -1,8 +1,18 @@
 # 交接：backend-llm（後端 B）
 
-最後更新：2026-12-03 00:00 UTC（Sprint 01.11 記分板定格完成，已回報主管）
+最後更新：2026-12-03 00:08 UTC（cross-validation 核心矛盾修正完成，已回報主管）
 
-## 目前任務：Sprint 01.11 記分板 v1 定格（截止 00:30 UTC）——已完成，待主管審查
+## 目前任務：mock 交叉驗證核心矛盾（截止 00:25 UTC）——已完成，待主管審查
+- 起因：eval runner（`python -m sniffalpha.llm.eval_runner --provider mock`）的 `cross-validation/case-1` 失敗，因為 mock 判 bullish（應為 mixed），也沒引用 `price.volume_zscore_24h`。
+- `mock.py`：
+  - 新增 `core_contradictions()`，依 cross-validation SKILL 1.1.1「必查組合」前五種偵測，門檻沿用各 SKILL 已定義的值。
+  - 含意與主要假說相反時 stance=`mixed`、信心度最多 medium，findings 加「核心矛盾：…」，risks 加解除條件；notes 仍以「主要假說：…」開頭。
+  - 矩陣新增「成交量」列（`_volume_row`），放在價格類之後，避免被中性列裁掉。
+  - 「避險中的上漲」時選擇權列改為反向，並引用 `options.put_call_oi_ratio`。
+- 驗收（00:06 UTC）：eval runner 3 個案例全部 PASS；`mock_compat.py --live` 全部 OK、0 warning；fuzz 0 問題；`uv run pytest` 289 passed；ruff 通過。
+- 文件：`docs/backend/report-pipeline.md` Mock 段落的交叉驗證說明。
+
+## 前一任務：Sprint 01.11 記分板 v1 定格（已完成並提交 fcd2a93）
 - 契約：CONTRACTS v0.11 §3.9「v1 定格」，ScoreItem 新增 `maturity_at`、`price_at_maturity`、`frozen`。
 - `models.py`：只加 `Report.maturity_price`（Float, nullable）。migration `migrations/versions/7c4e2a9d5b10_report_maturity_price.py`（down_revision `1f8ab3823784`，batch_alter_table，可 downgrade）。
 - `services/scoreboard.py`：`maturity_close()`（1h K 線，startTime＝到期所在小時開盤，limit=1；未收盤、K 線不符、失敗都回 None）、`freeze_matured()`（每次最多 20 筆、最舊先、並行 5、例外不外拋、最後 commit 一次）、`score_item()` 定格時用 `price_at_maturity` 算 `ret_since_pct`／`hit`。

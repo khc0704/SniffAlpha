@@ -993,15 +993,23 @@ def _cross_rows(ev: Ev, who: str) -> list[dict[str, Any]]:
     if _has_options(ev):
         st, _, _ = _options_coin(ev, "")
         d = st if st in OPPOSITE else "neutral"
-        bits = []
+        r24, chg = ev.n("price.ret_24h"), ev.n("options.dvol_change_24h")
+        hedged_rally = r24 is not None and r24 > 0 and pc is not None and pc > 0.75 and chg is not None and chg > 0
+        if hedged_rally:
+            d = "bearish"
+        bits = ["避險中的上漲：價格上漲但 Put/Call 偏高、DVOL 上升"] if hedged_rally else []
         if ev.has("options.dvol_pctl_30d"):
             bits.append(f"DVOL 近 30 日百分位 {ev.f('options.dvol_pctl_30d')}")
         if ev.has("options.dvol_change_24h"):
             bits.append(f"24h 變化 {ev.f('options.dvol_change_24h')} 點")
         if pc is not None:
             bits.append(f"Put/Call 未平倉比 {ev.f('options.put_call_oi_ratio')}")
-        rows.append(_row(f"{who}選擇權風險定價", d, "、".join(bits),
-                         ev.ids("options.dvol_pctl_30d", "options.dvol_change_24h", "options.put_call_oi_ratio"), ""))
+        note = "、".join(bits[1:]) if hedged_rally else "、".join(bits)
+        if hedged_rally:
+            note = f"{bits[0]}（{note}），大戶一邊持有一邊買保護"
+        rows.append(_row(f"{who}選擇權風險定價", d, note,
+                         ev.ids("options.put_call_oi_ratio", "options.dvol_change_24h", "options.dvol_pctl_30d"),
+                         f"{who}Put/Call 未平倉比 {ev.f('options.put_call_oi_ratio')} 偏高" if hedged_rally else ""))
     return rows
 
 
@@ -1036,6 +1044,7 @@ def signal_rows(ev: Ev, other: Ev | None = None) -> list[dict[str, Any]]:
         rows.append(_row(f"{who}相對 BTC 強弱", d,
                          f"7d 相對 BTC 強弱 {ev.f('price.rs_btc_7d_pct')}，" + {"bullish": "相對強勢", "bearish": "相對弱勢", "neutral": "大致跟隨 BTC"}[d],
                          ev.ids("price.rs_btc_7d_pct"), f"{who}7d 相對 BTC 強弱 {ev.f('price.rs_btc_7d_pct')}"))
+    rows += _volume_row(ev, who)
     rows += _deriv_rows(ev, who)
     rows += _cross_rows(ev, who)
     if other is not None:
@@ -1092,6 +1101,71 @@ def _row_evs(evs: list[Ev]) -> tuple[Ev, Ev | None]:
     return evs[0], (evs[1] if len(evs) > 1 else None)
 
 
+VOLUME_EXPANDED_Z = 2.0
+VOLUME_SHRUNK_Z = -1.0
+
+
+def _volume_row(ev: Ev, who: str) -> list[dict[str, Any]]:
+    z, r24 = ev.n("price.volume_zscore_24h"), ev.n("price.ret_24h")
+    if z is None:
+        return []
+    ids = ev.ids("price.volume_zscore_24h", "price.ret_24h")
+    if z >= VOLUME_EXPANDED_Z and r24:
+        d = "bullish" if r24 > 0 else "bearish"
+        note = f"24h 成交額 z 分數 {ev.f('price.volume_zscore_24h')} 放量，確認 24h 報酬 {ev.f('price.ret_24h')} 的方向"
+    elif z <= VOLUME_SHRUNK_Z and r24 is not None and r24 > 0:
+        d = "bearish"
+        note = f"24h 成交額 z 分數 {ev.f('price.volume_zscore_24h')} 量縮，價漲量縮代表動能不足"
+    else:
+        d = "neutral"
+        note = f"24h 成交額 z 分數 {ev.f('price.volume_zscore_24h')}，成交量未放大，沒有確認價格方向"
+    return [_row(f"{who}成交量", d, note, ids, f"{who}成交額 z 分數 {ev.f('price.volume_zscore_24h')}")]
+
+
+def core_contradictions(ev: Ev) -> list[dict[str, Any]]:
+    x = deriv_facts(ev)
+    who = _label(ev)
+    prem_dir = _prem_dir(ev)
+    z = ev.n("price.volume_zscore_24h")
+    fr = x["fr"]
+    found: list[dict[str, Any]] = []
+
+    def add(name: str, implies: str, text: str, *eids: str) -> None:
+        found.append({"name": name, "implies": implies, "point": f"{who}{name}：{text}", "evidence_ids": ev.ids(*eids)})
+
+    if (x["p24"] > 0 and x["o24"] > 0 and x["crowded_long"] and prem_dir is not None and prem_dir <= 0
+            and z is not None and z < VOLUME_EXPANDED_Z):
+        add("槓桿驅動 vs 現貨驅動", "bearish",
+            f"價格上漲（24h 報酬 {ev.f('price.ret_24h')}）同時 OI 24h 變化 {ev.f('deriv.oi_change_24h_pct')}，"
+            f"資金費率 {ev.f('deriv.funding_rate')} 偏熱且位於近 30 日百分位 {ev.f('deriv.funding_rate_pctl_30d')}，"
+            f"但扣匯差 Coinbase 溢價 {ev.f(_prem_key(ev))} 未轉正、成交額 z 分數 {ev.f('price.volume_zscore_24h')} 未放量；"
+            "上漲主要由離岸槓桿推動，結構脆弱",
+            "price.ret_24h", "deriv.oi_change_24h_pct", "deriv.funding_rate", "deriv.funding_rate_pctl_30d",
+            _prem_key(ev), "price.volume_zscore_24h")
+    if (x["p24"] > 0 and prem_dir == 1 and z is not None and z >= VOLUME_EXPANDED_Z and x["o24"] == 0
+            and fr is not None and _funding_level(fr) == "常態"):
+        add("健康的現貨上漲", "bullish",
+            f"價格上漲且扣匯差 Coinbase 溢價 {ev.f(_prem_key(ev))} 為正、成交額 z 分數 {ev.f('price.volume_zscore_24h')} 放量，"
+            "OI 與資金費率都在常態，上漲有現貨支撐",
+            "price.ret_24h", _prem_key(ev), "price.volume_zscore_24h", "deriv.oi_change_24h_pct", "deriv.funding_rate")
+    tbr = x["tbr"]
+    if x["p24"] > 0 and x["o24"] < 0 and tbr is not None and tbr < 1:
+        add("空單回補行情", "bearish",
+            f"價格上漲但 OI 24h 變化 {ev.f('deriv.oi_change_24h_pct')}、主動買賣量比 {ev.f('deriv.taker_buy_sell_ratio_24h')}，"
+            "回補推動，缺乏新資金",
+            "price.ret_24h", "deriv.oi_change_24h_pct", "deriv.taker_buy_sell_ratio_24h")
+    if x["p24"] < 0 and x["o24"] > 0 and fr is not None and fr > 0:
+        add("頑固多單", "bearish",
+            f"價格下跌但 OI 24h 變化 {ev.f('deriv.oi_change_24h_pct')}、資金費率 {ev.f('deriv.funding_rate')} 仍為正，"
+            "多單逢低加碼或被套，後續可能有多單爆倉延伸下跌",
+            "price.ret_24h", "deriv.oi_change_24h_pct", "deriv.funding_rate")
+    if x["p24"] <= 0 and x["o24"] > 0 and fr is not None and fr < 0:
+        add("空方擁擠", "bullish",
+            f"價格未漲而 OI 24h 變化 {ev.f('deriv.oi_change_24h_pct')}、資金費率 {ev.f('deriv.funding_rate')} 為負，軋空條件成形",
+            "price.ret_24h", "deriv.oi_change_24h_pct", "deriv.funding_rate")
+    return found
+
+
 def _cross_validation(up: dict[str, dict[str, Any]], evs: list[Ev]) -> dict[str, Any]:
     ev, other = _row_evs(evs)
     phase1 = {k: v for k, v in up.items() if k not in PHASE2}
@@ -1106,12 +1180,16 @@ def _cross_validation(up: dict[str, dict[str, Any]], evs: list[Ev]) -> dict[str,
     disagree = [r for r in rows if r["agrees"] is False]
     price_s = phase1.get("price-structure", {}).get("stance")
     deriv_s = phase1.get("derivatives-positioning", {}).get("stance")
+    cores = [c for c in core_contradictions(ev) if c["implies"] == OPPOSITE[hyp]]
     findings = [_finding(f"印證：{r['signal']}，{r['note']}", r["evidence_ids"]) for r in agree[:3]]
+    findings += [_finding(f"核心矛盾：{c['point']}", c["evidence_ids"]) for c in cores]
     findings += [_finding(f"矛盾：{r['signal']}，{r['note']}", r["evidence_ids"]) for r in disagree]
     if deriv_facts(ev)["not_capitulated"]:
         findings.insert(0, _finding(f"{_label(ev)}多頭尚未投降：下跌趨勢中散戶仍偏多、永續低於現貨指數，偏空訊號彼此印證",
                                     ev.ids("price.trend_1d", "deriv.long_short_account_ratio", "deriv.basis_pct")))
-    if not agree and not disagree:
+    if cores:
+        stance = "mixed"
+    elif not agree and not disagree:
         stance = "neutral"
     elif hyp not in (price_s, deriv_s):
         stance = "mixed"
@@ -1126,8 +1204,14 @@ def _cross_validation(up: dict[str, dict[str, Any]], evs: list[Ev]) -> dict[str,
         conf = "medium"
     else:
         conf = "low"
+    if cores and conf == "high":
+        conf = "medium"
     risks = [_finding(f"若「{r['signal']}」的力道擴大，矩陣結論可能翻轉", r["evidence_ids"]) for r in disagree[:2]]
-    notes = f"主要假說：{hyp}。持倉不列入矩陣；中性列不計入一致度。"
+    if any(c["name"] == "槓桿驅動 vs 現貨驅動" for c in cores):
+        risks.insert(0, _finding("扣匯差 Coinbase 溢價轉正且成交量明顯放大，會解除槓桿驅動的疑慮；跌破 24h 低點則代表槓桿多單開始鬆動",
+                                 ev.ids(_prem_key(ev), "price.volume_zscore_24h", "price.low_24h")))
+    notes = f"主要假說：{hyp}。" + (f"出現核心矛盾（{'、'.join(c['name'] for c in cores)}），判讀為多空分歧。" if cores else "")
+    notes += "持倉不列入矩陣；中性列不計入一致度。"
     return _out("cross-validation", stance, conf, findings, risks, notes, _public(rows))
 
 

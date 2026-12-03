@@ -52,7 +52,7 @@ mock 是沒有 API key 時的示範與測試用模型。它不呼叫任何 LLM�
 - confidence_reason 寫出支持的 skill、主要矛盾（反向列）與資料缺口。
 
 **第二階段與 report-writer**
-- 交叉驗證：主要假說取第一階段 skill 的加權方向，notes 第一句「主要假說：bullish/bearish」；價格結構或衍生品與假說一致時 stance 才是該方向，否則 `mixed`。
+- 交叉驗證：主要假說取第一階段 skill 的加權方向，notes 第一句「主要假說：bullish/bearish」；價格結構或衍生品與假說一致時 stance 才是該方向，否則 `mixed`。另依 cross-validation SKILL「必查組合」表前五種偵測核心矛盾（`core_contradictions`）：槓桿驅動 vs 現貨驅動、健康的現貨上漲、空單回補行情、頑固多單、空方擁擠。條件用各 SKILL 已定義的門檻（價格與 OI 的「明顯」沿用 derivatives-positioning 的 ATR 與 OI 門檻、資金費率偏熱＝多方擁擠判定、溢價「接近零」＝cross-market-premium 的雜訊範圍、放量＝price-structure 的 z ≥ 2）。任何一種的含意與主要假說相反就判 `mixed`，信心度最多 medium，findings 寫「核心矛盾：…」，risks 寫解除條件。矩陣另有「成交量」列（`price.volume_zscore_24h`：放量時跟隨價格方向、價漲量縮偏空、其他中性），以及「避險中的上漲」（價漲但 Put/Call > 0.75 且 DVOL 上升）時選擇權列為反向。
 - 反方：findings 是反向列，risks 是失敗情境，notes 第一句「主流觀點：…；反方強度：…」（反向列 ≥ 3 為 high）。
 - 方向採 report-writer 的加權規則（price 3、deriv 2、cross 1.5、market／options／news 1、portfolio 0，乘信心度 1／0.7／0.4，需超過總權重三分之一，且價格結構與交叉驗證不反向）；信心度從交叉驗證起算，反方強度 high 或核心 skill 缺資料時降級，high 需要價格結構與衍生品同向且信心度不為 low，neutral 最多 medium。
 - 情境名稱依方向（偏空：空方延續／基準：低檔整理／反彈：站回均線；偏多：多方延續／基準：高檔整理／回檔：多單去槓桿；中性：區間整理／上破／下破），觸發價位用 24h 高低點與最近的均線；含意只寫結構，不寫操作建議（加碼、停損、區間操作等）。
