@@ -28,6 +28,7 @@ export interface ScoreItem {
   maturity_at: string | null;
   price_at_maturity: number | null;
   frozen: boolean;
+  decision_count: number;
 }
 
 export interface ScoreSummary {

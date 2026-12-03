@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Iterator
 from datetime import datetime, timedelta
@@ -13,7 +14,7 @@ from fastapi.testclient import TestClient
 from sniffalpha.services import scoreboard as sb
 from sniffalpha.timeutil import utcnow
 
-from .conftest import login
+from .conftest import login, make_user
 
 TICKER_URL = "https://data-api.binance.vision/api/v3/ticker/24hr"
 KLINES_URL = "https://data-api.binance.vision/api/v3/klines"
@@ -205,6 +206,7 @@ def test_hits_misses_maturity_and_summary(authed: TestClient, prices):
         "maturity_at",
         "price_at_maturity",
         "frozen",
+        "decision_count",
     }
     assert (a["price_at_report"], a["price_now"], a["ret_since_pct"]) == (100.0, 110.0, 10.0)
     assert (a["horizon_hours"], a["matured"], a["hit"]) == (168, True, True)
@@ -471,6 +473,119 @@ class TestFreezeCooldown:
         assert len(prices["close_calls"]) == sb.FREEZE_BATCH * sb.FREEZE_MAX_FAILURES + len(live)
         assert all(board[i]["frozen"] for i in live)
         assert not any(board[i]["frozen"] for i in dead)
+
+
+def add_decision(report_id: int | None, user_id: int, symbol: str = "BTCUSDT") -> None:
+    from sniffalpha.db import SessionLocal
+    from sniffalpha.models import Decision
+
+    with SessionLocal() as db:
+        db.add(Decision(symbol=symbol, action="hold", report_id=report_id, thesis="t", created_by_id=user_id))
+        db.commit()
+
+
+def load_report(report_id: int) -> Any:
+    from sniffalpha.db import SessionLocal
+    from sniffalpha.models import Report
+
+    with SessionLocal() as db:
+        report = db.get(Report, report_id)
+        _ = report.snapshot
+        return report
+
+
+class TestDecisionCount:
+    def test_counts_all_users_in_one_query(self, authed: TestClient, prices):
+        from sqlalchemy import event
+
+        from sniffalpha.db import get_engine
+
+        trader = make_user(authed, "trader1", "trader")
+        busy = add_report(age_hours=5)
+        lonely = add_report(age_hours=6)
+        other = add_report(age_hours=7)
+        for user_id in (1, 1, trader["id"]):
+            add_decision(busy, user_id)
+        add_decision(other, trader["id"])
+        add_decision(None, 1)
+
+        statements: list[str] = []
+
+        def record(conn, cursor, statement, *args):
+            statements.append(statement)
+
+        engine = get_engine()
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            items = by_id(get(authed))
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+        assert {rid: items[rid]["decision_count"] for rid in (busy, lonely, other)} == {busy: 3, lonely: 0, other: 1}
+        assert sum("FROM decisions" in s for s in statements) == 1
+
+    def test_empty_board_skips_query(self, authed: TestClient, prices):
+        assert get(authed)["items"] == []
+
+
+class TestReportOutcome:
+    FIELDS = ("direction", "hit", "ret_since_pct", "frozen", "matured")
+
+    def test_matches_score_item_including_frozen(self, authed: TestClient, prices):
+        frozen = add_report(direction="bullish", age_hours=200, price=100.0)
+        young = add_report(symbol="ETHUSDT", direction="bearish", age_hours=3, price=100.0)
+        prices["prices"] = {"BTCUSDT": 90.0, "ETHUSDT": 95.0}
+        prices["closes"] = {"BTCUSDT": 130.0}
+        items = by_id(get(authed))
+        calls_before = len(prices["calls"])
+
+        frozen_outcome = asyncio.run(sb.report_outcome(None, load_report(frozen)))
+        young_outcome = asyncio.run(sb.report_outcome(None, load_report(young)))
+        assert frozen_outcome == {k: items[frozen][k] for k in self.FIELDS}
+        assert frozen_outcome == {
+            "direction": "bullish", "hit": True, "ret_since_pct": 30.0, "frozen": True, "matured": True
+        }
+        assert young_outcome == {k: items[young][k] for k in self.FIELDS}
+        assert young_outcome == {
+            "direction": "bearish", "hit": True, "ret_since_pct": -5.0, "frozen": False, "matured": False
+        }
+        assert prices["calls"][calls_before:] == [["ETHUSDT"]]
+
+    def test_does_not_freeze(self, authed: TestClient, prices):
+        rid = add_report(direction="bullish", age_hours=200, price=100.0)
+        prices["prices"] = {"BTCUSDT": 90.0}
+        prices["closes"] = {"BTCUSDT": 130.0}
+        outcome = asyncio.run(sb.report_outcome(None, load_report(rid)))
+        assert outcome == {"direction": "bullish", "hit": False, "ret_since_pct": -10.0, "frozen": False, "matured": True}
+        assert prices["close_calls"] == []
+        assert maturity_price_in_db(rid) is None
+
+    def test_none_or_other_report_type(self, authed: TestClient, prices):
+        brief = add_report(type_="daily_brief", age_hours=200)
+        assert asyncio.run(sb.report_outcome(None, None)) is None
+        assert asyncio.run(sb.report_outcome(None, load_report(brief))) is None
+        assert prices["calls"] == []
+
+    def test_price_failure_gives_null_hit(self, authed: TestClient, prices):
+        rid = add_report(direction="bullish", age_hours=3, price=100.0)
+        outcome = asyncio.run(sb.report_outcome(None, load_report(rid)))
+        assert outcome == {"direction": "bullish", "hit": None, "ret_since_pct": None, "frozen": False, "matured": False}
+
+    def test_batch_uses_one_price_call(self, authed: TestClient, prices):
+        ids = [add_report(symbol=s, age_hours=3, price=100.0) for s in ("BTCUSDT", "ETHUSDT", "BTCUSDT")]
+        brief = add_report(type_="daily_brief", age_hours=3)
+        prices["prices"] = {"BTCUSDT": 110.0, "ETHUSDT": 120.0}
+        outcomes = asyncio.run(sb.report_outcomes(None, [load_report(i) for i in [*ids, brief]]))
+        assert prices["calls"] == [["BTCUSDT", "ETHUSDT"]]
+        assert [outcomes[i]["ret_since_pct"] for i in ids] == [10.0, 20.0, 10.0]
+        assert outcomes[brief] is None
+
+    def test_outcome_of_is_pure(self):
+        report = TestFreezeCooldown().report(1)
+        report.type, report.direction, report.maturity_price = "coin_deep_dive", "bearish", None
+        now = TestFreezeCooldown.T0
+        assert sb.outcome_of(report, 90.0, now) == {
+            "direction": "bearish", "hit": None, "ret_since_pct": None, "frozen": False, "matured": True
+        }
 
 
 class TestMaturityClose:

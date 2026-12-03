@@ -153,6 +153,23 @@ function MockTag() {
 }
 
 const reportHref = (it: ScoreItem) => `/reports/${it.report_id}`;
+const decisionsHref = (it: ScoreItem) => `/decisions?report=${it.report_id}`;
+const decisionCount = (it: ScoreItem) => it.decision_count ?? 0;
+
+function DecisionsLink({ item }: { item: ScoreItem }) {
+  const n = decisionCount(item);
+  if (n <= 0) return null;
+  return (
+    <Link
+      href={decisionsHref(item)}
+      className="badge badge-tag hover:border-primary-dim hover:text-primary"
+      aria-label={`查看連結報告 #${item.report_id} 的 ${n} 筆決策`}
+      onClick={(e) => e.stopPropagation()}
+    >
+      DECISIONS {n}
+    </Link>
+  );
+}
 
 function DesktopTable({ items, asOf }: { items: ScoreItem[]; asOf: string }) {
   const router = useRouter();
@@ -191,6 +208,7 @@ function DesktopTable({ items, asOf }: { items: ScoreItem[]; asOf: string }) {
                       <span className="sr-only">：開啟報告 #{it.report_id}</span>
                     </Link>
                     {it.is_mock && <MockTag />}
+                    <DecisionsLink item={it} />
                   </span>
                   <span className="t-caption text-ink-muted">
                     #{it.report_id} · {fmtDateTime(it.created_at)} TPE
@@ -236,7 +254,7 @@ function MobileList({ items }: { items: ScoreItem[] }) {
           <Link
             href={reportHref(it)}
             className="flex min-h-11 flex-col gap-xs px-lg py-sm text-ink no-underline active:bg-surface-2"
-            aria-label={`開啟報告 #${it.report_id} ${it.symbol}`}
+            aria-label={`開啟報告 #${it.report_id} ${it.symbol}${decisionCount(it) > 0 ? `，${decisionCount(it)} 筆決策` : ""}`}
           >
             <span className="flex items-center gap-sm">
               <span className="ticker-chip">{it.symbol}</span>
@@ -262,6 +280,7 @@ function MobileList({ items }: { items: ScoreItem[] }) {
                 <MobileStatus item={it} />
               </span>
             </span>
+            {decisionCount(it) > 0 && <span className="t-data-sm text-ink-muted">DECISIONS {decisionCount(it)}</span>}
           </Link>
         </li>
       ))}

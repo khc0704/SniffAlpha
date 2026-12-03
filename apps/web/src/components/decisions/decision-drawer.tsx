@@ -27,7 +27,9 @@ import {
   ACTION_LABEL,
   canEditDecision,
   DecisionStatusBadge,
+  HitMark,
   isReviewDue,
+  OutcomeState,
   ReviewDueBadge,
   STATUS_LABEL,
   STATUSES,
@@ -168,15 +170,32 @@ function DrawerBody({ decision }: { decision: Decision }) {
       </Block>
       <Block label="LINKED REPORT 連結報告">
         {decision.report_id != null ? (
-          <Link
-            href={`/reports/${decision.report_id}`}
-            className="flex flex-wrap items-center gap-sm rounded-xs border border-hairline bg-surface-1 p-md no-underline hover:border-primary-dim"
-          >
-            <span className="t-label text-ink-muted">#{decision.report_id}</span>
-            <DirectionBadge direction={decision.report_direction} />
-            <span className="t-body-sm min-w-0 flex-1 text-ink">{decision.report_title ?? `報告 #${decision.report_id}`}</span>
-            <span className="t-data-sm text-primary">OPEN →</span>
-          </Link>
+          <div className="flex flex-col gap-sm">
+            <Link
+              href={`/reports/${decision.report_id}`}
+              className="flex flex-wrap items-center gap-sm rounded-xs border border-hairline bg-surface-1 p-md no-underline hover:border-primary-dim"
+            >
+              <span className="t-label text-ink-muted">#{decision.report_id}</span>
+              <DirectionBadge direction={decision.report_direction} />
+              <span className="t-body-sm min-w-0 flex-1 text-ink">{decision.report_title ?? `報告 #${decision.report_id}`}</span>
+              <span className="t-data-sm text-primary">OPEN →</span>
+            </Link>
+            {decision.report_outcome && (
+              <div className="flex flex-wrap items-center gap-x-md gap-y-xs rounded-xs border border-hairline bg-surface-1 px-md py-sm" aria-label="報告結果">
+                <span className="t-label text-ink-muted">OUTCOME</span>
+                <DirectionBadge direction={decision.report_outcome.direction} />
+                <span className="t-data-sm flex items-center gap-xxs text-ink-muted">
+                  命中 <HitMark hit={decision.report_outcome.hit} />
+                </span>
+                <span className="t-data-sm flex items-center gap-xs text-ink-muted">
+                  報告後 <Change value={decision.report_outcome.ret_since_pct} className="t-data" />
+                </span>
+                <span className="ml-auto">
+                  <OutcomeState outcome={decision.report_outcome} />
+                </span>
+              </div>
+            )}
+          </div>
         ) : (
           <p className="t-body-sm text-ink-faint">未連結報告</p>
         )}

@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { useSyncExternalStore } from "react";
-import type { Decision, DecisionAction, DecisionStatus, User } from "@/lib/types";
+import type { Decision, DecisionAction, DecisionStatus, ReportOutcome, User } from "@/lib/types";
 import { TrendGlyph } from "@/components/ui/primitives";
 
 export const ACTION_LABEL: Record<DecisionAction, { en: string; zh: string }> = {
@@ -91,4 +91,30 @@ export function parseTags(raw: string): string[] {
     if (v) seen.add(v);
   }
   return [...seen];
+}
+
+export function HitMark({ hit, className }: { hit: boolean | null | undefined; className?: string }) {
+  if (hit === true)
+    return (
+      <span className={clsx("t-data text-market-up", className)} title="命中">
+        ✓<span className="sr-only">命中</span>
+      </span>
+    );
+  if (hit === false)
+    return (
+      <span className={clsx("t-data text-market-down", className)} title="未命中">
+        ✕<span className="sr-only">未命中</span>
+      </span>
+    );
+  return (
+    <span className={clsx("t-data text-ink-faint", className)} title="無法判定">
+      —<span className="sr-only">無法判定</span>
+    </span>
+  );
+}
+
+export function OutcomeState({ outcome }: { outcome: ReportOutcome }) {
+  if (outcome.frozen) return <span className="t-data-sm text-ink" title="已到期，價格已定格">[FROZEN]</span>;
+  if (!outcome.matured) return <span className="t-data-sm text-accent-yellow" title="未到期，結果為暫時">PROVISIONAL</span>;
+  return <span className="t-data-sm text-ink-muted" title="已到期，等待定格價格">[PENDING]</span>;
 }

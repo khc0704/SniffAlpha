@@ -1,8 +1,18 @@
 # 交接檔：frontend-admin
 
-最後更新：2026-12-03 00:03 UTC
+最後更新：2026-12-03 00:23 UTC
 
-## 目前任務：Sprint 01.11 記分板 v1 定格價格（截止 00:30 UTC，00:03 已交付）
+## 目前任務：Sprint 01.13 記分板連結決策數（截止 00:40 UTC，00:23 已交付）
+- 契約：`docs/CONTRACTS.md` v0.13 §3.9 `decision_count`（連結到該報告的決策數，所有使用者）。
+- 擁有：同 Sprint 01.11（`src/components/scoreboard/**`、`src/app/(app)/scoreboard/**`、`docs/frontend/scoreboard.md`）。決策頁 `?report=` 篩選由 frontend-core 做。
+- 已完成：
+  - `types.ts`：`ScoreItem.decision_count: number`。
+  - `score-table.tsx`：`DecisionsLink`（桌面，`badge badge-tag` 的 `Link` 到 `/decisions?report={id}`，`stopPropagation`，0 或缺欄位不顯示）；手機卡片第三行純文字 `DECISIONS n`，卡片 `aria-label` 補「，n 筆決策」。
+  - 驗證：lint、build 通過；`scratchpad/fixtures/scoreboard-v13.json`（v1 fixture 加 `decision_count`，#40=2、#37=1、#34=3、#32=1）＋`scratchpad/sb-v13.js`：桌面點 `DECISIONS 1` 進到 `/decisions?report=37`（沒有開報告）；手機沒有巢狀連結、卡片仍連 `/reports/37`；1440／390 不溢出；無 console error。
+  - 截圖：`.screenshots/scoreboard-decisions-{desktop,mobile}.png`。
+- 下一步（若有人接手）：後端與決策頁篩選上線後，用真實資料確認數字與篩選結果一致。
+
+## 前一任務：Sprint 01.11 記分板 v1 定格價格（截止 00:30 UTC，00:03 已交付，主管已提交）
 - 契約：`docs/CONTRACTS.md` v0.11 §3.9「v1 定格」：`ScoreItem` 新增 `maturity_at`、`price_at_maturity`、`frozen`。backend-llm 平行實作 API。
 - 擁有：`src/components/scoreboard/**`（`ScoreItem` 型別在 `components/scoreboard/types.ts`，`src/lib/types.ts` 沒有這個型別，所以新欄位加在這裡）、`src/app/(app)/scoreboard/**`、`docs/frontend/scoreboard.md`。
 - 要做：已到期且 `frozen` → 「定格價 price_at_maturity」＋`[FROZEN]`；已到期未定格 → `[PENDING]`＋tooltip「到期 K 線尚未收盤或抓取失敗，暫用現價」；未到期 → 「到期 {maturity_at TPE}」；手機維持卡片。

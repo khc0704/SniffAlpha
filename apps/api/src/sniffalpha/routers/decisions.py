@@ -18,12 +18,13 @@ async def list_decisions(
     symbol: str | None = Query(None, max_length=32),
     status: svc.Status | None = None,
     mine: bool = False,
+    report_id: int | None = Query(None, ge=1),
     limit: int = Query(100, ge=1, le=500),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    rows = svc.list_decisions(db, user, symbol=symbol, status=status, mine=mine, limit=limit)
-    return await svc.with_prices(rows)
+    rows = svc.list_decisions(db, user, symbol=symbol, status=status, mine=mine, limit=limit, report_id=report_id)
+    return await svc.present(rows)
 
 
 @router.post("", status_code=201)
@@ -31,14 +32,14 @@ async def create_decision(
     body: svc.DecisionIn, user: User = Depends(require_writer), db: Session = Depends(get_db)
 ) -> dict[str, Any]:
     d, price = await svc.create_decision(db, user, body)
-    return svc.decision_out(d, price)
+    return (await svc.present([d], known={d.symbol: price} if price is not None else None))[0]
 
 
 @router.get("/{decision_id}")
 async def get_decision(
     decision_id: int, _: User = Depends(get_current_user), db: Session = Depends(get_db)
 ) -> dict[str, Any]:
-    return (await svc.with_prices([svc.get_decision(db, decision_id)]))[0]
+    return (await svc.present([svc.get_decision(db, decision_id)]))[0]
 
 
 @router.patch("/{decision_id}")
@@ -49,4 +50,4 @@ async def patch_decision(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     d = svc.update_decision(db, user, decision_id, body)
-    return (await svc.with_prices([d]))[0]
+    return (await svc.present([d]))[0]

@@ -106,6 +106,24 @@ function RadarEvidenceChip({
   );
 }
 
+function Persistence({ event }: { event: RadarEvent }) {
+  if (!event.first_seen_at) return null;
+  const first = new Date(event.first_seen_at);
+  if (Number.isNaN(first.getTime())) return null;
+  const diffMs = new Date(event.observed_at).getTime() - first.getTime();
+  return (
+    <p className="t-data-sm text-ink-muted">
+      <span className="zh">首次</span> {fmtClock(first, "tpe").slice(0, 5)} TPE
+      {diffMs > 3_600_000 && (
+        <>
+          {" · "}
+          <span className="zh">持續</span> <span className="text-ink">{Math.floor(diffMs / 3_600_000)}h</span>
+        </>
+      )}
+    </p>
+  );
+}
+
 function EventRow({ event, linkable }: { event: RadarEvent; linkable: boolean }) {
   const router = useRouter();
   const href = linkable && event.symbol ? `/coins/${event.symbol}` : null;
@@ -142,6 +160,7 @@ function EventRow({ event, linkable }: { event: RadarEvent; linkable: boolean })
           <span className="t-body text-ink">{event.title}</span>
         )}
         <p className="t-body-sm break-words text-ink-muted">{event.detail}</p>
+        <Persistence event={event} />
       </div>
       <div className="col-span-2 flex flex-wrap items-center gap-xs md:col-span-1 md:max-w-[340px] md:justify-end md:pt-[3px]">
         <span className="max-md:hidden">

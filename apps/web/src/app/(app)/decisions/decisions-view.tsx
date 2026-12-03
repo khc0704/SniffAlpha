@@ -27,6 +27,7 @@ import {
   ActionBadge,
   canLogDecision,
   DecisionStatusBadge,
+  HitMark,
   isReviewDue,
   ReviewDueBadge,
   STATUS_LABEL,
@@ -67,6 +68,7 @@ function DecisionTable({ rows, today, onOpen }: { rows: Decision[]; today: strin
             <th scope="col"><Zh>論點 THESIS</Zh></th>
             <th scope="col" className="num"><Zh>決策時價格</Zh></th>
             <th scope="col" className="num"><Zh>決策後漲跌</Zh></th>
+            <th scope="col" className="text-center"><Zh>結果</Zh></th>
             <th scope="col"><Zh>狀態</Zh></th>
             <th scope="col" className="pr-lg max-xl:hidden"><Zh>建立者</Zh></th>
           </tr>
@@ -102,6 +104,9 @@ function DecisionTable({ rows, today, onOpen }: { rows: Decision[]; today: strin
               <td className="num">
                 <Change value={d.ret_since_pct} />
               </td>
+              <td className="text-center" title={d.report_id == null ? "未連結報告" : "連結報告的方向命中"}>
+                <HitMark hit={d.report_outcome?.hit} />
+              </td>
               <td>
                 <StatusCell d={d} today={today} />
               </td>
@@ -126,6 +131,11 @@ function DecisionCards({ rows, today, onOpen }: { rows: Decision[]; today: strin
               <span className="ticker-chip">{d.symbol}</span>
               <ActionBadge action={d.action} />
               <StatusCell d={d} today={today} wrap />
+              {d.report_outcome && (
+                <span className="t-data-sm ml-auto flex items-center gap-xxs text-ink-muted">
+                  結果 <HitMark hit={d.report_outcome.hit} />
+                </span>
+              )}
             </span>
             <span className="t-body-sm line-clamp-2 text-ink">{d.thesis}</span>
             <span className="t-data-sm flex flex-wrap items-center gap-x-md text-ink-muted">
@@ -154,14 +164,15 @@ export function DecisionsView() {
   const status = STATUSES.includes(statusParam as DecisionStatus) ? (statusParam as DecisionStatus) : undefined;
   const mine = params.get("mine") === "1";
   const openId = Number(params.get("id")) || null;
+  const reportId = Number(params.get("report")) || undefined;
   const [symbolDraft, setSymbolDraft] = useState(symbol);
   const [syncedSymbol, setSyncedSymbol] = useState(symbol);
   if (symbol !== syncedSymbol) {
     setSyncedSymbol(symbol);
     setSymbolDraft(symbol);
   }
-  const q = useDecisions({ symbol: symbol || undefined, status, mine });
-  const filtered = Boolean(symbol || status || mine);
+  const q = useDecisions({ symbol: symbol || undefined, status, mine, reportId });
+  const filtered = Boolean(symbol || status || mine || reportId);
   const writable = canLogDecision(user);
 
   function setParams(next: Record<string, string | null>) {
@@ -194,6 +205,25 @@ export function DecisionsView() {
           )
         }
       />
+      {reportId && (
+        <div className="mb-md flex flex-wrap items-center gap-sm">
+          <span className="t-label text-ink-muted">FILTER</span>
+          <span className="inline-flex items-center gap-xs rounded-xs border border-primary-dim bg-surface-1 py-xxs pr-xxs pl-sm">
+            <Link href={`/reports/${reportId}`} className="t-data-sm text-primary no-underline hover:underline">
+              REPORT #{reportId}
+            </Link>
+            <button
+              type="button"
+              className="t-data-sm flex h-6 w-6 items-center justify-center text-ink-muted hover:text-ink"
+              aria-label={`清除報告 #${reportId} 篩選`}
+              onClick={() => setParams({ report: null, id: null })}
+            >
+              ×
+            </button>
+          </span>
+          <span className="t-caption text-ink-muted">只顯示連結此報告的決策</span>
+        </div>
+      )}
       <Panel
         title="DECISION LOG 決策列表"
         actions={

@@ -399,3 +399,56 @@ def test_cross_signals_skip_large_source_gap() -> None:
     assert "coinbase_premium_extreme" not in signals([item("cross.coinbase_premium_adj_pct", 0.5, meta=gap(31))])
     assert radar.stablecoin_depeg(radar._Ev([item("cross.usdt_usd", 0.99, "USD", gap(5))])) is not None
     assert radar.stablecoin_depeg(radar._Ev([item("cross.usdt_usd", 0.99, "USD", gap(31))])) is None
+
+
+def test_first_seen_at_tracking(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [datetime(2026, 12, 3, 0, 0, tzinfo=UTC)]
+    monkeypatch.setattr(radar, "_now", lambda: clock[0])
+
+    def run(*ids: str) -> dict[str, str]:
+        events = [{"id": i} for i in ids]
+        radar.track_first_seen(events)
+        return {e["id"]: e["first_seen_at"] for e in events}
+
+    assert run("a:X") == {"a:X": "2026-12-03T00:00:00Z"}
+    clock[0] += timedelta(minutes=5)
+    assert run("b:Y") == {"b:Y": "2026-12-03T00:05:00Z"}
+    clock[0] += timedelta(minutes=9)
+    assert run("a:X") == {"a:X": "2026-12-03T00:00:00Z"}
+    clock[0] += timedelta(minutes=15, seconds=1)
+    assert run("a:X", "b:Y") == {"a:X": "2026-12-03T00:29:01Z", "b:Y": "2026-12-03T00:29:01Z"}
+    clock[0] += timedelta(minutes=15)
+    assert run("a:X") == {"a:X": "2026-12-03T00:29:01Z"}
+
+
+def test_first_seen_at_survives_result_cache(admin: TestClient, sources, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_news() -> list[dict]:
+        return [news(1, "Bybit hacked, $1.5B in ETH drained", "CoinDesk")]
+
+    clock = [datetime(2026, 12, 3, 0, 0, tzinfo=UTC)]
+    monkeypatch.setattr(radar, "_now", lambda: clock[0])
+    monkeypatch.setattr(radar, "market_news_items", fake_news)
+    first = admin.get("/api/radar", params={"symbols": "BTCUSDT"}).json()["events"]
+    assert all(e["first_seen_at"] == "2026-12-03T00:00:00Z" for e in first)
+    clock[0] += timedelta(minutes=10)
+    assert admin.get("/api/radar", params={"symbols": "BTCUSDT"}).json()["events"] == first
+    radar._cache.clear()
+    clock[0] += timedelta(minutes=10)
+    again = admin.get("/api/radar", params={"symbols": "BTCUSDT"}).json()["events"]
+    assert {e["id"]: e["first_seen_at"] for e in again}["exchange_hack:bybit"] == "2026-12-03T00:00:00Z"
+
+
+def test_platform_token_event(admin: TestClient, sources, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_news() -> list[dict]:
+        return [news(1, "Binance hot wallet hacked, withdrawals halted", "CoinDesk"),
+                news(2, "Binance confirms $400M hot wallet exploit", "The Block")]
+
+    monkeypatch.setattr(radar, "market_news_items", fake_news)
+    with_bnb = {e["id"]: e for e in admin.get("/api/radar").json()["events"]}
+    assert "BNBUSDT" in admin.get("/api/radar").json()["scanned"]
+    market, token = with_bnb["exchange_hack:binance"], with_bnb["exchange_hack:binance:BNBUSDT"]
+    assert token["symbol"] == "BNBUSDT" and token["signal"] == "exchange_hack" and token["direction_hint"] == "bearish"
+    assert token["severity"] == market["severity"] == "high" and token["title"] == "平台幣曝險：Binance 疑似遭駭"
+    assert token["evidence"] == market["evidence"]
+    without = [e["id"] for e in admin.get("/api/radar", params={"symbols": "BTCUSDT,SOLUSDT"}).json()["events"]]
+    assert "exchange_hack:binance" in without and not any(i.startswith("exchange_hack:binance:") for i in without)

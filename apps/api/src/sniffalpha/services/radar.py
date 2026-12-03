@@ -13,6 +13,7 @@ from .hack_headlines import (
     EXCHANGES,
     HACK_KEYWORDS,
     MAJORS,
+    PLATFORM_TOKENS,
     classify_hack_headline,
     exchange_victims,
 )
@@ -76,8 +77,27 @@ SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 _cache: dict[frozenset[str], tuple[float, dict[str, Any]]] = {}
 
 
+FIRST_SEEN_KEEP = timedelta(minutes=15)
+_seen: dict[str, tuple[datetime, datetime]] = {}
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
 def clear_cache() -> None:
     _cache.clear()
+    _seen.clear()
+
+
+def track_first_seen(events: list[dict[str, Any]]) -> None:
+    now = _now()
+    for eid in [k for k, (_, last) in _seen.items() if now - last > FIRST_SEEN_KEEP]:
+        del _seen[eid]
+    for e in events:
+        first = _seen[e["id"]][0] if e["id"] in _seen else now
+        _seen[e["id"]] = (first, now)
+        e["first_seen_at"] = first.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def fmt(value: Any) -> str:
@@ -218,6 +238,22 @@ def exchange_hack(ev: _Ev) -> list[dict[str, Any]]:
         event["id"] = f"exchange_hack:{slug}"
         events.append(event)
     return events
+
+
+def platform_token_events(market: list[dict[str, Any]], targets: list[tuple[str, str]]) -> list[dict[str, Any]]:
+    by_base = {base.upper(): symbol for symbol, base in targets}
+    out = []
+    for e in market:
+        if e["signal"] != "exchange_hack":
+            continue
+        slug = e["id"].split(":", 1)[1]
+        symbol = by_base.get(PLATFORM_TOKENS.get(slug, ""))
+        if symbol is None:
+            continue
+        name = EXCHANGES[slug][0]
+        out.append({**e, "id": f"{e['id']}:{symbol}", "symbol": symbol, "title": f"平台幣曝險：{name} 疑似遭駭",
+                    "detail": f"{PLATFORM_TOKENS[slug]} 是 {name} 的平台幣；{e['detail']}"})
+    return out
 
 
 def funding_extreme(symbol: str, base: str, ev: _Ev) -> dict[str, Any] | None:
@@ -405,9 +441,10 @@ async def scan(targets: list[tuple[str, str]], errors: list[dict[str, str]] | No
     key = frozenset(s for s, _ in targets) | frozenset(f"!{e['symbol']}" for e in errors or [])
     hit = _cache.get(key)
     if hit is not None and hit[0] > time.monotonic():
+        track_first_seen(hit[1]["events"])
         return hit[1]
     market, *coins = await asyncio.gather(_market_events(), *(_scan_coin(s, b) for s, b in targets))
-    events = list(market)
+    events = list(market) + platform_token_events(market, targets)
     errs = list(errors or [])
     for coin_ev, err in coins:
         events.extend(coin_ev)
@@ -419,5 +456,6 @@ async def scan(targets: list[tuple[str, str]], errors: list[dict[str, str]] | No
         "errors": errs,
         "events": sorted(events, key=_sort_key),
     }
+    track_first_seen(result["events"])
     _cache[key] = (time.monotonic() + CACHE_SECONDS, result)
     return result

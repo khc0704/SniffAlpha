@@ -237,7 +237,8 @@ function fakeRadar(kind, scope) {
   const as_of = new Date().toISOString();
   const scanned = scope ? [scope] : ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XYZUSDT"];
   if (kind === "clear") return { as_of, scanned: scanned.filter((s) => s !== "XYZUSDT"), errors: [], events: [] };
-  const ev = (o) => ({ observed_at: as_of, direction_hint: null, ...o });
+  const hoursAgo = (h) => new Date(Date.now() - h * 3_600_000).toISOString();
+  const ev = (o) => ({ observed_at: as_of, first_seen_at: hoursAgo(0.2), direction_hint: null, ...o });
   const events = [
     ev({
       id: "stablecoin_depeg:market", signal: "stablecoin_depeg", title: "USDT 偏離 1 美元", symbol: null, severity: "high",
@@ -245,12 +246,19 @@ function fakeRadar(kind, scope) {
       evidence: [{ id: "cross.usdt_usd", label: "USDT/USD 價格", value: 0.9921, unit: "USD" }],
     }),
     ev({
-      id: "exchange_hack:bybit", signal: "exchange_hack", title: "交易所疑似遭駭：Bybit", symbol: null, severity: "high", direction_hint: "bearish",
-      detail: "24 小時內兩家媒體標題指出 Bybit 熱錢包遭駭，出金可能暫停。",
+      id: "exchange_hack:binance", signal: "exchange_hack", title: "交易所疑似遭駭：Binance", symbol: null, severity: "high", direction_hint: "bearish",
+      first_seen_at: hoursAgo(3.4),
+      detail: "24 小時內兩家媒體標題指出 Binance 熱錢包遭駭，出金可能暫停。",
       evidence: [
-        { id: "news.item_1", label: "新聞 1（CoinDesk）", value: "Bybit hot wallet hacked, withdrawals paused", unit: "text" },
-        { id: "news.item_4", label: "新聞 4（The Block）", value: "Exchange Bybit confirms security breach", unit: "text" },
+        { id: "news.item_1", label: "新聞 1（CoinDesk）", value: "Binance hot wallet hacked, withdrawals paused", unit: "text" },
+        { id: "news.item_4", label: "新聞 4（The Block）", value: "Exchange Binance confirms security breach", unit: "text" },
       ],
+    }),
+    ev({
+      id: "exchange_hack:binance:BNBUSDT", signal: "exchange_hack", title: "平台幣曝險：Binance 疑似遭駭", symbol: "BNBUSDT", severity: "high", direction_hint: "bearish",
+      first_seen_at: hoursAgo(3.4),
+      detail: "BNB 為 Binance 平台幣，交易所遭駭可能影響其價格。",
+      evidence: [{ id: "news.item_1", label: "新聞 1（CoinDesk）", value: "Binance hot wallet hacked, withdrawals paused", unit: "text" }],
     }),
     ev({
       id: "hack_news:ETHUSDT", signal: "hack_news", title: "ETH 疑似駭客／漏洞事件（待確認）", symbol: "ETHUSDT", severity: "medium", direction_hint: "bearish",
@@ -320,6 +328,48 @@ async function chartFlow(page, vp) {
   log("chart TABLE toggle in panel actions OK");
 }
 
+const DECISIONS_ROUTE = /\/api\/decisions(\/\d+)?(\?|$)/;
+const OUTCOMES = [
+  { hit: true, ret_since_pct: -1.84, frozen: true, matured: true },
+  { hit: false, ret_since_pct: 0.62, frozen: false, matured: false },
+  { hit: null, ret_since_pct: null, frozen: false, matured: true },
+];
+
+function withOutcome(d, i) {
+  if (d.report_id == null || d.report_outcome) return d;
+  return { ...d, report_outcome: { direction: d.report_direction ?? "bearish", ...OUTCOMES[i % OUTCOMES.length] } };
+}
+
+async function outcomeFlow(page, vp) {
+  await page.route(DECISIONS_ROUTE, async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const res = await route.fetch();
+    const body = await res.json();
+    if (!Array.isArray(body)) return route.fulfill({ response: res, json: withOutcome(body, body.id ?? 0) });
+    const rid = Number(new URL(route.request().url()).searchParams.get("report_id")) || null;
+    const rows = rid ? body.filter((d) => d.report_id === rid) : body;
+    return route.fulfill({ response: res, json: rows.map((d) => withOutcome(d, d.id)) });
+  });
+  const res = await page.request.get(`${BASE}/api/decisions?limit=100`);
+  const rows = res.ok() ? await res.json() : [];
+  const linked = rows.find((d) => d.report_id != null);
+  await page.goto(`${BASE}/decisions`);
+  await page.getByText("ENTRIES").first().waitFor({ timeout: 30000 });
+  await shot(page, vp, "16-decisions-outcome-stub", false);
+  if (linked) {
+    await page.goto(`${BASE}/decisions?report=${linked.report_id}&id=${linked.id}`);
+    await page.getByRole("dialog").getByLabel("報告結果").waitFor({ timeout: 15000 });
+    await shot(page, vp, "16-decision-drawer-outcome-stub", false);
+    await page.keyboard.press("Escape");
+    await page.getByText(`REPORT #${linked.report_id}`).first().waitFor();
+    await shot(page, vp, "16-decisions-report-filter-stub", false);
+    await page.getByRole("button", { name: `清除報告 #${linked.report_id} 篩選` }).click();
+    await page.waitForFunction(() => !location.search.includes("report="), null, { timeout: 10000 });
+    log("decision outcome + report filter OK");
+  }
+  await page.unroute(DECISIONS_ROUTE);
+}
+
 async function radarFlow(page, vp) {
   await page.goto(`${BASE}/board`);
   const live = await showRadar(page);
@@ -342,7 +392,8 @@ async function radarFlow(page, vp) {
   await page.goto(`${BASE}/board`);
   const panel = await showRadar(page);
   await panel.getByText("HIGH").first().waitFor();
-  await panel.locator("li", { hasText: "交易所疑似遭駭：Bybit" }).getByText("MARKET").waitFor();
+  await panel.locator("li", { hasText: "交易所疑似遭駭：Binance" }).getByText("MARKET").waitFor();
+  await panel.locator("li", { hasText: "平台幣曝險" }).getByText("持續 3h").waitFor();
   await shot(page, vp, "13-board-radar-high-stub", false);
   if (vp.name === "desktop") {
     await panel.locator(".evidence-chip", { hasText: "news.item_2" }).hover();
@@ -358,8 +409,8 @@ async function radarFlow(page, vp) {
   await chip.evaluate((n) => window.scrollTo(0, n.getBoundingClientRect().top + window.scrollY - 200));
   await shot(page, vp, "13-board-radar-chip-tap-stub", false);
   log("radar chip", vp.hasTouch ? "tap" : "click", "→ inline value, no navigation OK");
-  await panel.locator("li", { hasText: "ETHUSDT" }).first().click({ position: { x: 8, y: 8 } });
-  await page.waitForURL(/\/coins\/ETHUSDT/, { timeout: 30000 });
+  await panel.locator("li", { hasText: "平台幣曝險" }).first().click({ position: { x: 8, y: 8 } });
+  await page.waitForURL(/\/coins\/BNBUSDT/, { timeout: 30000 });
   log("radar row → coin page OK");
 
   await page.goto(`${BASE}/coins/${SYMBOL}`);
@@ -379,6 +430,13 @@ async function run() {
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(`[${vp.name}] pageerror: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && errors.push(`[${vp.name}] console: ${m.text()}`));
+
+    if (ONLY === "outcome") {
+      await login(page);
+      await outcomeFlow(page, vp);
+      await ctx.close();
+      continue;
+    }
 
     if (ONLY === "chart") {
       await login(page);
@@ -501,6 +559,7 @@ async function run() {
     await decisionFlow(page, vp, reportId);
     await radarFlow(page, vp);
     await chartFlow(page, vp);
+    await outcomeFlow(page, vp);
     await ctx.close();
   }
   await browser.close();

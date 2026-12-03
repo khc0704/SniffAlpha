@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
@@ -23,6 +23,7 @@ Thesis = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, m
 Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 
 PriceFetcher = Callable[[list[str]], Awaitable[dict[str, float]]]
+OUTCOME_KEYS = ("direction", "hit", "ret_since_pct", "frozen", "matured")
 
 
 class DecisionIn(BaseModel):
@@ -68,7 +69,9 @@ def _blank_to_none(value: str | None) -> str | None:
     return value or None
 
 
-def decision_out(d: Decision, price_now: float | None) -> dict[str, Any]:
+def decision_out(
+    d: Decision, price_now: float | None, report_outcome: dict[str, Any] | None = None
+) -> dict[str, Any]:
     report = d.report
     return {
         "id": d.id,
@@ -77,6 +80,7 @@ def decision_out(d: Decision, price_now: float | None) -> dict[str, Any]:
         "report_id": d.report_id,
         "report_title": report.title if report else None,
         "report_direction": report.direction if report else None,
+        "report_outcome": report_outcome,
         "thesis": d.thesis,
         "invalidation": d.invalidation,
         "review_at": d.review_at,
@@ -92,10 +96,35 @@ def decision_out(d: Decision, price_now: float | None) -> dict[str, Any]:
     }
 
 
-async def with_prices(decisions: list[Decision], fetch: PriceFetcher | None = None) -> list[dict[str, Any]]:
-    symbols = sorted({d.symbol for d in decisions})
-    prices = await (fetch or fetch_prices)(symbols) if symbols else {}
-    return [decision_out(d, prices.get(d.symbol)) for d in decisions]
+def outcome_for(report: Report | None, price_now: float | None, now: datetime) -> dict[str, Any] | None:
+    if report is None or report.type != scoreboard.REPORT_TYPE:
+        return None
+    try:
+        value = scoreboard.outcome_of(report, price_now, now)
+    except Exception:
+        log.exception("report outcome failed for report %s", report.id)
+        return None
+    return {k: value.get(k) for k in OUTCOME_KEYS} if value else None
+
+
+async def present(
+    decisions: list[Decision],
+    fetch: PriceFetcher | None = None,
+    known: dict[str, float] | None = None,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    now = now or utcnow()
+    reports = {d.report_id: d.report for d in decisions if d.report_id is not None}
+    wanted = {d.symbol for d in decisions} | {
+        r.symbol for r in reports.values()
+        if r is not None and r.symbol and r.type == scoreboard.REPORT_TYPE and r.maturity_price is None
+    }
+    prices = dict(known or {})
+    missing = sorted(wanted - prices.keys())
+    if missing:
+        prices |= await (fetch or fetch_prices)(missing)
+    outcomes = {rid: outcome_for(r, prices.get(r.symbol or "") if r else None, now) for rid, r in reports.items()}
+    return [decision_out(d, prices.get(d.symbol), outcomes.get(d.report_id or 0)) for d in decisions]
 
 
 def _query():
@@ -110,7 +139,14 @@ def get_decision(db: Session, decision_id: int) -> Decision:
 
 
 def list_decisions(
-    db: Session, user: User, *, symbol: str | None, status: str | None, mine: bool, limit: int
+    db: Session,
+    user: User,
+    *,
+    symbol: str | None,
+    status: str | None,
+    mine: bool,
+    limit: int,
+    report_id: int | None = None,
 ) -> list[Decision]:
     q = _query().order_by(Decision.created_at.desc(), Decision.id.desc()).limit(limit)
     if symbol and symbol.strip():
@@ -119,6 +155,8 @@ def list_decisions(
         q = q.where(Decision.status == status)
     if mine:
         q = q.where(Decision.created_by_id == user.id)
+    if report_id is not None:
+        q = q.where(Decision.report_id == report_id)
     return list(db.scalars(q))
 
 

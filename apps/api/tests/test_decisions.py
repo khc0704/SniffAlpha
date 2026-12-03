@@ -18,7 +18,7 @@ DECISIONS_REVISION = "1f8ab3823784"
 DECISION_KEYS = {
     "id", "symbol", "action", "report_id", "report_title", "report_direction", "thesis", "invalidation",
     "review_at", "tags", "price_at_decision", "price_now", "ret_since_pct", "status", "outcome_note",
-    "created_by", "created_at", "updated_at",
+    "created_by", "created_at", "updated_at", "report_outcome",
 }
 
 
@@ -263,6 +263,108 @@ def test_list_with_failed_prices_still_returns_rows(team: Team) -> None:
     rows = team.trader.get("/api/decisions").json()
     assert rows[0]["price_at_decision"] == 59338.51
     assert rows[0]["price_now"] is None and rows[0]["ret_since_pct"] is None
+
+
+class OutcomeStub:
+    def __init__(self) -> None:
+        self.calls: list[tuple[int, float | None]] = []
+        self.fail = False
+
+    def __call__(self, report: Any, price_now: float | None, now: Any) -> dict[str, Any]:
+        self.calls.append((report.id, price_now))
+        if self.fail:
+            raise RuntimeError("boom")
+        return {"report_id": report.id, "direction": report.direction, "hit": False, "ret_since_pct": 2.0,
+                "frozen": False, "matured": True, "price_now": price_now}
+
+
+@pytest.fixture
+def outcomes(monkeypatch: pytest.MonkeyPatch) -> OutcomeStub:
+    from sniffalpha.services import scoreboard
+
+    stub = OutcomeStub()
+    monkeypatch.setattr(scoreboard, "outcome_of", stub, raising=False)
+    return stub
+
+
+def _add_report(**fields: Any) -> int:
+    from sniffalpha.db import SessionLocal
+    from sniffalpha.models import Report
+
+    with SessionLocal() as db:
+        report = Report(**({"type": "coin_deep_dive", "symbol": "ETHUSDT", "status": "completed", "provider": "mock",
+                            "model": "mock-v1", "is_mock": True, "created_by_id": 1, "direction": "bullish"} | fields))
+        db.add(report)
+        db.commit()
+        return report.id
+
+
+OUTCOME = {"direction": "bearish", "hit": False, "ret_since_pct": 2.0, "frozen": False, "matured": True}
+
+
+def test_report_outcome_on_every_endpoint(team: Team, outcomes: OutcomeStub) -> None:
+    linked = _create(team.trader, report_id=team.report_id).json()
+    assert linked["report_outcome"] == OUTCOME
+    assert outcomes.calls == [(team.report_id, 59338.51)]
+    assert team.trader.get(f"/api/decisions/{linked['id']}").json()["report_outcome"] == OUTCOME
+    assert _patch(team.trader, linked["id"], status="closed").json()["report_outcome"] == OUTCOME
+    assert team.trader.get("/api/decisions").json()[0]["report_outcome"] == OUTCOME
+
+    plain = _create(team.trader).json()
+    brief = _create(team.trader, report_id=_add_report(type="daily_brief", symbol=None)).json()
+    before = len(outcomes.calls)
+    assert plain["report_outcome"] is None and brief["report_outcome"] is None
+    assert team.trader.get(f"/api/decisions/{brief['id']}").json()["report_outcome"] is None
+    assert len(outcomes.calls) == before
+
+
+def test_list_computes_each_report_once_in_one_price_call(team: Team, outcomes: OutcomeStub) -> None:
+    from sniffalpha.adapters import http
+
+    eth_report = _add_report()
+    frozen_report = _add_report(symbol="SOLUSDT", maturity_price=150.0)
+    for _ in range(3):
+        _create(team.trader, report_id=team.report_id)
+    _create(team.trader, report_id=eth_report)
+    _create(team.trader, report_id=frozen_report)
+    http.clear_cache()
+    outcomes.calls.clear()
+    before = team.route.call_count
+    rows = team.trader.get("/api/decisions").json()
+    assert team.route.call_count == before + 1
+    assert json.loads(team.route.calls.last.request.url.params["symbols"]) == ["BTCUSDT", "ETHUSDT"]
+    assert sorted(outcomes.calls) == sorted([(team.report_id, 59338.51), (eth_report, 1662.4), (frozen_report, None)])
+    assert [r["report_outcome"]["direction"] for r in rows] == ["bullish", "bullish", "bearish", "bearish", "bearish"]
+
+
+def test_report_outcome_failure_is_null(team: Team, outcomes: OutcomeStub) -> None:
+    outcomes.fail = True
+    r = _create(team.trader, report_id=team.report_id)
+    assert r.status_code == 201 and r.json()["report_outcome"] is None
+    assert team.trader.get("/api/decisions").json()[0]["report_outcome"] is None
+
+
+def test_report_id_filter_combines_with_others(team: Team, outcomes: OutcomeStub) -> None:
+    other = _add_report()
+    a = _create(team.trader, report_id=team.report_id).json()
+    b = _create(team.trader2, report_id=team.report_id).json()
+    c = _create(team.trader, report_id=other, symbol="ETHUSDT").json()
+    _create(team.trader)
+    _patch(team.trader, a["id"], status="closed")
+
+    def ids(**params: Any) -> list[int]:
+        r = team.trader.get("/api/decisions", params=params)
+        assert r.status_code == 200, r.text
+        return [row["id"] for row in r.json()]
+
+    assert ids(report_id=team.report_id) == [b["id"], a["id"]]
+    assert ids(report_id=team.report_id, mine="true") == [a["id"]]
+    assert ids(report_id=team.report_id, status="open") == [b["id"]]
+    assert ids(report_id=other, symbol="eth") == [c["id"]]
+    assert ids(report_id=other, symbol="btc") == []
+    assert ids(report_id=9999) == []
+    assert team.trader.get("/api/decisions", params={"report_id": 0}).status_code == 422
+    assert team.trader.get("/api/decisions", params={"report_id": "x"}).status_code == 422
 
 
 def test_get_unknown_decision_is_404(team: Team) -> None:

@@ -237,6 +237,14 @@ export interface DecisionPatch {
   invalidation?: string | null;
 }
 
+export interface ReportOutcome {
+  direction: Direction;
+  hit: boolean | null;
+  ret_since_pct: number | null;
+  frozen: boolean;
+  matured: boolean;
+}
+
 export interface Decision {
   id: number;
   symbol: string;
@@ -253,6 +261,7 @@ export interface Decision {
   ret_since_pct: number | null;
   status: DecisionStatus;
   outcome_note: string | null;
+  report_outcome?: ReportOutcome | null;
   created_by: { id: number; username: string };
   created_at: string;
   updated_at: string;
@@ -277,6 +286,7 @@ export interface RadarEvent {
   detail: string;
   evidence: RadarEvidence[];
   observed_at: string;
+  first_seen_at?: string | null;
 }
 
 export interface Radar {

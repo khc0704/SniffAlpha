@@ -310,10 +310,16 @@ export interface DecisionFilters {
   symbol?: string;
   status?: DecisionStatus;
   mine?: boolean;
+  reportId?: number;
 }
 
 export function useDecisions(filters: DecisionFilters) {
-  const key = { symbol: filters.symbol || undefined, status: filters.status, mine: filters.mine || undefined };
+  const key = {
+    symbol: filters.symbol || undefined,
+    status: filters.status,
+    mine: filters.mine || undefined,
+    reportId: filters.reportId || undefined,
+  };
   return useQuery({
     queryKey: qk.decisions(key),
     queryFn: ({ signal }) => {
@@ -321,6 +327,7 @@ export function useDecisions(filters: DecisionFilters) {
       if (key.symbol) params.set("symbol", key.symbol);
       if (key.status) params.set("status", key.status);
       if (key.mine) params.set("mine", "true");
+      if (key.reportId) params.set("report_id", String(key.reportId));
       return api<Decision[]>(`/api/decisions?${params}`, { signal });
     },
     refetchInterval: 30_000,

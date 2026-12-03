@@ -53,6 +53,14 @@
 - 價格欄的 `aria-label`：已定格時讀「定格價 … USDT，現價 … USDT」，否則讀「現價 … USDT」。
 - 相容舊後端：`maturity_at` 缺少時以 `created_at + horizon_hours` 推算；`frozen` 缺少視為未定格，所以後端尚未更新時畫面與 v0 相同，只多了到期時間。
 
+## 連結的決策數（契約 v0.13）
+
+`ScoreItem.decision_count` 是連結到該報告的決策數（所有使用者）。大於 0 時：
+
+- 桌面：交易對那一行在 `[MOCK]` 後面加 `DECISIONS n`（`badge badge-tag`，hover 轉 `primary`），是連到 `/decisions?report={report_id}` 的 `Link`（篩選由 frontend-core 在決策頁實作）。整列的點擊處理本來就略過 `a`、`button`，連結再加 `stopPropagation`，點標籤只會進決策頁，不會開報告。`aria-label`「查看連結報告 #id 的 n 筆決策」。
+- 手機：卡片整筆是連到報告的連結，不能再巢狀連結，所以在卡片第三行顯示純文字 `DECISIONS n`（`t-data-sm`、`ink-muted`），卡片的 `aria-label` 也補上「，n 筆決策」。
+- 等於 0 或欄位缺少（舊後端）時不顯示。
+
 ## 狀態
 
 | 狀態 | 呈現 |
@@ -65,4 +73,4 @@
 
 ## 驗證
 
-`npm run lint`、`npm run build`。v1 截圖：`.screenshots/scoreboard-v1-{desktop,mobile}.png`（明細面板，fixture 同時含未到期、已定格、待定格與缺價格）、`scoreboard-v1-*-full.png`（整頁）、`scoreboard-v1-desktop-tooltip.png`（`[PENDING]` 鍵盤聚焦時的 tooltip）、`scoreboard-v1-real-*.png`（真實後端）。v0 截圖在 `.screenshots/scoreboard-*.png`：`real`（真實後端）以及用 Playwright `page.route` 餵 fixture 的 `data`（樣本不足）、`big`（樣本足夠）、`empty`、`error`、`loading`，各有 desktop（1440×900）與 mobile（390×844）。fixture 只放在測試腳本旁，不進 repo。
+`npm run lint`、`npm run build`。決策數截圖：`.screenshots/scoreboard-decisions-{desktop,mobile}.png`（fixture 4 筆有決策）。v1 截圖：`.screenshots/scoreboard-v1-{desktop,mobile}.png`（明細面板，fixture 同時含未到期、已定格、待定格與缺價格）、`scoreboard-v1-*-full.png`（整頁）、`scoreboard-v1-desktop-tooltip.png`（`[PENDING]` 鍵盤聚焦時的 tooltip）、`scoreboard-v1-real-*.png`（真實後端）。v0 截圖在 `.screenshots/scoreboard-*.png`：`real`（真實後端）以及用 Playwright `page.route` 餵 fixture 的 `data`（樣本不足）、`big`（樣本足夠）、`empty`、`error`、`loading`，各有 desktop（1440×900）與 mobile（390×844）。fixture 只放在測試腳本旁，不進 repo。

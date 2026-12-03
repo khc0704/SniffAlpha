@@ -1,6 +1,6 @@
 # 交接檔：crypto-researcher
 
-最後更新：2026-12-03 00:14 UTC（Sprint 01.12）
+最後更新：2026-12-03 00:21 UTC（Sprint 01.13）
 
 ## 已完成
 ### Sprint 01（已由主管驗收、已提交）
@@ -65,6 +65,13 @@
 - 驗證：`cd apps/api && uv run python -m sniffalpha.llm.eval_runner --only coin-deep-dive -v`（daily-brief 同樣用 `--only`），mock 跑兩份都 PASS。
 - 路徑已送 backend-quality（`a6baeaafa2d29392b`）。
 - 00:15 backend-quality 回報：全套 5 份 eval 用 mock 跑都 PASS，runner 也支援 `agent_version` 了。我核對過 `eval_runner.py`：報告的「全部文字」是走訪所有字串欄位，只排除 `NON_TEXT_KEYS`，所以 cross_validation 的 signal 與 note 也會被掃描。
+
+### Sprint 01.13（exchange_hack 平台幣，契約 v0.13）
+- 00:21 已把平台幣對照表送給 backend-core。
+  - 收錄條件：平台幣在 Binance 現貨的 `{BASE}USDT` 必須是 TRADING。00:20 查詢結果只有 binance → BNB 符合。
+  - 其餘不收錄的平台幣與原因都附在訊息中，並記在 RESEARCH_NOTES「exchange_hack 平台幣對照」。
+  - 例句：正例 1 句（Binance 遭駭應出 BNB 事件）、反例 1 句（Bitget 遭駭不出平台幣事件）、額外 1 句（Binance.US）。
+- 重新查詢上架狀態的方式：`GET https://data-api.binance.vision/api/v3/exchangeInfo`，看 `symbols[].symbol` 與 `status`。WRX 若恢復 TRADING，可以加回對照表。
 
 ## 進行中
 - 無。

@@ -321,7 +321,7 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 | `dvol_spike` | `options.dvol_pctl_30d` ≥ 95 且 `options.dvol_change_24h` ≥ 3（BTC）／ ≥ 4（ETH）；detail 提醒可能是排程事件定價 | medium | neutral |
 | `exchange_spread` | `abs(cross.okx_binance_spread_pct)` > 0.5（大幣）／ > 1.0（小幣） | medium | null |
 | `exchange_hack`（v0.11） | 市場層級（`symbol = null`，`id` 為 `exchange_hack:{交易所 slug}`，同一交易所只出一筆）。48h 內新聞標題的受害者是交易所清單中的一家（清單與比對規則見 `docs/backend/radar.md`，研究員維護），含 `hack_news` 關鍵字，並套用 `hack_news` 的回顧／後續排除（步驟 1、2）。兩家以上媒體且 `meta.published_at` 都在 24h 內 → high；其餘 medium，title 加「（待確認）」。title「交易所疑似遭駭：{交易所}」；觀察清單沒有任何幣種時也掃描 | high / medium | bearish |
-| `exchange_hack` 平台幣（v0.13） | 掃描範圍內有被駭交易所的平台幣（對照表見 `docs/backend/radar.md`，研究員維護，例如 Binance → BNB、OKX → OKB、Bitget → BGB、KuCoin → KCS、Gate → GT、HTX → HT、Crypto.com → CRO、MEXC → MX）時，另出一筆幣種事件：`id` 為 `exchange_hack:{slug}:{SYMBOL}`、`symbol` 為該幣，severity 與市場層級事件相同，title「平台幣曝險：{交易所} 疑似遭駭」 | 同市場層級 | bearish |
+| `exchange_hack` 平台幣（v0.13） | 掃描範圍內有被駭交易所的平台幣（對照表見 `docs/backend/radar.md`，研究員維護，只收錄在 Binance 現貨有 `{BASE}USDT` 交易對的平台幣；2026-12-03 查核時只有 Binance → BNB，OKB、BGB、KCS、GT、HT、CRO、MX 等不在 Binance 現貨，不會觸發）時，另出一筆幣種事件：`id` 為 `exchange_hack:{slug}:{SYMBOL}`、`symbol` 為該幣，severity 與市場層級事件相同，title「平台幣曝險：{交易所} 疑似遭駭」 | 同市場層級 | bearish |
 
 - detail 只放證據原值，不放推導數字；`evidence` 放觸發條件用到的全部證據。
 - 前端把 `direction_hint` 顯示為「風險方向：偏空／偏多／中性」，不單獨顯示 bullish / bearish。

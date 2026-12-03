@@ -1,6 +1,6 @@
 # 研究筆記（crypto-researcher）
 
-最後更新：2026-12-03 00:14 UTC（Sprint 01.12）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。標示「已採納」的項目已進入 CONTRACTS（v0.2–v0.9）。
+最後更新：2026-12-03 00:21 UTC（Sprint 01.13）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。標示「已採納」的項目已進入 CONTRACTS（v0.2–v0.9）。
 
 ---
 
@@ -272,6 +272,21 @@ news-triage 升 1.1.0，新增同樣的判斷段落，讓報告與雷達的口�
 - `must_not_cite_as_support` 只在有矩陣的 skill 用程式判定（不可出現在 `agrees == true` 的列）。其他 skill 引用「不可靠的證據」並加以說明是允許的，只看編號判斷不出來。
 - 欄位定義已送 backend-quality。目前沒有報告層級的 eval（`llm/agents/*/evals/`），建議下一輪補上。
 
+
+
+### exchange_hack 平台幣對照（契約 v0.13，2026-12-03 00:21 UTC）
+- **收錄條件**：平台幣必須在 Binance 現貨有 `{BASE}USDT` 交易對，且狀態為 TRADING，否則加不進觀察清單。00:20 UTC 查 `exchangeInfo` 的結果，只有 **binance → BNB** 符合。
+- **不收錄的情況：**
+  - FTT：FTX 已破產，雖然 FTTUSDT 仍在交易。
+  - WRX：WRXUSDT 狀態為 BREAK（暫停交易）。
+  - binance-us：獨立營運的公司，不對應 BNB。
+  - Binance 現貨沒有交易對：
+    - OKB、BGB、KCS、GT、HT/HTX、CRO、MX、LEO、WBT、CET、HSK、BMX、BMEX、XT。
+    - Bybit 相關的 MNT。
+  - 已退役：OKT、BWB。
+  - 交易所自家穩定幣不算平台幣：FDUSD、USD1。
+- **交易邏輯**：交易所被駭時，市場擔心擠兌與平台幣被拋售，平台幣通常跌幅最大（例如 FTX 的 FTT、HTX 的 HT）；BTC、ETH 受影響較小，而且多半是間接的。
+- **後續維護**：契約範例列了 OKB、BGB 等幣，但它們目前都不在 Binance，所以實際上只會觸發 BNB。日後 Binance 上架其他平台幣時，在常數加一行即可。對照表與例句已送 backend-core。
 
 ### 報告層級 eval（2026-12-03 00:14 UTC）
 兩份案例都以 00:06 UTC 的真實快照為底，再依情境改寫部分證據；新聞不含網址。每份只設計一個關鍵判斷。

@@ -6,12 +6,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..adapters import binance_spot
 from ..adapters.http import SourceError, fetch, to_float
-from ..models import Report
+from ..models import Decision, Report
 from ..timeutil import iso, utcnow
 from .indicators import rnd
 
@@ -19,6 +19,7 @@ HORIZON_HOURS = {"intraday": 24, "swing": 168, "position": 720}
 CONFIDENCE_LEVELS = ("high", "medium", "low")
 DIRECTIONAL = ("bullish", "bearish")
 REPORT_TYPE = "coin_deep_dive"
+OUTCOME_FIELDS = ("direction", "hit", "ret_since_pct", "frozen", "matured")
 FREEZE_BATCH = 20
 FREEZE_CONCURRENCY = 5
 FREEZE_MAX_FAILURES = 3
@@ -248,6 +249,52 @@ def score_item(report: Report, price_now: float | None, now: datetime) -> dict[s
     }
 
 
+def outcome_of(report: Report | None, price_now: float | None, now: datetime) -> dict[str, Any] | None:
+    if report is None or report.type != REPORT_TYPE:
+        return None
+    item = score_item(report, price_now, now)
+    return {key: item[key] for key in OUTCOME_FIELDS}
+
+
+async def report_outcomes(
+    db: Session,
+    reports: Iterable[Report],
+    *,
+    now: datetime | None = None,
+    fetch_prices: PriceFetcher | None = None,
+) -> dict[int, dict[str, Any] | None]:
+    now = now or utcnow()
+    reports = list(reports)
+    symbols = sorted(
+        {r.symbol for r in reports if r.type == REPORT_TYPE and r.maturity_price is None and r.symbol}
+    )
+    prices = await (fetch_prices or current_prices)(symbols) if symbols else {}
+    return {r.id: outcome_of(r, prices.get(r.symbol or ""), now) for r in reports}
+
+
+async def report_outcome(
+    db: Session,
+    report: Report | None,
+    *,
+    now: datetime | None = None,
+    fetch_prices: PriceFetcher | None = None,
+) -> dict[str, Any] | None:
+    if report is None:
+        return None
+    return (await report_outcomes(db, [report], now=now, fetch_prices=fetch_prices))[report.id]
+
+
+def decision_counts(db: Session, report_ids: list[int]) -> dict[int, int]:
+    if not report_ids:
+        return {}
+    q = (
+        select(Decision.report_id, func.count(Decision.id))
+        .where(Decision.report_id.in_(report_ids))
+        .group_by(Decision.report_id)
+    )
+    return {rid: count for rid, count in db.execute(q)}
+
+
 def _reports(
     db: Session, since: datetime, symbol: str | None, provider: str | None, include_mock: bool
 ) -> list[Report]:
@@ -284,7 +331,10 @@ async def build_scoreboard(
     await freeze_matured(db, reports, now, fetch_close or maturity_close)
     symbols = sorted({r.symbol for r in reports if r.symbol})
     prices = await (fetch_prices or current_prices)(symbols)
-    items = [score_item(r, prices.get(r.symbol or ""), now) for r in reports]
+    counts = decision_counts(db, [r.id for r in reports])
+    items = [
+        score_item(r, prices.get(r.symbol or ""), now) | {"decision_count": counts.get(r.id, 0)} for r in reports
+    ]
 
     total = _tally(items)
     by_provider: dict[str, list[dict[str, Any]]] = {}
