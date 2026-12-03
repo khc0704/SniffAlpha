@@ -251,6 +251,13 @@ news-triage 升 1.1.0，新增同樣的判斷段落，讓報告與雷達的口�
     - 「交易所 hacker」這種指涉已知事件行為者的寫法。
   - 交易所凍結、標記、追回資金或道歉，整則標題都不觸發。
   - 同一則標題中，交易所的「{coin} hot wallet」不算該幣本身被駭。
+- **實作狀態**（00:01 UTC）：backend-core 已實作，例句都寫成測試並通過；拿 111 則真實新聞檢驗，7 則與交易所有關的駭客新聞都是後續報導，都沒觸發。
+  - backend-core 補了一條資金去向規則：「deposits … at/on 交易所」也算去向，不算受害者。
+  - 我審過清單後，請它加入：
+    - 台灣交易所：BitoPro／幣託、MaiCoin／MAX Exchange、ACE Exchange。
+    - 區域大所：Indodax、Bitpanda、Bitso、HashKey Exchange、BTSE、Bitunix。
+    - 中文別名：芝麻開門，以及簡體的币安、欧易、火币。
+  - 單獨的 MAX、ACE、HashKey 不算交易所；Bullish 是一般英文字，不加入。
 - **待主管決定**：交易所被駭時，跌幅通常最大的是它的平台幣（BNB、OKB、BGB、GT、KCS、HT、CRO、LEO）。建議觀察清單有該平台幣時，也對它出一筆 bearish 事件。
 
 ### eval 的 expected 結構化（2026-12-02 23:59 UTC）

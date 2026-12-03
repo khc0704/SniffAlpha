@@ -1,13 +1,20 @@
 # 交接檔：frontend-admin
 
-最後更新：2026-12-02 23:59 UTC
+最後更新：2026-12-03 00:03 UTC
 
-## 目前任務：Sprint 01.11 記分板 v1 定格價格（截止 00:30 UTC）
+## 目前任務：Sprint 01.11 記分板 v1 定格價格（截止 00:30 UTC，00:03 已交付）
 - 契約：`docs/CONTRACTS.md` v0.11 §3.9「v1 定格」：`ScoreItem` 新增 `maturity_at`、`price_at_maturity`、`frozen`。backend-llm 平行實作 API。
 - 擁有：`src/components/scoreboard/**`（`ScoreItem` 型別在 `components/scoreboard/types.ts`，`src/lib/types.ts` 沒有這個型別，所以新欄位加在這裡）、`src/app/(app)/scoreboard/**`、`docs/frontend/scoreboard.md`。
 - 要做：已到期且 `frozen` → 「定格價 price_at_maturity」＋`[FROZEN]`；已到期未定格 → `[PENDING]`＋tooltip「到期 K 線尚未收盤或抓取失敗，暫用現價」；未到期 → 「到期 {maturity_at TPE}」；手機維持卡片。
 - 驗收：lint／build；`page.route` 餵三種狀態 fixture 截圖桌面＋手機（`.screenshots/scoreboard-v1-*.png`）。
-- 進度：23:59 開工。
+- 已完成（00:03）：
+  - `types.ts`：`ScoreItem` 加 `maturity_at`、`price_at_maturity`、`frozen`。
+  - `format.ts`：`maturityOf(item)`（缺 `maturity_at` 時以 `created_at + horizon_hours` 推算，相容舊後端）；`remainingHours(maturityAt, asOf)` 改吃到期時間。
+  - `score-table.tsx`：桌面狀態欄 `StatusCell`（未到期 PROVISIONAL＋剩餘＋「到期 … TPE」；已定格 `MATURED [FROZEN]`；待定格 `MATURED [PENDING]`，`[PENDING]` 是 Radix Tooltip 按鈕）；價格欄表頭改「現價／定格價」，已定格時主值為「定格價」、下方小字現價；手機 `MobileStatus`（`[FROZEN]`／`[PENDING]` 文字＋sr-only 說明／`PROVISIONAL 到期 MM-DD HH:mm`），已定格時漲跌旁加「定格價 …」；有已到期項目時表格下方顯示 `[FROZEN]`／`[PENDING]` 圖例。
+  - 驗證：lint、build 通過；`page.route` 餵 `scratchpad/fixtures/scoreboard-v1.json`（9 筆：未到期 4、已定格 3 含一筆未命中、待定格 2 含一筆缺價格）；滑鼠移入與鍵盤聚焦 `[PENDING]` 都會出現 tooltip，並設好 `aria-describedby`；點 `[PENDING]` 不會觸發整列跳轉；1440／390 頁寬不溢出；無 console error。真實後端（目前執行中的程序還沒載入新欄位）畫面正常、走推算到期時間。
+  - 截圖：`.screenshots/scoreboard-v1-{desktop,mobile}.png`、`-full.png`、`scoreboard-v1-desktop-tooltip.png`、`scoreboard-v1-real-{desktop,mobile}.png`。腳本 `scratchpad/sb-v1.js`、`sb-real.js`。
+- 下一步（若有人接手）：後端重啟載入 v0.11 後，用 `sb-real.js` 再截一次真實資料，確認 `frozen` 項目顯示定格價。
+- 重要決策：`[FROZEN]` 用 `primary` 色（定案、與漲跌綠紅區隔）；`[PENDING]` 用 `accent-yellow`（需注意但非錯誤，符合 DESIGN 對黃色的定義）；手機卡片整筆是連結，不放 tooltip 按鈕，改用圖例＋sr-only。
 
 ## 前一任務：Sprint 01.10 任務 #13 單幣頁 K 線表格檢視（23:50 已交付，主管已提交；圖表元件已歸還 frontend-core）
 - 任務單：`docs/sprints/sprint-01.md`「Sprint 01.10」第 13 項；`DESIGN.md` Known Gaps「圖表的無障礙替代（表格檢視）」。

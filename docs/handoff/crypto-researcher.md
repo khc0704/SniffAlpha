@@ -50,6 +50,8 @@
 - exchange_hack 的交易所清單、別名、受害者判定規則，以及正反例句各 3 句（另有 5 句額外例句），23:58 已用 SendMessage 送 backend-core。最終版本以 `docs/backend/radar.md` 為準，由我維護；摘要在 RESEARCH_NOTES「exchange_hack：交易所清單與受害者判定」。
 - 三份 skill eval 的 `expected` 加上 `schema_version: 1`、`must_not_contain`、`must_not_match`、`notes_must_contain_any`、`risks_min_items`。我是直接改 JSON，scratchpad 的 `gen_evals.py` 已過時，之後以 JSON 檔為準。
 - 欄位定義已送 backend-quality（`a6baeaafa2d29392b`），另補送一則 `rows_must_include` 的更正。
+- 00:01：backend-core 已實作 exchange_hack，見 `docs/backend/radar.md`「exchange_hack」一節。
+- 我已審過清單，並請它加入台灣交易所（BitoPro、MaiCoin／MAX、ACE）、6 家區域大所、中文與簡體別名、「Binance U.S.」，另附 2 句測試例句。下一位接手時，先確認 radar.md 的清單表格是否已更新。
 - 待辦：補報告層級的 eval（`llm/agents/<agent>/evals/`）；平台幣連動事件等主管決定。
 
 ## 進行中
