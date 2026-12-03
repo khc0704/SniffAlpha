@@ -64,6 +64,7 @@
 - 產生方式：`python3 -I <scratchpad>/gen_agent_evals.py <scratchpad> /home/user/SniffAlpha`，底稿是同目錄的 `live_coin_SOLUSDT.json` 與 `live_market_None.json`。scratchpad 可能被清掉，之後以 JSON 檔為準。
 - 驗證：`cd apps/api && uv run python -m sniffalpha.llm.eval_runner --only coin-deep-dive -v`（daily-brief 同樣用 `--only`），mock 跑兩份都 PASS。
 - 路徑已送 backend-quality（`a6baeaafa2d29392b`）。
+- 00:15 backend-quality 回報：全套 5 份 eval 用 mock 跑都 PASS，runner 也支援 `agent_version` 了。我核對過 `eval_runner.py`：報告的「全部文字」是走訪所有字串欄位，只排除 `NON_TEXT_KEYS`，所以 cross_validation 的 signal 與 note 也會被掃描。
 
 ## 進行中
 - 無。
