@@ -1,6 +1,6 @@
 # 研究筆記（crypto-researcher）
 
-最後更新：2026-12-02 23:59 UTC（Sprint 01.11）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。標示「已採納」的項目已進入 CONTRACTS（v0.2–v0.9）。
+最後更新：2026-12-03 00:14 UTC（Sprint 01.12）。標示「未確認」的端點或行為，是我依記憶或公開文件判斷、尚未在沙盒實測，後端實作前請先打一次確認。標示「已採納」的項目已進入 CONTRACTS（v0.2–v0.9）。
 
 ---
 
@@ -271,6 +271,25 @@ news-triage 升 1.1.0，新增同樣的判斷段落，讓報告與雷達的口�
 - `must_mention`、`must_not` 是評審欄位，交給 LLM 或人工判斷。
 - `must_not_cite_as_support` 只在有矩陣的 skill 用程式判定（不可出現在 `agrees == true` 的列）。其他 skill 引用「不可靠的證據」並加以說明是允許的，只看編號判斷不出來。
 - 欄位定義已送 backend-quality。目前沒有報告層級的 eval（`llm/agents/*/evals/`），建議下一輪補上。
+
+
+### 報告層級 eval（2026-12-03 00:14 UTC）
+兩份案例都以 00:06 UTC 的真實快照為底，再依情境改寫部分證據；新聞不含網址。每份只設計一個關鍵判斷。
+
+- **`llm/agents/coin-deep-dive/evals/case-1.json`（SOL）**
+  - 情境：下跌趨勢加上「空方擁擠」。資金費率為負且超過絕對門檻、百分位 1、OI 24h 與 7d 都上升、多空帳戶比低於 1。
+  - 預期方向只接受 `neutral`，信心度 low 或 medium。
+  - 依據：
+    - 空方擁擠是與偏空主要假說相反的核心矛盾，所以 cross-validation 為 mixed。
+    - 價格與衍生品方向不同，依 report-writer 規則 5 應判 neutral。
+    - 依 derivatives-positioning，空方擁擠不屬於 bearish 的條件。
+    - 不收 bearish，因為依規則它不可能成立。
+- **`llm/agents/daily-brief/evals/case-1.json`**
+  - 情境：極度恐懼加上穩定幣 7d 收縮，BTC 符合「多頭尚未投降」（爆倉資料 truncated）。
+  - 預期方向只接受 `bearish`。
+  - 依據：market-context 的反向機會需要「極度恐懼＋穩定幣流入」，這裡是流出，所以極度恐懼只能當反方論點。
+  - 不設信心度範圍，因為依規則 high 仍可能成立。
+- 用 mock 跑兩份都 PASS。路徑已送 backend-quality。
 
 ---
 

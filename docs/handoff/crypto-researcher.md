@@ -1,6 +1,6 @@
 # 交接檔：crypto-researcher
 
-最後更新：2026-12-02 23:59 UTC（Sprint 01.11）
+最後更新：2026-12-03 00:14 UTC（Sprint 01.12）
 
 ## 已完成
 ### Sprint 01（已由主管驗收、已提交）
@@ -54,7 +54,16 @@
 - 我已審過清單，並請它加入台灣交易所（BitoPro、MaiCoin／MAX、ACE）、6 家區域大所、中文與簡體別名、「Binance U.S.」，另附 2 句測試例句。下一位接手時，先確認 radar.md 的清單表格是否已更新。
 - 00:03 已結案：清單已更新為 54 家，radar.md 表格同步，全套測試 289 passed。
 - 00:05：backend-quality 的 eval runner 已照 schema v1 實作，規則在 `docs/backend/eval-runner.md` §4。用 mock 跑的結果：derivatives-positioning 兩份 PASS；cross-validation/case-1 FAIL，原因是 mock 給 bullish、沒有成交量那一列。我已確認 eval 的預期答案正確（核心矛盾「槓桿驅動 vs 現貨驅動」應判 `mixed`），並把 mock 需要的修正寫給 backend-quality，由它轉給 backend-llm。
-- 待辦：補報告層級的 eval（`llm/agents/<agent>/evals/`）；平台幣連動事件等主管決定。
+- 主管決定：平台幣連動移到 backlog #29（Sprint 02，需要改契約）；報告層級 eval 在 Sprint 01.12 補上。
+
+### Sprint 01.12（報告層級 eval）
+- 新增兩份案例：
+  - `llm/agents/coin-deep-dive/evals/case-1.json`：SOL 下跌趨勢加上空方擁擠，預期方向只接受 neutral，信心度 low 或 medium。
+  - `llm/agents/daily-brief/evals/case-1.json`：極度恐懼加上穩定幣收縮，預期方向只接受 bearish。
+  - 預期答案的設計理由寫在 RESEARCH_NOTES「報告層級 eval」。
+- 產生方式：`python3 -I <scratchpad>/gen_agent_evals.py <scratchpad> /home/user/SniffAlpha`，底稿是同目錄的 `live_coin_SOLUSDT.json` 與 `live_market_None.json`。scratchpad 可能被清掉，之後以 JSON 檔為準。
+- 驗證：`cd apps/api && uv run python -m sniffalpha.llm.eval_runner --only coin-deep-dive -v`（daily-brief 同樣用 `--only`），mock 跑兩份都 PASS。
+- 路徑已送 backend-quality（`a6baeaafa2d29392b`）。
 
 ## 進行中
 - 無。
