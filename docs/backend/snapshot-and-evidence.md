@@ -61,6 +61,7 @@ POST /api/snapshots ─► services/snapshot.py
 - Coinbase 溢價（原始）`coinbase_premium_pct`：Coinbase `{BASE}-USD` 價 ÷ Binance `{BASE}USDT` 價 − 1，未扣 USDT/USD 匯差。
 - USDT/USD `usdt_usd`：Coinbase `USDT-USD` ticker 的 `price`。
 - 扣匯差溢價 `coinbase_premium_adj_pct`：Coinbase USD 價 ÷（Binance USDT 價 × `usdt_usd`）− 1。USDT 兌美元折價（< 1）時，Binance 的 USDT 報價在數字上偏高，原始溢價會偏負；扣匯差後這部分被抵銷。三個輸入值寫在 `meta`。
+- 跨來源價格（契約 v0.12）：上面兩項溢價與 `okx_binance_spread_pct` 的各來源價格都用最佳買賣中價：Coinbase ticker `bid`/`ask`、OKX ticker `bidPx`/`askPx`、Binance `GET /api/v3/ticker/bookTicker`（`data-api.binance.vision`，快取 10 秒）。某一邊缺買賣價（或 bookTicker 失敗）時退回最新成交價（Coinbase `price`、OKX `last`、Binance 24hr ticker 的 `lastPrice`）。`meta.price_basis` 兩邊都是中價才是 `"mid"`，否則 `"last"`；`meta.as_of_gap_s` 是兩個來源回應的抓取時間差（秒，一位小數），取自 `adapters/http.py::fetched_at`（快取項目的寫入時間，所以命中快取時反映的是資料實際取得的時間）。Binance 退回成交價時沒有對應的抓取時間，`as_of_gap_s` 為 null。`cross.usdt_usd` 是單一來源，維持成交價、沒有 `as_of_gap_s`。
 - DVOL：Deribit `get_volatility_index_data` 近 31 天、1 小時解析度（約 744 點，一次回完），`options.dvol` 取最新一根收盤值。
 - DVOL 24h 變化 `dvol_change_24h`：最新一根與剛好 24 小時前那一根（以時間戳對齊）的收盤值，各自四捨五入到 2 位後相減，單位是指數點。找不到 24 小時前的點時為 `null`。
 - DVOL 30 日百分位 `dvol_pctl_30d`：最新值在近 30 天（約 720 個小時點）收盤值中的 midrank 百分位，取整數；少於 480 點時為 `null`。

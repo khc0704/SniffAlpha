@@ -240,9 +240,9 @@ def test_cross_prices_use_mid(admin: TestClient, sources) -> None:
     cb = load("cb.json")
     okt = load("okx_ticker.json")["data"][0]
     bn = next(t for t in load("bn_tickers.json") if t["symbol"] == "BTCUSDT")
-    cb_mid = (float(cb["bid"]) + float(cb["ask"])) / 2
-    bn_mid = (float(bn["bidPrice"]) + float(bn["askPrice"])) / 2
-    ok_mid = (float(okt["bidPx"]) + float(okt["askPx"])) / 2
+    cb_mid = round((float(cb["bid"]) + float(cb["ask"])) / 2, 8)
+    bn_mid = round((float(bn["bidPrice"]) + float(bn["askPrice"])) / 2, 8)
+    ok_mid = round((float(okt["bidPx"]) + float(okt["askPx"])) / 2, 8)
     prem, spread = by_id["cross.coinbase_premium_pct"], by_id["cross.okx_binance_spread_pct"]
     assert prem["meta"]["coinbase_price"] == cb_mid and prem["meta"]["binance_price"] == bn_mid
     assert spread["meta"]["okx_price"] == ok_mid and spread["meta"]["binance_price"] == bn_mid

@@ -295,7 +295,7 @@ async def deriv_evidence(base: str, prefix: str = "", light: bool = False) -> tu
 def _mid_or_last(row: dict[str, Any] | None, bid: str, ask: str, last: float | None) -> tuple[float | None, str]:
     b, a = (to_float(row.get(bid)), to_float(row.get(ask))) if row else (None, None)
     if b and a and a >= b:
-        return (b + a) / 2, "mid"
+        return round((b + a) / 2, 8), "mid"
     return last, "last"
 
 

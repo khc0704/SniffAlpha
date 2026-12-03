@@ -80,6 +80,7 @@ GET /api/radar[?symbols=...]
 | `dvol_pctl` | 95 | `options.dvol_pctl_30d` 門檻 |
 | `dvol_min_change` | BTC 3、ETH 4 | `options.dvol_change_24h`（指數點）門檻 |
 | `exchange_spread_abs_pct` | 大幣 0.5、小幣 1.0 | `abs(cross.okx_binance_spread_pct)` 需大於此值 |
+| `cross_max_gap_s` | 30 | 跨來源證據的 `meta.as_of_gap_s` 大於此值時，`stablecoin_depeg`、`coinbase_premium_extreme`、`exchange_spread` 不觸發（契約 v0.12；null 視為未知，照常判斷） |
 
 ## 規則細節
 
@@ -92,6 +93,8 @@ GET /api/radar[?symbols=...]
 - 排序：severity（high → medium → low）、symbol（市場層級事件視為空字串，排在同級最前）、signal。
 
 ## hack_news 標題判定（契約 v0.10，研究員規則）
+
+標題判定的程式在 `services/hack_headlines.py`（`classify_hack_headline`、`is_hack_followup`、`exchange_victims`、`EXCHANGES`、`HACK_KEYWORDS`、`MAJORS` 與所有 `HACK_*`／`EXCHANGE_*` 規則常數）；`radar.py` 只負責把判定結果組成事件與嚴重度。`THRESHOLDS["hack_keywords"]` 指向 `HACK_KEYWORDS`。
 
 新聞證據本身只有 48 小時內的項目（`news_evidence`）。每則標題由 `classify_hack_headline(title, base)` 判定，回傳 `victim`、`stolen_dump`、`incidental` 或 `None`（不觸發）。所有比對都不分大小寫，只看標題；幣名集合是 base（大小寫須相符）加上 `rss.COIN_NAMES`。
 
@@ -140,7 +143,7 @@ GET /api/radar[?symbols=...]
 
 **與 hack_news 的交叉規則**：標題有交易所受害者時，`{coin} (hot|cold)? wallet` 的寫法不算該幣受害者，「順帶提到」也不觸發該幣的 `hack_news`（例如「Upbit operator Dunamu confirms Solana hot wallet exploit」不觸發 SOL）。
 
-### 交易所清單（`radar.py::EXCHANGES`，研究員維護）
+### 交易所清單（`hack_headlines.py::EXCHANGES`，研究員維護）
 
 | slug | 顯示名稱 | 別名 |
 |---|---|---|
