@@ -1,8 +1,34 @@
 # 交接檔：backend-quality（後端 C）
 
-最後更新：2026-12-02 23:49 UTC
+最後更新：2026-12-03 00:10 UTC
 
-## 目前任務：Sprint 01.10 #10 檢查器 `wording` 警告（截止 00:25 UTC）
+## 目前任務：Sprint 01.11 #9 eval runner（截止 00:30 UTC）
+- 擁有：`apps/api/src/sniffalpha/llm/eval_runner.py`、`apps/api/tests/test_eval_runner.py`、`docs/backend/eval-runner.md`。
+- 已完成（00:05）：
+  - 執行方式：`cd apps/api && SNIFFALPHA_LLM_DIR=../../llm uv run python -m sniffalpha.llm.eval_runner [--provider mock] [--only <skill>] [-v] [--llm-dir DIR]`。結束碼 0＝沒有 FAIL，1＝有 FAIL，2＝找不到案例或建不起 provider。
+  - 案例來源：`llm/skills/*/evals/*.json` 與 `llm/agents/*/evals/*.json`（目前沒有 agent 案例）。`_Session.request` 照 `services/reports.py` 的 `_Runner.request` 組 prompt；agent 案例跑完整 stages 和 writer。
+  - `expected` 依研究員 schema v1（研究員 00:00 的訊息加上之後的更正，內容已寫進 `docs/backend/eval-runner.md` §4）：
+    - 程式判定：`stance_acceptable`、`confidence_acceptable`、`must_cite`、`must_not_cite`、`must_not_cite_as_support`（只檢查帶 matrix 規格案例中 agrees==true 的列）、`must_not_contain`、`must_not_match`、`notes_must_start_with`、`notes_must_contain_any`、`risks_min_items`、`matrix_must_be_empty`、`matrix.*`。
+    - 只顯示：`stance`。評審欄位：`must_mention`、`must_not`。未知欄位一律列為略過。
+    - `prompt_requirements` 不符時，整個案例標 SKIP。
+  - §4.3 檢查器一起跑：untraced 或 unknown id 判 FAIL；warnings 只列成 `validation.warnings` 略過項目。
+  - `tests/test_eval_runner.py` 10 個全過，涵蓋 pass、fail（每種欄位的失敗原因）、未知欄位、不存在的 skill/agent、`--only`、agent 全流程、matrix 規則（用 StubProvider）、stance 只顯示、prompt 欄位不足時 SKIP、檢查器與文字失敗、真實供應商沒有 key 回 2。
+  - 全套 `uv run pytest` 289 passed，`uv run ruff check` 通過（00:04）。
+  - 真實 mock 套件（00:03）：PASS 2、FAIL 1。
+    - FAIL 的是 `cross-validation/case-1`：mock 給 stance=bullish，案例要 mixed；沒引用 `price.volume_zscore_24h`，matrix 也沒有這一列。屬於 mock 規則和 SKILL 不一致，mock 歸 backend-llm，所以沒改。
+    - `derivatives-positioning/case-1`、`case-2` 都 PASS。
+- 狀態：已交件。
+- 踩過的坑：mock 的 `_cross_validation` 要有 3 個以上有效的 phase-1 上游，否則回 insufficient_data 和空 matrix。所以 matrix 規則的測試改用 StubProvider，不依賴 mock 的規則。
+
+## 給其他成員的請求（Sprint 01.11）
+- backend-llm：mock 跑 `llm/skills/cross-validation/evals/case-1.json` 時，stance 是 bullish（案例要 mixed），而且 matrix 沒有 `price.volume_zscore_24h` 列（案例要求 direction neutral/bearish、agrees null/false），也沒引用它。
+  - 研究員 00:10 確認預期答案正確，eval 不改，問題在 mock。依據是 cross-validation SKILL 1.1.1「stance 與 confidence」：只要出現必查組合表前五種核心矛盾之一，stance 就必須是 mixed。這個案例符合「槓桿驅動 vs 現貨驅動」：價格上漲且 OI 24h／7d 都上升、資金費率百分位與絕對水準都偏熱、扣匯差 Coinbase 溢價為負、`price.volume_zscore_24h` 沒有放大。
+  - mock 要做的兩件事：
+    1. 偵測到這個組合時，stance 改成 mixed，notes 仍以「主要假說：bullish」開頭。
+    2. matrix 加一列成交量，引用 `price.volume_zscore_24h`，direction 填 neutral 或 bearish，agrees 填 null 或 false。
+
+---
+# 先前任務：Sprint 01.10 #10 檢查器 `wording` 警告（已交件、已提交）
 - 契約：CONTRACTS v0.10 §3.8（`kind` 加 `wording`）、§4.3。擁有：`llm/validator.py`、`tests/test_validator*.py`、`docs/backend/validator.md`。
 - 已完成（23:48）：
   - `validator.py`：`_SIMPLIFIED_ONLY`（340 個只屬於簡體的字，含契約列的 15 個範例）、`_CERTAINTY_WORD`（契約 8 個禁用詞）、`_CERTAINTY_EXEMPT`（先遮掉 `保證金`、`無風險利率`，以及緊接在 不／未／非／無法／不能／沒有 之後的禁用詞）。`_wording_hits` 依位置排序，`validate_report` 對每個文字欄位呼叫，沿用既有 `warn()` 去重，所以同一 token 只警告一次；不影響 `passed`。

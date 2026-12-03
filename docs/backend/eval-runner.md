@@ -51,10 +51,10 @@ FAIL  cross-validation/case-1  stance=bullish（參考 mixed） confidence=mediu
    - 依 skill 的 `evidence_groups` 篩出證據，再用 `evidence_for_prompt` 檢查 `prompt_requirements.evidence_fields`。
    - 缺少欄位時，整個案例標成 SKIP（`略過原因：prompt 的證據缺少欄位 …`），不呼叫 provider，也不算失敗。
 2. **組 request**
-   - `_Session.request` 和 `report_runner._Runner.request` 的組法相同：`filter_evidence` 加上 `build_user_prompt`。
+   - `_Session.request` 和 `services/reports.py` 的 `_Runner.request` 組法相同：`filter_evidence` 加上 `build_user_prompt`。
    - `inputs_from_skills` 決定 `## Upstream Skill Outputs` 帶哪些上游輸出；`ReportOutput` 帶全部上游。
    - `context` 裡有 `skill`、`evidence`、`all_evidence`、`upstream`，mock provider 就是靠這些欄位產生輸出。
-   - system prompt 用 `llm/base-prompt.md`。
+   - system prompt 用 `llm/prompts/system/base.md`（`LlmLibrary.base_prompt`）。
 3. **呼叫 provider**
    - skill 案例只跑那一個 skill（`report-writer` 用 `ReportOutput`）。
    - agent 案例依 YAML 的 stages 跑完整條流程：

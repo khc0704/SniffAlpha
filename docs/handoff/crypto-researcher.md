@@ -53,6 +53,7 @@
 - 00:01：backend-core 已實作 exchange_hack，見 `docs/backend/radar.md`「exchange_hack」一節。
 - 我已審過清單，並請它加入台灣交易所（BitoPro、MaiCoin／MAX、ACE）、6 家區域大所、中文與簡體別名、「Binance U.S.」，另附 2 句測試例句。下一位接手時，先確認 radar.md 的清單表格是否已更新。
 - 00:03 已結案：清單已更新為 54 家，radar.md 表格同步，全套測試 289 passed。
+- 00:05：backend-quality 的 eval runner 已照 schema v1 實作，規則在 `docs/backend/eval-runner.md` §4。用 mock 跑的結果：derivatives-positioning 兩份 PASS；cross-validation/case-1 FAIL，原因是 mock 給 bullish、沒有成交量那一列。我已確認 eval 的預期答案正確（核心矛盾「槓桿驅動 vs 現貨驅動」應判 `mixed`），並把 mock 需要的修正寫給 backend-quality，由它轉給 backend-llm。
 - 待辦：補報告層級的 eval（`llm/agents/<agent>/evals/`）；平台幣連動事件等主管決定。
 
 ## 進行中
