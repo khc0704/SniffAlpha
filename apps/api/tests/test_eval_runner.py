@@ -206,12 +206,13 @@ def test_agent_case_runs_full_pipeline(llm_dir: Path, capsys: pytest.CaptureFixt
         "confidence_acceptable": ["low", "medium", "high"],
         "must_cite": ["price.last"],
         "stance": "mixed",
-    })
+    }, agent_version="0.0.1")
     add_case(llm_dir, "agents", "no-such-agent", {"direction": "bullish"})
     code, lines = run(llm_dir, capsys, "-v")
     assert code == 1
     assert lines[0].startswith("PASS  coin-deep-dive/case-1  direction=")
     assert "skip stance 未支援的欄位" in "\n".join(lines)
+    assert "skip agent_version 案例針對 0.0.1，目前 agent YAML 為 1.0.0-test" in "\n".join(lines)
     fail = next(line for line in lines if line.startswith("FAIL"))
     assert "找不到 agent：no-such-agent" in fail
 
@@ -234,6 +235,18 @@ def test_agent_case_continues_after_skill_error(llm_dir: Path, capsys: pytest.Ca
     assert "skill.options-sentiment：逾時" in lines[0]
     assert "skip skill.news-triage 找不到 SKILL.md" in "\n".join(lines)
     assert "pass direction" in "\n".join(lines)
+
+
+def test_report_text_covers_nested_fields_but_not_disclaimer() -> None:
+    output = {"title": "標題", "summary": "摘要", "direction": "bearish", "confidence": "high", "horizon": "swing",
+              "confidence_reason": "理由", "key_evidence": [{"claim": "主張", "evidence_ids": ["億.id"]}],
+              "scenarios": [{"name": "情境", "trigger": "觸發"}], "portfolio_impact": {"summary": "持倉"},
+              "sections": [{"title": "小節", "body": "內文 5 萬"}], "disclaimer": "不構成兆元建議"}
+    text = eval_runner.output_text(output, "report")
+    for word in ("標題", "摘要", "理由", "主張", "情境", "觸發", "持倉", "小節", "內文 5 萬"):
+        assert word in text
+    for word in ("bearish", "high", "swing", "億.id", "兆"):
+        assert word not in text
 
 
 def test_validation_and_text_failures(llm_dir: Path, capsys: pytest.CaptureFixture[str],

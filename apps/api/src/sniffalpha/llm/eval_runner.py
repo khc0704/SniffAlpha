@@ -325,6 +325,18 @@ def _check_case_meta(result: CaseResult, case: dict[str, Any], skill: Skill | No
     return None
 
 
+def _check_agent_meta(result: CaseResult, case: dict[str, Any], lib: LlmLibrary, name: str) -> None:
+    wanted = case.get("agent_version")
+    if not wanted:
+        return
+    try:
+        version = lib.agent(name).version
+    except LlmConfigError:
+        return
+    if wanted != version:
+        result.skip("agent_version", f"案例針對 {wanted}，目前 agent YAML 為 {version}")
+
+
 async def run_case(lib: LlmLibrary, path: Path, provider: Provider) -> CaseResult:
     kind = "agent" if path.parents[2].name == "agents" else "skill"
     try:
@@ -337,6 +349,8 @@ async def run_case(lib: LlmLibrary, path: Path, provider: Provider) -> CaseResul
     session = _Session(lib, provider, case)
     if kind == "skill" and (reason := _check_case_meta(result, case, lib.skill(name), session.evidence)):
         return result.finish(skipped=reason)
+    if kind == "agent":
+        _check_agent_meta(result, case, lib, name)
     try:
         ran = await (_run_skill_case if kind == "skill" else _run_agent_case)(session, name, result)
     except (ProviderError, LlmConfigError) as exc:

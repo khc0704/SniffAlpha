@@ -37,6 +37,13 @@ def authed(api: TestClient) -> TestClient:
     return api
 
 
+@pytest.fixture(autouse=True)
+def _reset_freeze_failures() -> Iterator[None]:
+    sb.freeze_failures.clear()
+    yield
+    sb.freeze_failures.clear()
+
+
 @pytest.fixture
 def prices(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     state: dict[str, Any] = {"prices": {}, "calls": [], "closes": {}, "close_calls": []}
@@ -377,6 +384,93 @@ class TestFreezing:
         second = by_id(get(authed))
         assert all(second[i]["frozen"] for i in ids)
         assert len(prices["close_calls"]) == len(ids)
+
+
+class TestFreezeCooldown:
+    T0 = datetime(2026, 12, 3, 0, 0)
+
+    class Db:
+        def __init__(self) -> None:
+            self.commits = 0
+
+        def commit(self) -> None:
+            self.commits += 1
+
+    def report(self, rid: int) -> Any:
+        from sniffalpha.models import Report
+
+        return Report(id=rid, symbol="BTCUSDT", created_at=self.T0 - timedelta(hours=200), output={"horizon": "swing"})
+
+    def fetcher(self, result: dict[str, Any], calls: list[datetime]) -> Any:
+        async def fetch_close(symbol: str, maturity: datetime, now: datetime) -> float | None:
+            calls.append(now)
+            return result["close"]
+
+        return fetch_close
+
+    async def fail_until_cooling(self, failures: Any, report: Any, fetch_close: Any, start: datetime) -> datetime:
+        at = start
+        for _ in range(sb.FREEZE_MAX_FAILURES):
+            assert await sb.freeze_matured(self.Db(), [report], at, fetch_close, failures) == 0
+            at += timedelta(minutes=1)
+        return at - timedelta(minutes=1)
+
+    async def test_skipped_after_consecutive_failures_and_retried_after_cooldown(self):
+        failures, report, calls, result = sb.FreezeFailures(), self.report(1), [], {"close": None}
+        fetch_close = self.fetcher(result, calls)
+        last_fail = await self.fail_until_cooling(failures, report, fetch_close, self.T0)
+        assert len(calls) == sb.FREEZE_MAX_FAILURES
+
+        for at in (last_fail + timedelta(minutes=1), last_fail + sb.FREEZE_COOLDOWN - timedelta(seconds=1)):
+            await sb.freeze_matured(self.Db(), [report], at, fetch_close, failures)
+        assert len(calls) == sb.FREEZE_MAX_FAILURES
+
+        retry_at = last_fail + sb.FREEZE_COOLDOWN
+        result["close"] = 123.0
+        db = self.Db()
+        assert await sb.freeze_matured(db, [report], retry_at, fetch_close, failures) == 1
+        assert (calls[-1], report.maturity_price, db.commits) == (retry_at, 123.0, 1)
+        assert (failures.counts, failures.until) == ({}, {})
+
+    async def test_failure_after_cooldown_cools_again_and_success_resets(self):
+        failures, report, calls, result = sb.FreezeFailures(), self.report(1), [], {"close": None}
+        fetch_close = self.fetcher(result, calls)
+        last_fail = await self.fail_until_cooling(failures, report, fetch_close, self.T0)
+        retry_at = last_fail + sb.FREEZE_COOLDOWN
+        await sb.freeze_matured(self.Db(), [report], retry_at, fetch_close, failures)
+        await sb.freeze_matured(self.Db(), [report], retry_at + timedelta(minutes=1), fetch_close, failures)
+        assert len(calls) == sb.FREEZE_MAX_FAILURES + 1
+        assert failures.cooling(report.id, retry_at + timedelta(minutes=1))
+
+        other = self.report(2)
+        for _ in range(sb.FREEZE_MAX_FAILURES - 1):
+            await sb.freeze_matured(self.Db(), [other], self.T0, fetch_close, failures)
+        result["close"] = 50.0
+        await sb.freeze_matured(self.Db(), [other], self.T0, fetch_close, failures)
+        assert other.id not in failures.counts and not failures.cooling(other.id, self.T0)
+
+    async def test_not_yet_closed_candle_is_neither_fetched_nor_counted(self):
+        failures, report, calls = sb.FreezeFailures(), self.report(1), []
+        fetch_close = self.fetcher({"close": None}, calls)
+        due = sb.maturity_at(report)
+        for minutes in range(5):
+            await sb.freeze_matured(self.Db(), [report], due + timedelta(minutes=minutes), fetch_close, failures)
+        assert (calls, failures.counts) == ([], {})
+
+    def test_cooling_reports_free_their_slots(self, authed: TestClient, prices):
+        dead = [add_report(symbol="DEADUSDT", age_hours=300 + i, price=100.0) for i in range(sb.FREEZE_BATCH)]
+        live = [add_report(symbol="BTCUSDT", age_hours=200 + i, price=100.0) for i in range(5)]
+        prices["closes"] = {"BTCUSDT": 120.0}
+        for _ in range(sb.FREEZE_MAX_FAILURES):
+            board = by_id(get(authed))
+            assert not any(board[i]["frozen"] for i in dead + live)
+        assert prices["close_calls"] == ["DEADUSDT"] * sb.FREEZE_BATCH * sb.FREEZE_MAX_FAILURES
+
+        board = by_id(get(authed))
+        assert prices["close_calls"][-len(live):] == ["BTCUSDT"] * len(live)
+        assert len(prices["close_calls"]) == sb.FREEZE_BATCH * sb.FREEZE_MAX_FAILURES + len(live)
+        assert all(board[i]["frozen"] for i in live)
+        assert not any(board[i]["frozen"] for i in dead)
 
 
 class TestMaturityClose:

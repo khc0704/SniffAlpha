@@ -30,7 +30,7 @@ FAIL  cross-validation/case-1  stance=bullish（參考 mixed） confidence=mediu
 ## 2. 案例的位置
 
 - skill 案例：`llm/skills/<skill>/evals/*.json`。用 `案例.skill` 找 skill；沒有這個欄位就用目錄名。
-- agent 案例：`llm/agents/<agent>/evals/*.json`，作法相同（`案例.agent`）。目前 repo 裡還沒有 agent 案例。
+- agent 案例：`llm/agents/<agent>/evals/*.json`，作法相同（`案例.agent`）。目前有 `coin-deep-dive/case-1` 和 `daily-brief/case-1`。
 - `--only` 用 `<skill>` 或 `<agent>` 的目錄名過濾。
 
 一份案例的頂層欄位如下：
@@ -39,6 +39,7 @@ FAIL  cross-validation/case-1  stance=bullish（參考 mixed） confidence=mediu
 |---|---|
 | `case_id` | 輸出時的名稱；沒有就用 `<名稱>/<檔名>` |
 | `skill_version` | 與 SKILL.md frontmatter 的 `version` 不同時，加一個 `skill_version` 略過項目提醒，但照樣執行 |
+| `agent_version` | agent 案例用，與 agent YAML 的 `version` 不同時，加一個 `agent_version` 略過項目提醒，但照樣執行 |
 | `context` | 取 `report_type`、`scope`、`symbol`、`base`、`snapshot_created_at`，放進 `## Task Context` |
 | `evidence` | 證據陣列，格式與快照的 `evidence` 相同 |
 | `upstream` | 上游 skill 輸出，例如給 cross-validation 用的 phase-1 結果 |

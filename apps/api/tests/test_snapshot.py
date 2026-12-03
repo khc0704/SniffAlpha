@@ -256,4 +256,5 @@ def test_cross_prices_fall_back_to_last(admin: TestClient, sources) -> None:
                                             headers=CSRF).json()["evidence"]}
     prem = by_id["cross.coinbase_premium_pct"]
     assert prem["meta"]["price_basis"] == "last" and prem["meta"]["as_of_gap_s"] is None
-    assert prem["meta"]["binance_price"] == by_id["price.last"]["value"]
+    bn = next(t for t in load("bn_tickers.json") if t["symbol"] == "BTCUSDT")
+    assert prem["meta"]["binance_price"] == float(bn["lastPrice"])
