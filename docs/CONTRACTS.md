@@ -1,5 +1,6 @@
-# SniffAlpha 介面契約（v0.11）
+# SniffAlpha 介面契約（v0.12）
 
+> v0.12（2026-12-03 00:12 UTC）：§5 跨來源價格改用買賣中價，`meta.price_basis`、`meta.as_of_gap_s`；雷達跨來源訊號在來源時間差過大時不觸發。
 > v0.11（2026-12-02 23:58 UTC）：§3.9 記分板 v1 到期定格價格（`maturity_at`、`price_at_maturity`、`frozen`）；§3.11 新增市場層級 `exchange_hack`。
 > v0.10（2026-12-02 23:45 UTC）：§3.8 / §4.3 新增 `wording` 警告（簡體字、確定性語氣禁用詞）；§3.11 `hack_news` 關鍵字加 hacker(s)、drain(s)，排除回顧報導與贓款流向。
 > v0.9（2026-12-02 23:40 UTC）：§3.11 採納研究員雷達 v0 審閱的門檻與文字規則（大小幣分級、絕對值確認、ATR 緩衝、穩定幣依方向分級、hack 關鍵字整字比對）。
@@ -428,6 +429,8 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 | `portfolio.{base}.weight_pct` | % | manual | |
 | `portfolio.{base}.pnl_pct` | % | 計算 | 有進場價時才有 |
 | `portfolio.gross_exposure_pct` | % | 計算 | 權重絕對值總和 |
+
+**v0.12 跨來源價格**：`cross.*` 三個價格類證據的各來源價格改用最佳買賣中價（Coinbase ticker `bid`/`ask`、OKX ticker `bidPx`/`askPx`、Binance `bookTicker`）；任一邊缺買賣價時退回最新成交價。`meta.price_basis` 為 `"mid"` 或 `"last"`（兩邊不同時取 `"last"`），`meta.as_of_gap_s` 為兩個來源抓取時間差（秒）。雷達 `stablecoin_depeg`、`coinbase_premium_extreme`、`exchange_spread` 在 `meta.as_of_gap_s` > 30 時不觸發。
 
 `coin` 快照包含：price、deriv、cross、options（僅 BTC / ETH）、market、news（以 base 與幣名過濾）、portfolio。`market` 快照包含：market、BTC 與 ETH 的 price / deriv / cross / options（加前綴，例如 `btc.cross.coinbase_premium_adj_pct`、`eth.options.dvol_pctl_30d`）、news（全部）、portfolio。新增證據時必須同步更新本表。
 

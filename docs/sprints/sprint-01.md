@@ -205,3 +205,16 @@ backend-core、crypto-researcher 提前交付，追加以下工作。契約見 C
 | crypto-researcher | `exchange_hack` 交易所清單、別名與受害者判定規則，直接傳給 backend-core；檢查 eval 案例的 `expected` 格式是否足夠讓 runner 比對 | `docs/RESEARCH_NOTES.md`、`llm/**/evals/` |
 
 驗收：後端 pytest / ruff；前端 lint / build 與截圖；`python -m sniffalpha.llm.eval_runner` 對 mock 全部通過或列出合理的失敗原因。
+
+## Sprint 01.12（00:12 UTC 起，截止 00:35 UTC）：最後一輪 backlog
+
+契約見 CONTRACTS v0.12。00:35 後主管做最終驗收並收工（01:00 UTC 停止開發）。
+
+| 擁有者 | 項目（backlog 編號） | 擁有的檔案 |
+|---|---|---|
+| backend-core | #18 跨來源價格改用買賣中價與來源時間差；#33 駭客標題判定拆出 `services/hack_headlines.py`（行為不變） | `adapters/coinbase.py`、`adapters/okx.py`、`adapters/binance_spot.py`、`services/snapshot.py`、`services/radar.py`、`services/hack_headlines.py`（新）、對應測試與文件 |
+| backend-llm | #32 記分板定格失敗冷卻（同一報告連續失敗後跳過一段時間，行程內即可） | `services/scoreboard.py`、`tests/test_scoreboard.py`、`docs/backend/scoreboard.md` |
+| crypto-researcher | #30 報告層級 eval：`llm/agents/daily-brief/evals/case-1.json`、`llm/agents/coin-deep-dive/evals/case-1.json` | `llm/agents/*/evals/`、`docs/RESEARCH_NOTES.md` |
+| backend-quality | 用 eval runner 跑研究員新增的報告層級案例，必要時修 runner；把 runner 加入 `docs/RUNBOOK.md` 的驗收步驟 | `llm/eval_runner.py`、`tests/test_eval_runner.py`、`docs/backend/eval-runner.md`、`docs/RUNBOOK.md` 的 eval 段落 |
+
+驗收：pytest / ruff；eval runner 對 mock 的結果；雷達與快照實測。
