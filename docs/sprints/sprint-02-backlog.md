@@ -46,3 +46,4 @@ Sprint 01 期間各成員提出、主管決定延後的項目。排序為主管�
 31. eval 的 `must_mention`、`must_not`、`must_not_cite_as_support`（非 cross-validation）需 LLM 或人工評審，評審流程待定。（研究員）
 32. 記分板定格永久失敗（例如交易對下架）的報告每次佔用 20 筆額度；需失敗次數或冷卻時間。（backend-llm） **✓ 已完成（Sprint 01.12）**
 33. `services/radar.py` 已達 637 行：把駭客標題判定（hack_news／exchange_hack、交易所清單）拆成 `services/hack_headlines.py`。（主管審查） **✓ 已完成（Sprint 01.12）**
+34. 記分板手機卡片的螢幕閱讀器文字（aria-label）會蓋掉卡片內容，聽不到漲跌與狀態；改寫為完整摘要。（frontend-admin）
