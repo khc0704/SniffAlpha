@@ -1,6 +1,6 @@
 # 交接檔：backend-quality（後端 C）
 
-最後更新：2026-12-03 00:13 UTC
+最後更新：2026-12-03 00:16 UTC
 
 ## 目前任務：Sprint 01.12（截止 00:35 UTC）
 - 任務：
@@ -14,7 +14,15 @@
   - 對照 `services/reports.py`，修正一處：agent 案例裡某個 skill 出錯或找不到時，原本整個案例中斷；現在和報告流程一樣繼續跑 writer。出錯記成失敗項目 `skill.<名稱>`，找不到記成略過項目。新增測試 `test_agent_case_continues_after_skill_error`，`test_eval_runner.py` 11 個全過。
   - 事先演練：用 scratchpad 複製的真實 `llm/`，以 BTC 深度報告與晨報 fixture 的證據各做一個 agent 案例，mock 跑 coin-deep-dive 和 daily-brief 的全流程都 PASS，代表 agent 路徑可以用。
   - mock 跑現有 3 份 skill 案例：PASS 3（backend-llm 已修好 mock）。
-- 下一步：等研究員的案例，到了就跑 `cd apps/api && uv run python -m sniffalpha.llm.eval_runner -v`，依結果修 runner 或列出 mock 不符的地方，再跑全套 pytest 和 ruff 後交件。
+- 已完成（00:16）：
+  - 研究員的案例 00:13 到齊：`llm/agents/coin-deep-dive/evals/case-1.json`（SOL，空方擁擠，預期 neutral）、`llm/agents/daily-brief/evals/case-1.json`（極度恐懼加穩定幣收縮，預期 bearish）。
+  - runner 解析這兩份沒有問題，欄位對應也正確，只補了一處：案例頂層新加的 `agent_version` 現在會比對，版本不符時列為略過項目、照樣執行，和 `skill_version` 一樣。測試寫在 `test_agent_case_runs_full_pipeline`。
+  - 新增 `test_report_text_covers_nested_fields_but_not_disclaimer`：確認報告的「全部文字」包含 sections、scenarios、portfolio_impact 等巢狀字串，不含 disclaimer、evidence_ids 和列舉欄位，以免 PASS 只是因為根本沒檢查到。
+  - mock 跑完整套件（00:15）：PASS 5、FAIL 0、SKIP 0，結束碼 0。
+    - coin-deep-dive：direction=neutral、confidence=low，通過 7 項。
+    - daily-brief：direction=bearish、confidence=medium，通過 5 項。
+  - `test_eval_runner.py` 12 個全過；全套 `uv run pytest` 298 passed；`uv run ruff check` 通過。
+- 狀態：已交件。
 
 ---
 # 先前任務：Sprint 01.11 #9 eval runner（已交件、已提交 c96566d）
