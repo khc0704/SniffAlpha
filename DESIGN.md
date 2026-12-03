@@ -501,12 +501,13 @@ SniffAlpha 是公司內部給 quant trader 與研究員使用的加密貨幣投�
 - **頁首數據磚**：`stat-tile` ×4：已到期命中率（`hits / matured`）、暫時命中率（標 `PROVISIONAL`，`{colors.accent-yellow}` label）、方向性報告數、已到期數。命中率用 `{typography.data-xl}`，分母小於 5 時旁邊加 `{typography.caption}`「樣本不足」並把數字降為 `{colors.ink-muted}`。
 - **分組表**：依信心度（HIGH / MED / LOW）與供應商各一張小表，欄位：方向性、已到期、命中、命中率。
 - **明細表**：交易對（`ticker-chip`）、方向徽章、信心度徽章、時間尺度、報告時價格、現價、報告後漲跌（`▲▼` ＋ market 色）、狀態（`MATURED` 用 `{colors.ink}`；未到期用 `PROVISIONAL` `{colors.accent-yellow}` 並顯示剩餘時間）、命中（`✓` `{colors.market-up}` / `✕` `{colors.market-down}` / `—` `{colors.ink-faint}`）。整列可點開報告。mock 報告加 `[MOCK]` 標籤。
+- **到期定格（v1）**：已到期且定格的項目在狀態旁加 `[FROZEN]`（`{colors.primary}`），價格欄主值顯示「定格價」、現價降為小字；已到期但尚未定格加 `[PENDING]`（`{colors.accent-yellow}`，需要注意但不是錯誤），tooltip「到期 K 線尚未收盤或抓取失敗，暫用現價」；未到期顯示「到期 {TPE 時間}」。表格下方有圖例說明兩個標籤，供觸控裝置閱讀。
 - 篩選：天數（7 / 30 / 90）、交易對、供應商、是否包含 mock（預設包含，因為目前只有 mock）。
 - 頁面說明文字固定：「命中只看方向與事後漲跌，不代表報酬或策略績效；樣本少時不具統計意義。」
 
 ### Radar
 - **看板頂部「RADAR 事件雷達」面板**（位於數據磚與觀察清單之間）：每個事件一列：severity 標籤（`HIGH` `{colors.semantic-danger}`、`MED` `{colors.accent-yellow}`、`LOW` `{colors.ink-muted}`，皆為外框 badge）、交易對 `ticker-chip`（市場層級事件顯示 `MARKET`）、標題（`{typography.body}`）、detail（`{typography.body-sm}` `{colors.ink-muted}`）、`direction_hint` 用小型方向徽章（null 時不顯示）、證據標籤（`evidence-chip`，hover 顯示值）。整列可點進單幣頁。
-- 沒有事件時顯示 `// ALL CLEAR — 觀察清單目前沒有異常訊號`（`{colors.semantic-success}` 的 label），這是正常狀態不是錯誤。
+- 市場層級事件（`stablecoin_depeg`、`exchange_hack`）不可點擊。`direction_hint` 一律顯示為「風險方向：偏多／偏空／中性」。沒有事件時顯示 `// ALL CLEAR — 觀察清單目前沒有異常訊號`（`{colors.semantic-success}` 的 label），這是正常狀態不是錯誤。
 - 有 `HIGH` 事件時面板外框改為 `{colors.semantic-danger}` 1px，不加閃爍（遵守 Motion 規則）。
 - 面板標題列右側顯示 `SCANNED n` 與資料時間；掃描失敗的幣種以一行 `[ERROR]` 小字列出。
 - **單幣頁**在數據磚下方顯示該幣的事件（同樣式，無事件時不顯示面板）。
