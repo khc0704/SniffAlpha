@@ -1,5 +1,6 @@
-# SniffAlpha 介面契約（v0.12）
+# SniffAlpha 介面契約（v0.13）
 
+> v0.13（2026-12-03 00:20 UTC）：§3.9 `decision_count`；§3.10 `report_id` 篩選與 `report_outcome`；§3.11 `first_seen_at` 與 `exchange_hack` 平台幣事件。
 > v0.12（2026-12-03 00:12 UTC）：§5 跨來源價格改用買賣中價，`meta.price_basis`、`meta.as_of_gap_s`；雷達跨來源訊號在來源時間差過大時不觸發。
 > v0.11（2026-12-02 23:58 UTC）：§3.9 記分板 v1 到期定格價格（`maturity_at`、`price_at_maturity`、`frozen`）；§3.11 新增市場層級 `exchange_hack`。
 > v0.10（2026-12-02 23:45 UTC）：§3.8 / §4.3 新增 `wording` 警告（簡體字、確定性語氣禁用詞）；§3.11 `hack_news` 關鍵字加 hacker(s)、drain(s)，排除回顧報導與贓款流向。
@@ -234,7 +235,7 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
  "direction":"bullish"|"bearish"|"neutral","confidence":"high","horizon":"swing","horizon_hours":168,
  "price_at_report":59201.0,"price_now":60123.4,"ret_since_pct":1.56,
  "matured":false,"hit":true|false|null,
- "maturity_at":"...","price_at_maturity":60010.5|null,"frozen":false}
+ "maturity_at":"...","price_at_maturity":60010.5|null,"frozen":false,"decision_count":0}
 ```
 規則：
 - 報告缺資料時，`direction`、`confidence`、`horizon`、`horizon_hours` 可為 `null`。
@@ -248,13 +249,15 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 
 - **v1 定格（v0.11）**：`maturity_at` = `created_at` + `horizon_hours`（`horizon_hours` 為 null 時 `maturity_at` 為 null）。到期後取 Binance 現貨「包含 `maturity_at` 的那根 1h K 線」的收盤價作為 `price_at_maturity`，寫入報告（`reports.maturity_price`，nullable，新 migration），之後不再變動，`frozen = true`。`frozen` 時 `ret_since_pct` 與 `hit` 改用 `price_at_maturity` 計算，`price_now` 仍回傳供參考。該 K 線尚未收盤或抓取失敗時 `frozen = false`、`price_at_maturity = null`，暫用 `price_now`（同 v0）。每次請求最多補抓 20 筆待定格報告，其餘下次再補。
 
+- **v0.13**：`decision_count` 為連結到該報告的決策數（所有使用者）。
+
 ### 3.10 決策紀錄（Decision Log v0）
 
 交易員記錄「做了什麼決定、為什麼、什麼情況下認錯」，可連結到報告，系統自動帶入決策當下價格並追蹤事後漲跌。這是團隊的決策日誌，不是下單系統。
 
 | Method | Path | 權限 | 說明 |
 |---|---|---|---|
-| GET | `/api/decisions?symbol=&status=&mine=false&limit=100` | 登入 | `[Decision]`，新到舊 |
+| GET | `/api/decisions?symbol=&status=&mine=false&report_id=&limit=100` | 登入 | `[Decision]`，新到舊（`report_id` 為 v0.13） |
 | POST | `/api/decisions` | admin / trader | `DecisionInput` → 201 `Decision` |
 | GET | `/api/decisions/{id}` | 登入 | `Decision` |
 | PATCH | `/api/decisions/{id}` | 建立者或 admin | `{"status"?,"outcome_note"?,"review_at"?,"invalidation"?}` → `Decision` |
@@ -279,6 +282,8 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 - `tags` 最多 8 個、每個 ≤ 24 字。`review_at` 為日期（台北時區語意，存 `YYYY-MM-DD`）。
 - researcher 唯讀；PATCH 只能改上表四個欄位（`extra` 欄位回 422），限建立者（仍須為 admin / trader）或 admin。建立者與 admin 都可把 `status` 設為任一值；不提供刪除（日誌不可抹除），admin 以 `invalidated` 取代刪除。`invalidation`、`outcome_note` 上限 2000 字。
 
+- **v0.13 報告結果**：`Decision` 新增 `report_outcome`：連結報告時為 `{"direction":...,"hit":bool|null,"ret_since_pct":float|null,"frozen":bool,"matured":bool}`（與記分板 `ScoreItem` 同一套計算），沒有連結報告或報告不是 `coin_deep_dive` 時為 `null`。
+
 ### 3.11 事件雷達（Radar v0）
 
 掃描觀察清單，找出「現在值得注意」的異常。v0 只用當下快照證據判斷（不存歷史、沒有持續時間條件），訊號定義來自 `docs/RESEARCH_NOTES.md` (b)。
@@ -298,8 +303,9 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
  "symbol":"BTCUSDT"|null,"severity":"high"|"medium"|"low","direction_hint":"bullish"|"bearish"|"neutral"|null,
  "detail":"一句中文說明，數字照抄證據值",
  "evidence":[{"id":"deriv.funding_rate_pctl_30d","label":"...","value":98,"unit":"index"}],
- "observed_at":"..."}
+ "observed_at":"...","first_seen_at":"..."}
 ```
+- **v0.13 `first_seen_at`**：API 行程記住每個事件 `id` 第一次出現的時間（不進資料庫，重啟歸零）。事件消失後保留 15 分鐘，期間再出現沿用原本的 `first_seen_at`；超過 15 分鐘再出現視為新事件。
 `direction_hint` 是「這個異常通常意味的風險方向」，不是交易建議；例如多方擁擠為 `bearish`（多殺多風險）。
 
 **v0 訊號**（v0.9 採納研究員審閱後的門檻；常數集中在後端一處並記錄在 `docs/backend/radar.md`）。「大幣」指 BTC、ETH，其餘為「小幣」：
@@ -315,6 +321,7 @@ Key 解析順序：該使用者的 user key → org key → 環境變數 → 沒
 | `dvol_spike` | `options.dvol_pctl_30d` ≥ 95 且 `options.dvol_change_24h` ≥ 3（BTC）／ ≥ 4（ETH）；detail 提醒可能是排程事件定價 | medium | neutral |
 | `exchange_spread` | `abs(cross.okx_binance_spread_pct)` > 0.5（大幣）／ > 1.0（小幣） | medium | null |
 | `exchange_hack`（v0.11） | 市場層級（`symbol = null`，`id` 為 `exchange_hack:{交易所 slug}`，同一交易所只出一筆）。48h 內新聞標題的受害者是交易所清單中的一家（清單與比對規則見 `docs/backend/radar.md`，研究員維護），含 `hack_news` 關鍵字，並套用 `hack_news` 的回顧／後續排除（步驟 1、2）。兩家以上媒體且 `meta.published_at` 都在 24h 內 → high；其餘 medium，title 加「（待確認）」。title「交易所疑似遭駭：{交易所}」；觀察清單沒有任何幣種時也掃描 | high / medium | bearish |
+| `exchange_hack` 平台幣（v0.13） | 掃描範圍內有被駭交易所的平台幣（對照表見 `docs/backend/radar.md`，研究員維護，例如 Binance → BNB、OKX → OKB、Bitget → BGB、KuCoin → KCS、Gate → GT、HTX → HT、Crypto.com → CRO、MEXC → MX）時，另出一筆幣種事件：`id` 為 `exchange_hack:{slug}:{SYMBOL}`、`symbol` 為該幣，severity 與市場層級事件相同，title「平台幣曝險：{交易所} 疑似遭駭」 | 同市場層級 | bearish |
 
 - detail 只放證據原值，不放推導數字；`evidence` 放觸發條件用到的全部證據。
 - 前端把 `direction_hint` 顯示為「風險方向：偏空／偏多／中性」，不單獨顯示 bullish / bearish。

@@ -218,3 +218,18 @@ backend-core、crypto-researcher 提前交付，追加以下工作。契約見 C
 | backend-quality | 用 eval runner 跑研究員新增的報告層級案例，必要時修 runner；把 runner 加入 `docs/RUNBOOK.md` 的驗收步驟 | `llm/eval_runner.py`、`tests/test_eval_runner.py`、`docs/backend/eval-runner.md`、`docs/RUNBOOK.md` 的 eval 段落 |
 
 驗收：pytest / ruff；eval runner 對 mock 的結果；雷達與快照實測。
+
+## Sprint 01.13（00:20 UTC 起，截止 00:40 UTC）：決策與記分板整合、雷達持續時間
+
+契約見 CONTRACTS v0.13。00:40 後主管做最終驗收並收工。
+
+| 擁有者 | 項目（backlog 編號） | 擁有的檔案 |
+|---|---|---|
+| backend-core | #19 雷達 `first_seen_at`（行程內，消失 15 分鐘內再出現沿用）；#29 `exchange_hack` 平台幣事件 | `services/radar.py`、`services/hack_headlines.py`、`tests/test_radar.py`、`docs/backend/radar.md` |
+| backend-llm | #12 `ScoreItem.decision_count`；把單筆報告結果計算抽成可重用函式給 decisions 呼叫 | `services/scoreboard.py`、`tests/test_scoreboard.py`、`docs/backend/scoreboard.md` |
+| backend-quality | #12 `/api/decisions?report_id=` 與 `Decision.report_outcome`（呼叫 scoreboard 的函式，不改 scoreboard） | `services/decisions.py`、`routers/decisions.py`、`tests/test_decisions.py`、`docs/backend/decisions.md` |
+| frontend-core | 雷達列顯示「首次 HH:MM TPE」；決策抽屜顯示連結報告的結果（方向、命中、漲跌、`[FROZEN]`）；`/decisions?report=` 篩選 | `components/radar/*`、`app/(app)/decisions/**`、`components/decisions/**`、`src/lib/types.ts` 的 Radar 與 Decision 型別、相關文件 |
+| frontend-admin | 記分板明細顯示決策數（`decision_count` > 0 時為連到 `/decisions?report={id}` 的標籤） | `app/(app)/scoreboard/**`、`components/scoreboard/**`、`docs/frontend/scoreboard.md` |
+| crypto-researcher | 平台幣對照表（交易所 slug → 平台幣 base），直接傳給 backend-core | `docs/RESEARCH_NOTES.md` |
+
+驗收：pytest / ruff；lint / build；e2e 與截圖。
