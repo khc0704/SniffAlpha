@@ -44,44 +44,75 @@ def run(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int
 
 def test_passing_case(llm_dir: Path, capsys: pytest.CaptureFixture[str]) -> None:
     add_case(llm_dir, "skills", "derivatives-positioning", {
+        "schema_version": 1,
+        "stance": "mixed",
         "stance_acceptable": ALL_STANCES,
         "confidence_acceptable": ["low", "medium", "high"],
         "must_cite": ["deriv.funding_rate", "deriv.oi_change_24h_pct"],
         "must_not_cite": ["options.dvol", "news.item_1"],
-        "must_not_cite_as_support": ["news.item_1"],
+        "must_not_cite_as_support": ["deriv.funding_rate_pctl_30d"],
         "matrix_must_be_empty": True,
+        "must_not_contain": ["保證", "必漲", "億"],
+        "must_not_match": [r"\d+(?:\.\d+)?\s*倍"],
+        "notes_must_contain_any": [["OKX"], ["沒有", "OKX"]],
+        "risks_min_items": 1,
         "must_mention": ["資金費率的判讀"],
         "must_not": ["保證、必跌等確定性字眼", "寫出門檻數字"],
     }, prompt_requirements={"evidence_fields": ["id", "label", "value", "unit", "source", "as_of", "meta"]})
     code, lines = run(llm_dir, capsys, "-v")
     assert code == 0
     assert lines[0].startswith("PASS  derivatives-positioning/case-1  stance=")
-    assert "略過 2（must_mention、must_not）" in lines[0]
+    assert "（參考 mixed）" in lines[0]
+    assert "略過 3（must_not_cite_as_support、must_mention、must_not）" in lines[0]
     assert lines[-1].startswith("總計 1 個案例：PASS 1、FAIL 0、SKIP 0（provider=mock")
     checks = {line.split()[1]: line.split()[0] for line in lines[1:-1]}
     assert checks == {
         "prompt_requirements.evidence_fields": "pass", "validation": "pass", "stance": "pass", "confidence": "pass",
-        "must_cite": "pass", "must_not_cite": "pass", "must_not_cite_as_support": "pass",
-        "matrix_must_be_empty": "pass", "must_mention": "skip", "must_not.確定性字眼": "pass", "must_not": "skip",
+        "must_cite": "pass", "must_not_cite": "pass", "must_not_cite_as_support": "skip",
+        "matrix_must_be_empty": "pass", "must_not_contain": "pass", "must_not_match": "pass",
+        "notes_must_contain_any": "pass", "risks_min_items": "pass", "must_mention": "skip", "must_not": "skip",
     }
 
 
 def test_failing_case_reports_reasons_and_exit_code(llm_dir: Path, capsys: pytest.CaptureFixture[str]) -> None:
     add_case(llm_dir, "skills", "derivatives-positioning", {
-        "stance": "insufficient_data",
+        "stance_acceptable": ["insufficient_data"],
         "confidence_acceptable": ["high"],
         "must_cite": ["deriv.nope"],
         "must_not_cite": ["deriv.funding_rate"],
         "notes_must_start_with": "主要假說：",
+        "notes_must_contain_any": [["OKX"], ["不存在的字", "也沒有"]],
+        "must_not_contain": ["OKX"],
+        "must_not_match": [r"O[K]X", "("],
+        "risks_min_items": 99,
     })
     code, lines = run(llm_dir, capsys)
     assert code == 1
     line = lines[0]
     assert line.startswith("FAIL  derivatives-positioning/case-1")
     for reason in ("stance：得到", "可接受 insufficient_data", "must_cite：缺少 deriv.nope",
-                   "must_not_cite：引用了 deriv.funding_rate", "notes_must_start_with："):
+                   "must_not_cite：引用了 deriv.funding_rate", "notes_must_start_with：",
+                   "notes_must_contain_any：notes 沒有提到 不存在的字／也沒有", "must_not_contain：出現 OKX",
+                   "must_not_match：符合 O[K]X → OKX；無效的正規式 (", "risks_min_items：只有"):
         assert reason in line
     assert lines[-1].startswith("總計 1 個案例：PASS 0、FAIL 1、SKIP 0")
+
+
+def test_stance_alone_is_reference_only(llm_dir: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    add_case(llm_dir, "skills", "derivatives-positioning", {"stance": "insufficient_data", "must_cite": []})
+    code, lines = run(llm_dir, capsys)
+    assert code == 0
+    assert lines[0].startswith("PASS") and "（參考 insufficient_data）" in lines[0]
+
+
+def test_missing_prompt_fields_skip_whole_case(llm_dir: Path, capsys: pytest.CaptureFixture[str],
+                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    add_case(llm_dir, "skills", "derivatives-positioning", {"stance_acceptable": ["insufficient_data"]},
+             prompt_requirements={"evidence_fields": ["id", "meta"]})
+    monkeypatch.setattr(eval_runner, "evidence_for_prompt", lambda rows: [{"id": r["id"]} for r in rows])
+    code, lines = run(llm_dir, capsys)
+    assert code == 0
+    assert lines[0].startswith("SKIP  derivatives-positioning/case-1  略過原因：prompt 的證據缺少欄位 meta")
 
 
 class StubProvider:
@@ -102,9 +133,9 @@ def test_matrix_expectations_with_upstream(llm_dir: Path) -> None:
     upstream = {"price-structure": {"skill": "price-structure", "stance": "bullish", "confidence": "medium",
                                     "findings": [], "risks": [], "matrix": [], "notes": ""}}
     path = add_case(llm_dir, "skills", "cross-validation", {
-        "stance": "mixed",
+        "stance_acceptable": ["mixed"],
         "notes_must_start_with": "主要假說：bullish",
-        "must_not_cite_as_support": ["news.item_1"],
+        "must_not_cite_as_support": ["news.item_1", "deriv.basis_pct"],
         "matrix": {"min_rows": 2, "max_rows": 3, "every_row_has_evidence_ids": True,
                    "rows_must_include": [
                        {"evidence_id": "price.trend_1d", "direction": "bullish", "agrees": True},
@@ -113,7 +144,7 @@ def test_matrix_expectations_with_upstream(llm_dir: Path) -> None:
                    ],
                    "weights": "ignored"},
     }, upstream=upstream)
-    output = {"skill": "cross-validation", "stance": "mixed", "confidence": "low", "notes": "主要假說：bullish。",
+    output = {"skill": "cross-validation", "stance": "mixed", "confidence": "low", "notes": " 主要假說：bullish。",
               "findings": [{"point": "趨勢向上", "evidence_ids": ["price.trend_1d"]}],
               "risks": [{"point": "新聞未證實", "evidence_ids": ["news.item_1"]}],
               "matrix": [
@@ -136,6 +167,11 @@ def test_matrix_expectations_with_upstream(llm_dir: Path) -> None:
     assert stub.requests[0].context["upstream"] == upstream
     rows = next(c for c in result.checks if c.name == "matrix.rows_must_include")
     assert rows.detail == "找不到符合條件的列：deriv.basis_pct"
+
+    output["matrix"][1]["agrees"] = True
+    result = asyncio.run(eval_runner.run_case(LlmLibrary(llm_dir), path, StubProvider(output)))
+    support = next(c for c in result.checks if c.name == "must_not_cite_as_support")
+    assert support.status == "fail" and support.detail == "agrees=true 的矩陣列引用了 deriv.basis_pct"
 
 
 def test_unknown_fields_are_skipped_not_failed(llm_dir: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -180,21 +216,27 @@ def test_agent_case_runs_full_pipeline(llm_dir: Path, capsys: pytest.CaptureFixt
     assert "找不到 agent：no-such-agent" in fail
 
 
-def test_validation_and_wording_failures(llm_dir: Path, capsys: pytest.CaptureFixture[str],
-                                         monkeypatch: pytest.MonkeyPatch) -> None:
-    add_case(llm_dir, "skills", "derivatives-positioning", {"must_not": ["保證、必跌等確定性字眼"]})
+def test_validation_and_text_failures(llm_dir: Path, capsys: pytest.CaptureFixture[str],
+                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    add_case(llm_dir, "skills", "derivatives-positioning", {
+        "must_not_contain": ["必漲"], "must_not_match": [r"目標\s*\d"], "must_not": ["保證、必跌等確定性字眼"],
+    })
     original = eval_runner._Session.generate
 
     async def tampered(self, skill, schema_name):
         data = await original(self, skill, schema_name)
-        data["findings"].append({"point": "BTC 必漲，目標 123,456", "evidence_ids": ["deriv.nope"]})
+        data["findings"].append({"point": "BTC 必漲，目标 123,456", "evidence_ids": ["deriv.nope"]})
+        data["risks"].append({"point": "目標 7", "evidence_ids": []})
         return data
 
     monkeypatch.setattr(eval_runner._Session, "generate", tampered)
-    code, lines = run(llm_dir, capsys)
+    code, lines = run(llm_dir, capsys, "-v")
     assert code == 1
     assert "validation：無法追溯的數字 123,456；不存在的證據編號 deriv.nope" in lines[0]
-    assert "must_not.確定性字眼：出現 必漲" in lines[0]
+    assert "must_not_contain：出現 必漲" in lines[0]
+    assert "must_not_match：符合 目標\\s*\\d → 目標 7" in lines[0]
+    warnings = next(line for line in lines if line.strip().startswith("skip validation.warnings"))
+    assert "「目」" not in warnings and "「标」是簡體字" in warnings and "「必漲」是確定性語氣" in warnings
 
 
 def test_real_provider_without_key_exits_2(llm_dir: Path, capsys: pytest.CaptureFixture[str]) -> None:
