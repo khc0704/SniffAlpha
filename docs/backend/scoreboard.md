@@ -8,7 +8,7 @@ GET /api/scoreboard?days=&symbol=&provider=&include_mock=
   routers/scoreboard.py ─► services/scoreboard.build_scoreboard()
     1. 查 reports：type = coin_deep_dive、status = completed、created_at ≥ now − days
        （可選：symbol、provider、排除 is_mock），新到舊，一併載入 snapshot
-    2. freeze_matured()：已到期、尚未定格的報告（最舊的先，最多 20 筆）
+    2. freeze_matured()：到期 K 線已收盤、尚未定格、不在失敗冷卻中的報告（最舊的先，最多 20 筆）
        → maturity_close() 抓到期那根 1h K 線收盤價 → 寫入 reports.maturity_price 並 commit
     3. 所有報告的交易對去重 → current_prices(symbols)：一次 Binance 批次 ticker
     4. 每份報告 score_item() → ScoreItem
@@ -52,13 +52,20 @@ GET /api/scoreboard?days=&symbol=&provider=&include_mock=
 - **為什麼**：v0 到期後仍用現價，命中率會隨價格每天變動。v1 在到期時把價格定下來，之後的結果就固定了。
 - **用哪個價格**：Binance 現貨「包含 `maturity_at` 的那根 1h K 線」的收盤價。`GET data-api.binance.vision/api/v3/klines?symbol=…&interval=1h&startTime=<該小時開盤 ms>&limit=1`。
 - **什麼時候才定格**：
-  - 現在還沒過那根 K 線的收盤時間（開盤＋1 小時）→ 不打 API，直接視為未定格。
+  - 現在還沒過那根 K 線的收盤時間（開盤＋1 小時）→ 不進入待定格清單、不打 API、不佔名額，也不算失敗（`candle_closed()`）。`maturity_close()` 內仍保留同樣的檢查。
   - 回傳的 K 線開盤時間和要求的不同、`close_time` 不早於現在、收盤價缺值或 ≤ 0 → 不定格。
-  - HTTP 錯誤、格式錯誤或任何例外 → 不定格，也不讓 API 失敗（`frozen = false`，暫用現價，同 v0）。下次請求會再試。
+  - HTTP 錯誤、格式錯誤或任何例外 → 不定格，也不讓 API 失敗（`frozen = false`，暫用現價，同 v0）。下次請求會再試，但受下方失敗冷卻限制。
 - **每次請求最多 20 筆**（`FREEZE_BATCH`），依 `created_at` 由舊到新挑選；並行上限 5。超過的部分下次請求再補，所以累積很多到期報告時，連續幾次請求後才會全部定格。
+- **失敗冷卻**（backlog #32）：永久抓不到收盤價的報告（例如交易對下架）原本每次都佔用 20 筆名額之一，而且因為最舊的先處理會一直排在前面。現在同一份報告**連續失敗 3 次**（`FREEZE_MAX_FAILURES`）就**跳過 1 小時**（`FREEZE_COOLDOWN`）。
+  - 「失敗」＝抓取回 `None` 或丟例外；K 線還沒收盤的報告不會被抓，所以不會被算成失敗。
+  - 冷卻中的報告在挑選前就排除，**不佔名額**，後面的報告可以補上。
+  - 冷卻結束後重試一次：成功就定格並清掉計數；失敗時連續次數仍 ≥ 3，立刻再冷卻 1 小時。所以永久失敗的報告每小時只佔一次名額。
+  - 成功時清掉該報告的計數與冷卻時間。
+  - 狀態只存在行程記憶體（`services.scoreboard.freeze_failures`，`FreezeFailures` 以 report id 為鍵），不寫 DB；重啟 API 後歸零，最壞情況是重新再試 3 次。多個 worker 時各自計數。
+  - 常數 `FREEZE_BATCH`、`FREEZE_CONCURRENCY`、`FREEZE_MAX_FAILURES`、`FREEZE_COOLDOWN` 都放在 `services/scoreboard.py` 開頭。
 - **寫入時機**：在 GET 請求裡寫 DB（同一個 session，最後 commit 一次）。定格後不再抓取，第二次請求不會打 K 線 API。
 - K 線請求走 `adapters/http.fetch`（60 秒 TTL 快取），不改 `binance_spot` adapter。
-- 測試替換 `services.scoreboard.maturity_close`（服務層測試直接用 respx 攔 `/api/v3/klines`）。
+- 測試替換 `services.scoreboard.maturity_close`（服務層測試直接用 respx 攔 `/api/v3/klines`）。冷卻測試直接呼叫 `freeze_matured(..., failures=FreezeFailures())` 並傳入假的 `now`（假時鐘）；`tests/test_scoreboard.py` 每個測試前後都會清空全域的 `freeze_failures`，因為每個測試都是新 DB，report id 會重複。
 
 ## 現價與失敗處理
 - 一次請求只呼叫一次 `tickers_24h(symbols)`（交易對已去重），不會每份報告各打一次。adapter 有 10 秒 TTL 快取，前端輪詢不會打爆 Binance。
@@ -68,7 +75,7 @@ GET /api/scoreboard?days=&symbol=&provider=&include_mock=
 
 ## 已知限制
 - 定格只在有人打開記分板（GET）時才發生，沒有排程。到期很久才第一次打開也沒關係，因為抓的是到期那根 K 線，不是當下價格。
-- 永久抓不到的報告（例如交易對下架）每次都會佔用 20 筆額度中的一個，而且因為最舊的先處理，會一直排在前面。量少時影響不大，量大時要加失敗次數或冷卻時間。
+- 永久抓不到的報告靠失敗冷卻降到每小時佔一次名額，但不會永久放棄；失敗計數不持久化，重啟後重新累計。
 - 定格前 `hit` 仍是用現價算的暫時結果。
 - 只看方向，不考慮幅度、波動或交易成本。
 - 每次請求都重算；報告量大時再考慮快取或落表。

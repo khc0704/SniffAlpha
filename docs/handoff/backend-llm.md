@@ -1,8 +1,25 @@
 # 交接：backend-llm（後端 B）
 
-最後更新：2026-12-03 00:08 UTC（cross-validation 核心矛盾修正完成，已回報主管）
+最後更新：2026-12-03 00:16 UTC（Sprint 01.12 #32 定格失敗冷卻完成，待主管審查）
 
-## 目前任務：mock 交叉驗證核心矛盾（截止 00:25 UTC）——已完成，待主管審查
+## 目前任務：Sprint 01.12 backlog #32 定格失敗冷卻（截止 00:35 UTC）——已完成，待主管審查
+- 問題：永久定格失敗的報告（例如交易對下架）每次請求都佔用 20 筆名額之一。
+- `services/scoreboard.py`：
+  - 新增 `FreezeFailures` 與全域 `freeze_failures`，只存在行程記憶體、不寫 DB，以 report id 為鍵。
+  - 連續失敗 3 次（`FREEZE_MAX_FAILURES`）後冷卻 1 小時（`FREEZE_COOLDOWN`）；成功時清掉計數與冷卻。
+  - 冷卻結束後若再失敗，因連續次數仍 ≥ 3，會立刻再冷卻。
+  - `pending_freeze(reports, now, failures)` 在切 20 筆之前就排除冷卻中的報告，所以不佔名額。
+  - 新增 `candle_closed()`：到期 K 線未收盤的報告不進待定格清單，避免被算成失敗。
+  - `freeze_matured(..., failures=None)` 預設用全域實例，測試可傳自己的實例。
+  - 常數集中在檔案開頭：`FREEZE_BATCH`、`FREEZE_CONCURRENCY`、`FREEZE_MAX_FAILURES`、`FREEZE_COOLDOWN`。
+- 測試 `tests/test_scoreboard.py`：
+  - autouse fixture 每個測試前後清空 `sb.freeze_failures`，因為每個測試都是新 DB，id 會重複。
+  - 新增 `TestFreezeCooldown` 4 項：連續 3 次失敗後跳過、冷卻結束後重試（假時鐘）、冷卻後再失敗立刻再冷卻且成功會清計數、未收盤不抓也不計數、冷卻中不佔名額讓其他報告補上（走 API）。
+  - 已做 mutation 檢查：拿掉冷卻過濾或 `candle_closed` 時，對應測試會失敗。
+- 驗收（00:15 UTC）：`uv run pytest` 298 passed；`uv run ruff check` 通過。
+- 文件：`docs/backend/scoreboard.md` 到期定格段落（失敗冷卻）與已知限制。
+
+## 前一任務：mock 交叉驗證核心矛盾（已完成並提交 f4c4044）
 - 起因：eval runner（`python -m sniffalpha.llm.eval_runner --provider mock`）的 `cross-validation/case-1` 失敗，因為 mock 判 bullish（應為 mixed），也沒引用 `price.volume_zscore_24h`。
 - `mock.py`：
   - 新增 `core_contradictions()`，依 cross-validation SKILL 1.1.1「必查組合」前五種偵測，門檻沿用各 SKILL 已定義的值。
